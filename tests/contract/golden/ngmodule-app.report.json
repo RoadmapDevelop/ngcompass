@@ -1,0 +1,36 @@
+{
+  "summary": {
+    "status": "failed",
+    "statusLabel": "FAILED",
+    "totalViolations": 1,
+    "totalErrors": 1,
+    "totalWarnings": 0,
+    "totalFiles": 1,
+    "scannedFiles": 1,
+    "discoveredFiles": 5,
+    "totalTasks": 14,
+    "duration": "<DURATION>",
+    "failOnSeverity": "error",
+    "maxWarnings": 10,
+    "skippedFiles": 0,
+    "skippedFilePaths": [],
+    "parseErrorCount": 0
+  },
+  "results": [
+    {
+      "filePath": "src/app/legacy.component.ts",
+      "errorCount": 1,
+      "warningCount": 0,
+      "messages": [
+        {
+          "ruleId": "prefer-on-push-component-change-detection",
+          "severity": 2,
+          "message": "Component 'LegacyComponent' uses default change detection, which can re-render more often than needed.",
+          "line": 5,
+          "column": 1
+        }
+      ]
+    }
+  ],
+  "parseErrors": []
+}

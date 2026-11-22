@@ -1,0 +1,8 @@
+{
+  "extends": "ngcompass:recommended",
+  "include": ["src/**/*.ts", "src/**/*.html"],
+  "exclude": ["node_modules/**"],
+  "cache": {
+    "enabled": false
+  }
+}

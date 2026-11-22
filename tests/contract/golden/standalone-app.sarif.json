@@ -1,0 +1,533 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "ngcompass",
+          "informationUri": "https://ngcompass.dev/docs",
+          "rules": [
+            {
+              "id": "component-no-manual-detect-changes",
+              "shortDescription": {
+                "text": "component-no-manual-detect-changes"
+              }
+            },
+            {
+              "id": "no-bypass-sanitization",
+              "shortDescription": {
+                "text": "`bypassSecurityTrustHtml` bypasses Angular's HTML sanitization, which can expose unsafe content."
+              }
+            },
+            {
+              "id": "no-changedetectorref",
+              "shortDescription": {
+                "text": "no-changedetectorref"
+              }
+            },
+            {
+              "id": "no-content-decorator",
+              "shortDescription": {
+                "text": "no-content-decorator"
+              }
+            },
+            {
+              "id": "no-detectchanges-testing",
+              "shortDescription": {
+                "text": "no-detectchanges-testing"
+              }
+            },
+            {
+              "id": "no-directive-accessor",
+              "shortDescription": {
+                "text": "no-directive-accessor"
+              }
+            },
+            {
+              "id": "no-document-access",
+              "shortDescription": {
+                "text": "Direct access to `document` can run during SSR where browser globals do not exist."
+              }
+            },
+            {
+              "id": "no-ngaftercontentchecked",
+              "shortDescription": {
+                "text": "no-ngaftercontentchecked"
+              }
+            },
+            {
+              "id": "no-ngaftercontentinit",
+              "shortDescription": {
+                "text": "no-ngaftercontentinit"
+              }
+            },
+            {
+              "id": "no-ngafterviewchecked",
+              "shortDescription": {
+                "text": "no-ngafterviewchecked"
+              }
+            },
+            {
+              "id": "no-ngafterviewinit",
+              "shortDescription": {
+                "text": "Avoid ngAfterViewInit; use afterNextRender() for one-shot DOM access or signals for derived view state."
+              }
+            },
+            {
+              "id": "no-ngdocheck",
+              "shortDescription": {
+                "text": "no-ngdocheck"
+              }
+            },
+            {
+              "id": "no-ngonchanges",
+              "shortDescription": {
+                "text": "no-ngonchanges"
+              }
+            },
+            {
+              "id": "no-ngondestroy",
+              "shortDescription": {
+                "text": "no-ngondestroy"
+              }
+            },
+            {
+              "id": "no-ngoninit",
+              "shortDescription": {
+                "text": "no-ngoninit"
+              }
+            },
+            {
+              "id": "no-ngzone",
+              "shortDescription": {
+                "text": "no-ngzone"
+              }
+            },
+            {
+              "id": "no-ngzone-testing",
+              "shortDescription": {
+                "text": "no-ngzone-testing"
+              }
+            },
+            {
+              "id": "no-providezonechangedetection",
+              "shortDescription": {
+                "text": "no-providezonechangedetection"
+              }
+            },
+            {
+              "id": "no-reactive-forms",
+              "shortDescription": {
+                "text": "no-reactive-forms"
+              }
+            },
+            {
+              "id": "no-view-decorator",
+              "shortDescription": {
+                "text": "Avoid @ViewChild(); use the viewChild() signal version instead."
+              }
+            },
+            {
+              "id": "no-zonejs-import",
+              "shortDescription": {
+                "text": "no-zonejs-import"
+              }
+            },
+            {
+              "id": "no-zonejs-testing-functions",
+              "shortDescription": {
+                "text": "no-zonejs-testing-functions"
+              }
+            },
+            {
+              "id": "prefer-after-render-over-after-view-init",
+              "shortDescription": {
+                "text": "`ngAfterViewInit` contains DOM access that can run before browser-only APIs are safe."
+              }
+            },
+            {
+              "id": "prefer-inject-over-constructor-di",
+              "shortDescription": {
+                "text": "prefer-inject-over-constructor-di"
+              }
+            },
+            {
+              "id": "prefer-on-push-component-change-detection",
+              "shortDescription": {
+                "text": "Component 'DashboardComponent' uses default change detection, which can re-render more often than needed."
+              }
+            },
+            {
+              "id": "rxjs-avoid-subject-as-event-bus",
+              "shortDescription": {
+                "text": "rxjs-avoid-subject-as-event-bus"
+              }
+            },
+            {
+              "id": "rxjs-no-nested-subscribe",
+              "shortDescription": {
+                "text": "Nested subscribe() calls make stream lifetimes harder to reason about and can leak work."
+              }
+            },
+            {
+              "id": "rxjs-no-subscribe-in-component",
+              "shortDescription": {
+                "text": "rxjs-no-subscribe-in-component"
+              }
+            },
+            {
+              "id": "rxjs-prefer-toSignal-for-template-state",
+              "shortDescription": {
+                "text": "rxjs-prefer-toSignal-for-template-state"
+              }
+            },
+            {
+              "id": "rxjs-require-takeUntilDestroyed",
+              "shortDescription": {
+                "text": "rxjs-require-takeUntilDestroyed"
+              }
+            },
+            {
+              "id": "signal-avoid-untracked-overuse",
+              "shortDescription": {
+                "text": "signal-avoid-untracked-overuse"
+              }
+            },
+            {
+              "id": "signal-effect-must-be-destroy-scoped",
+              "shortDescription": {
+                "text": "signal-effect-must-be-destroy-scoped"
+              }
+            },
+            {
+              "id": "signal-no-side-effects-in-computed",
+              "shortDescription": {
+                "text": "signal-no-side-effects-in-computed"
+              }
+            },
+            {
+              "id": "signal-prefer-computed-over-sync-effect",
+              "shortDescription": {
+                "text": "signal-prefer-computed-over-sync-effect"
+              }
+            },
+            {
+              "id": "signal-prefer-input-signal",
+              "shortDescription": {
+                "text": "'title' uses @Input(), which keeps this input outside Angular's signal graph. Standalone declarations benefit most from signal inputs."
+              }
+            },
+            {
+              "id": "signal-prefer-model",
+              "shortDescription": {
+                "text": "signal-prefer-model"
+              }
+            },
+            {
+              "id": "signal-prefer-output-function",
+              "shortDescription": {
+                "text": "signal-prefer-output-function"
+              }
+            },
+            {
+              "id": "spec-no-focused-test",
+              "shortDescription": {
+                "text": "`fdescribe` is a focused test helper that can skip the rest of the suite in CI."
+              }
+            },
+            {
+              "id": "template-no-array-literal-binding",
+              "shortDescription": {
+                "text": "template-no-array-literal-binding"
+              }
+            },
+            {
+              "id": "template-no-async-pipe",
+              "shortDescription": {
+                "text": "template-no-async-pipe"
+              }
+            },
+            {
+              "id": "template-no-async-pipe-duplication",
+              "shortDescription": {
+                "text": "template-no-async-pipe-duplication"
+              }
+            },
+            {
+              "id": "template-no-call-expression",
+              "shortDescription": {
+                "text": "Template method calls run on every change detection cycle and can make rendering slower."
+              }
+            },
+            {
+              "id": "template-no-object-literal-binding",
+              "shortDescription": {
+                "text": "template-no-object-literal-binding"
+              }
+            },
+            {
+              "id": "template-no-unsafe-bindings",
+              "shortDescription": {
+                "text": "template-no-unsafe-bindings"
+              }
+            },
+            {
+              "id": "template-prefer-control-flow",
+              "shortDescription": {
+                "text": "template-prefer-control-flow"
+              }
+            },
+            {
+              "id": "template-trackby-required",
+              "shortDescription": {
+                "text": "template-trackby-required"
+              }
+            },
+            {
+              "id": "toSignal-require-initialValue",
+              "shortDescription": {
+                "text": "toSignal-require-initialValue"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "template-no-call-expression",
+          "level": "error",
+          "message": {
+            "text": "Template method calls run on every change detection cycle and can make rendering slower."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app/dashboard.component.html"
+                },
+                "region": {
+                  "startLine": 8,
+                  "startColumn": 11
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "spec-no-focused-test",
+          "level": "error",
+          "message": {
+            "text": "`fdescribe` is a focused test helper that can skip the rest of the suite in CI."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app/dashboard.component.spec.ts"
+                },
+                "region": {
+                  "startLine": 3,
+                  "startColumn": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "spec-no-focused-test",
+          "level": "error",
+          "message": {
+            "text": "`fit` is a focused test helper that can skip the rest of the suite in CI."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app/dashboard.component.spec.ts"
+                },
+                "region": {
+                  "startLine": 4,
+                  "startColumn": 3
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "prefer-on-push-component-change-detection",
+          "level": "error",
+          "message": {
+            "text": "Component 'DashboardComponent' uses default change detection, which can re-render more often than needed."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app/dashboard.component.ts"
+                },
+                "region": {
+                  "startLine": 21,
+                  "startColumn": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "signal-prefer-input-signal",
+          "level": "warning",
+          "message": {
+            "text": "'title' uses @Input(), which keeps this input outside Angular's signal graph. Standalone declarations benefit most from signal inputs."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app/dashboard.component.ts"
+                },
+                "region": {
+                  "startLine": 28,
+                  "startColumn": 3
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "no-view-decorator",
+          "level": "error",
+          "message": {
+            "text": "Avoid @ViewChild(); use the viewChild() signal version instead."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app/dashboard.component.ts"
+                },
+                "region": {
+                  "startLine": 30,
+                  "startColumn": 3
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "no-ngafterviewinit",
+          "level": "error",
+          "message": {
+            "text": "Avoid ngAfterViewInit; use afterNextRender() for one-shot DOM access or signals for derived view state."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app/dashboard.component.ts"
+                },
+                "region": {
+                  "startLine": 56,
+                  "startColumn": 3
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "prefer-after-render-over-after-view-init",
+          "level": "warning",
+          "message": {
+            "text": "`ngAfterViewInit` contains DOM access that can run before browser-only APIs are safe."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app/dashboard.component.ts"
+                },
+                "region": {
+                  "startLine": 56,
+                  "startColumn": 3
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "no-document-access",
+          "level": "warning",
+          "message": {
+            "text": "Direct access to `document` can run during SSR where browser globals do not exist."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app/dashboard.component.ts"
+                },
+                "region": {
+                  "startLine": 57,
+                  "startColumn": 16
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "rxjs-no-nested-subscribe",
+          "level": "warning",
+          "message": {
+            "text": "Nested subscribe() calls make stream lifetimes harder to reason about and can leak work."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app/dashboard.component.ts"
+                },
+                "region": {
+                  "startLine": 62,
+                  "startColumn": 5
+                }
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "no-bypass-sanitization",
+          "level": "warning",
+          "message": {
+            "text": "`bypassSecurityTrustHtml` bypasses Angular's HTML sanitization, which can expose unsafe content."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app/dashboard.component.ts"
+                },
+                "region": {
+                  "startLine": 64,
+                  "startColumn": 31
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "ngcompass": {
+          "status": "failed",
+          "statusLabel": "FAILED",
+          "totalViolations": 11,
+          "totalErrors": 6,
+          "totalWarnings": 5,
+          "failOnSeverity": "error",
+          "maxWarnings": 10,
+          "skippedFiles": 0,
+          "skippedFilePaths": []
+        }
+      }
+    }
+  ]
+}

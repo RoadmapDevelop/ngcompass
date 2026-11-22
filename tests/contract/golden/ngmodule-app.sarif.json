@@ -1,0 +1,135 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "ngcompass",
+          "informationUri": "https://ngcompass.dev/docs",
+          "rules": [
+            {
+              "id": "component-no-manual-detect-changes",
+              "shortDescription": {
+                "text": "component-no-manual-detect-changes"
+              }
+            },
+            {
+              "id": "no-bypass-sanitization",
+              "shortDescription": {
+                "text": "no-bypass-sanitization"
+              }
+            },
+            {
+              "id": "prefer-on-push-component-change-detection",
+              "shortDescription": {
+                "text": "Component 'LegacyComponent' uses default change detection, which can re-render more often than needed."
+              }
+            },
+            {
+              "id": "rxjs-no-nested-subscribe",
+              "shortDescription": {
+                "text": "rxjs-no-nested-subscribe"
+              }
+            },
+            {
+              "id": "rxjs-no-subscribe-in-component",
+              "shortDescription": {
+                "text": "rxjs-no-subscribe-in-component"
+              }
+            },
+            {
+              "id": "rxjs-require-takeUntilDestroyed",
+              "shortDescription": {
+                "text": "rxjs-require-takeUntilDestroyed"
+              }
+            },
+            {
+              "id": "signal-effect-must-be-destroy-scoped",
+              "shortDescription": {
+                "text": "signal-effect-must-be-destroy-scoped"
+              }
+            },
+            {
+              "id": "signal-no-side-effects-in-computed",
+              "shortDescription": {
+                "text": "signal-no-side-effects-in-computed"
+              }
+            },
+            {
+              "id": "template-no-array-literal-binding",
+              "shortDescription": {
+                "text": "template-no-array-literal-binding"
+              }
+            },
+            {
+              "id": "template-no-async-pipe-duplication",
+              "shortDescription": {
+                "text": "template-no-async-pipe-duplication"
+              }
+            },
+            {
+              "id": "template-no-call-expression",
+              "shortDescription": {
+                "text": "template-no-call-expression"
+              }
+            },
+            {
+              "id": "template-no-object-literal-binding",
+              "shortDescription": {
+                "text": "template-no-object-literal-binding"
+              }
+            },
+            {
+              "id": "template-no-unsafe-bindings",
+              "shortDescription": {
+                "text": "template-no-unsafe-bindings"
+              }
+            },
+            {
+              "id": "template-trackby-required",
+              "shortDescription": {
+                "text": "template-trackby-required"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "prefer-on-push-component-change-detection",
+          "level": "error",
+          "message": {
+            "text": "Component 'LegacyComponent' uses default change detection, which can re-render more often than needed."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app/legacy.component.ts"
+                },
+                "region": {
+                  "startLine": 5,
+                  "startColumn": 1
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "ngcompass": {
+          "status": "failed",
+          "statusLabel": "FAILED",
+          "totalViolations": 1,
+          "totalErrors": 1,
+          "totalWarnings": 0,
+          "failOnSeverity": "error",
+          "maxWarnings": 10,
+          "skippedFiles": 0,
+          "skippedFilePaths": []
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "summary": {
+    "status": "passed",
+    "statusLabel": "PASS",
+    "totalViolations": 0,
+    "totalErrors": 0,
+    "totalWarnings": 0,
+    "totalFiles": 0,
+    "scannedFiles": 1,
+    "discoveredFiles": 1,
+    "totalTasks": 14,
+    "duration": "<DURATION>",
+    "failOnSeverity": "error",
+    "maxWarnings": 10,
+    "skippedFiles": 0,
+    "skippedFilePaths": [],
+    "parseErrorCount": 0
+  },
+  "results": [],
+  "parseErrors": []
+}

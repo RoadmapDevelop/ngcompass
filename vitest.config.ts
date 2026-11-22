@@ -27,12 +27,14 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    testTimeout: 15_000,
     include: ['**/*.{test,spec}.ts'],
     exclude: [
       '**/node_modules/**',
       '**/dist/**',
       '**/.{idea,git,cache,output,temp}/**',
       '**/.claude/**',
+      '**/tests/fixtures/**',
     ],
     coverage: {
       provider: 'v8',

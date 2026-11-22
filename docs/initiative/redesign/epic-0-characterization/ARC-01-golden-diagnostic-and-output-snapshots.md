@@ -5,7 +5,7 @@
 | **Epic** | [Epic 0 — Characterization, Parity & Safety Net](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P0 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | None |
 
 ## Context & Goal
@@ -14,10 +14,10 @@ Before changing any package boundaries or internals, we need an automated behavi
 
 ## Scope & Tasks
 
-- [ ] Create representative Angular fixture workspaces (standalone component app, NgModule app, template/style/RxJS/SSR/security violations, baseline file, custom config).
-- [ ] Capture golden snapshots of normalized diagnostics (ruleId, severity, file, line/col, message, fingerprint), JSON output, SARIF output, and HTML report data payload.
-- [ ] Add CLI contract tests verifying flags, stdout vs stderr separation, and exit codes across clean, warning, error, baseline-suppressed, and invalid-config runs.
-- [ ] Add regression fixtures covering baseline-never-cached invariants (`applyBaseline` runs strictly after cache writes).
+- [x] Create representative Angular fixture workspaces (standalone component app, NgModule app, template/style/RxJS/SSR/security violations, baseline file, custom config).
+- [x] Capture golden snapshots of normalized diagnostics (ruleId, severity, file, line/col, message, fingerprint), JSON output, SARIF output, and HTML report data payload.
+- [x] Add CLI contract tests verifying flags, stdout vs stderr separation, and exit codes across clean, warning, error, baseline-suppressed, and invalid-config runs.
+- [x] Add regression fixtures covering baseline-never-cached invariants (`applyBaseline` runs strictly after cache writes).
 
 ## Functional Parity Requirements
 
@@ -35,8 +35,8 @@ Before changing any package boundaries or internals, we need an automated behavi
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] Golden characterization suite runs via `pnpm test` and passes deterministically on Windows/Linux/macOS.
-- [ ] Any unintentional change to diagnostic count, rule ID, location, ordering, JSON/SARIF schema, or exit code fails the suite immediately.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] Golden characterization suite runs via `pnpm test` and passes deterministically on Windows/Linux/macOS.
+- [x] Any unintentional change to diagnostic count, rule ID, location, ordering, JSON/SARIF schema, or exit code fails the suite immediately.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 

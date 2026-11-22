@@ -1,0 +1,5 @@
+{
+  "extends": "ngcompass:nonexistent-preset",
+  "failOnSeverity": "catastrophic",
+  "maxWarnings": -5
+}
