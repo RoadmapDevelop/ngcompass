@@ -10,13 +10,13 @@
 
 ## Context & Goal
 
-Per `architecture-redesign.md`, NgCompass should ship as one `ngcompass` npm package with clean internal modules (`core`, `analysis`, `languages`, `frameworks/angular`, `rules`, `reporters`, `integrations`, `application`, `cli`) and curated `package.json` subpath `exports`.
+Per [folder-structure.md](../folder-structure.md) and `architecture-redesign.md`, NgCompass should ship as one root `ngcompass` npm package with clean internal modules (`core`, `analysis`, `languages`, `frameworks/angular`, `rules`, `infrastructure`, `reporters`, `integrations`, `application`, `cli`, `testing`) and curated `package.json` subpath `exports`.
 
 ## Scope & Tasks
 
-- [ ] Design and scaffold the unified `src/` internal module layout using domain-oriented, single-word directories where clear (`core`, `analysis`, `languages`, `frameworks/angular`, `rules`, `reporters`, `integrations`, `application`, `cli`).
-- [ ] Define public entry points (`index.ts`) for each internal module and configure `package.json` `exports` (`.`, `./node`, `./rules`, `./reporters`, `./testing`) and `bin` (`ngcompass`).
-- [ ] Update TypeScript (`tsconfig.json`), `tsup.config.ts`, and `vitest.config.ts` to build and test the unified package cleanly.
+- [ ] Scaffold the unified root `src/` internal module layout strictly matching [folder-structure.md](../folder-structure.md) (`core`, `analysis`, `languages`, `frameworks/angular`, `rules`, `infrastructure`, `reporters`, `integrations`, `application`, `cli`, `testing`).
+- [ ] Define public entry points (`index.ts`) for each internal module and configure root `package.json` `exports` (`.`, `./node`, `./rules`, `./reporters`, `./testing`) and `bin` (`ngcompass`).
+- [ ] Update TypeScript (`tsconfig.json`), `tsup.config.ts`, and `vitest.config.ts` to build and test the unified root package cleanly.
 
 ## Functional Parity Requirements
 

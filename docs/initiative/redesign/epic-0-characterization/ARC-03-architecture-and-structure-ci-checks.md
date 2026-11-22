@@ -14,9 +14,9 @@ Our repository audit identified 10 legacy source files over 300 lines and severa
 
 ## Scope & Tasks
 
-- [ ] Add an automated structure check scanning handwritten `.ts` source files (excluding `tests/`, `dist/`, `node_modules/`, `packages/site/`, fixtures, generated files) against the 300-physical-line review gate.
+- [ ] Add an automated structure check scanning handwritten `.ts` source files (excluding `tests/`, `dist/`, `node_modules/`, fixtures, generated files) against the 300-physical-line review gate and blocking new grab-bag modules (`utils.ts`, `helpers.ts`, `common.ts`, `manager.ts`).
 - [ ] Seed a reviewed legacy exception manifest containing only the 10 currently oversized files from `audit.md` so no new >300-line files can be introduced and existing ones cannot grow.
-- [ ] Add architecture tests checking for circular dependencies and forbidden cross-module imports (with an explicit shrinking allowlist for existing violations to be cleared in Epics 2–5).
+- [ ] Add architecture tests under `tests/architecture/` enforcing the Allowed Dependency Matrix in [folder-structure.md](../folder-structure.md) (checking for circular dependencies, forbidden cross-module imports, and `src/` vs `tests/` separation, with an explicit shrinking allowlist for existing violations to be cleared in Epics 2–5).
 - [ ] Wire checks into `pnpm test` / CI.
 
 ## Functional Parity Requirements

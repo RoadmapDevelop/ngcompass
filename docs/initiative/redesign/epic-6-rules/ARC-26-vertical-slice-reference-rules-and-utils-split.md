@@ -14,7 +14,7 @@ Per `GUIDELINES.md` §15 ("Migrate one vertical slice"), before batch-migrating 
 
 ## Scope & Tasks
 
-- [ ] Migrate 3 reference rules (1 syntax TS, 1 Angular template, 1 Angular type-aware) to self-contained `RuleDefinition` folders (`rule.ts`, `options.ts`, `fixtures/`, `index.ts`) with embedded metadata & recommendation text.
+- [ ] Migrate 3 reference rules (1 syntax TS, 1 Angular template, 1 Angular type-aware) to self-contained `RuleDefinition` folders (`index.ts`, `rule.ts`, optional `options.ts`) with embedded metadata & recommendation text, and matching unit tests/fixtures under `tests/unit/rules/` and `tests/fixtures/rules/` per [folder-structure.md](../folder-structure.md).
 - [ ] Run all 3 end-to-end through `AnalysisCoordinator` → `AnalysisArtifactStore` → `Diagnostic` → Console/JSON/SARIF/HTML reporters without legacy shims.
 - [ ] Begin decomposing `rule-utils.ts` (684 LOC) into focused, domain-named helpers (e.g., decorator inspection, RxJS call matching, template expression helpers), each ≤300 lines.
 

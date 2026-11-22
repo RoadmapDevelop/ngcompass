@@ -22,15 +22,20 @@ Choose placement strictly by semantic ownership:
 - `rules/shared/<domain>/` — genuinely framework-independent JS/TS rules with identical semantics, fixes, and false-positive behavior.
 - `rules/angular/<domain>/` — Angular decorators, templates, signals, lifecycle, DI, SSR, RxJS-in-Angular, or sanitizer rules.
 
-Follow the self-contained rule folder layout (≤300 physical lines per production file):
+Follow the canonical rule layout in `docs/initiative/redesign/folder-structure.md` (≤300 physical lines per production file, strict `src/` vs `tests/` separation):
 
 ```text
-<rule-id>/
-├── rule.ts          # Self-contained RuleDefinition (meta, requirements, optionsSchema, create)
-├── options.ts       # Optional, when rule has non-trivial options/schema
-├── rule.spec.ts     # Valid, invalid, and edge-case tests
-├── fixtures/        # Optional valid/ and invalid/ fixtures
-└── index.ts         # Public export of the RuleDefinition
+# Production rule module (under packages/rules/src/ in Epic 6 -> src/rules/ in Epic 7)
+<shared|angular>/<domain>/<rule-id>/
+├── index.ts         # Public export of the RuleDefinition
+├── rule.ts          # Self-contained RuleDefinition (meta, requirements, create)
+└── options.ts       # Optional, when rule has non-trivial options/schema
+
+# Tests and fixtures (strictly under top-level tests/)
+tests/unit/rules/<shared|angular>/<domain>/<rule-id>.spec.ts
+tests/fixtures/rules/<shared|angular>/<domain>/<rule-id>/
+├── valid/
+└── invalid/
 ```
 
 ## 3. Contract & Capability Discipline

@@ -17,7 +17,8 @@ Before writing or editing code, read:
 1. The target ticket file under `docs/initiative/redesign/epic-*/ARC-XX-*.md`.
 2. Its parent `EPIC.md` (for exit criteria and cross-ticket dependencies).
 3. `GUIDELINES.md` (single source of truth for code, size, architecture, and PR gates).
-4. `docs/initiative/redesign/audit.md` (current coupling findings and >300-line manifest).
+4. `docs/initiative/redesign/folder-structure.md` (mandatory target directory layout, module dependency matrix, `src/` vs `tests/` separation, and package mapping).
+5. `docs/initiative/redesign/audit.md` (current coupling findings and >300-line manifest).
 
 Verify that every ticket listed in **Dependencies** is complete before starting. If a dependency is incomplete, stop and confirm next steps with the user.
 
@@ -26,7 +27,7 @@ Verify that every ticket listed in **Dependencies** is complete before starting.
 - Keep the diff tightly scoped to the single `ARC-XX` ticket (one PR-sized concern).
 - Confirm whether the ticket requires compatibility shims (Epics 1–6) so all 10 CLI commands and 48 rules continue working seamlessly at every commit.
 - Never silently change CLI flags, exit codes, rule IDs, default severities, diagnostic ordering, JSON/SARIF schemas, or `applyBaseline` post-cache ordering.
-- Plan file placement and sizes upfront so every new/modified handwritten production `.ts` file stays ≤300 physical lines.
+- Plan file placement and sizes upfront strictly according to `docs/initiative/redesign/folder-structure.md` (target subfolder naming during Epics 1–6, root `src/` consolidation in Epic 7, all tests/fixtures under `tests/`), keeping every new/modified handwritten production `.ts` file ≤300 physical lines.
 
 ## 3. Activate Companion Skills as Needed
 

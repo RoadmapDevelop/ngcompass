@@ -6,6 +6,7 @@ This directory breaks the **[NgCompass Architecture Redesign Initiative](../arch
 - **Core Redesign Scope (Epics 0–7):** **8 Epics / 34 Tickets** (`ARC-01`–`ARC-34`)
 - **With Product Extensions (Epics 0–8):** **9 Epics / 41 Tickets** (`ARC-01`–`ARC-41`)
 - **Repository Baseline Audit:** See [audit.md](./audit.md)
+- **Canonical Target Folder Structure:** See [folder-structure.md](./folder-structure.md) *(mandatory blueprint for all tickets)*
 
 ---
 
@@ -20,7 +21,7 @@ Every Epic and every PR must preserve:
 3. **All output & reporter contracts:** Console, JSON, SARIF, HTML, rules, baseline, cache, config, and unit-diagram outputs remain backward-compatible.
 4. **Baseline & cache invariants:** `applyBaseline` always executes post-cache; baseline suppressions never enter cache keys or persisted cache entries.
 5. **Performance & memory:** Cold, warm, incremental, and type-aware performance and peak memory must remain within measured baseline budgets without trading correctness for speed.
-6. **Coding & structure standard:** All new/modified handwritten code follows [GUIDELINES.md](../../../GUIDELINES.md) (≤300 physical lines/file, modular monolith, ports & adapters at real external boundaries, explicit DI, no circular or cross-module internal imports, vertical slice before mass migration).
+6. **Coding & structure standard:** All new/modified handwritten code follows [GUIDELINES.md](../../../GUIDELINES.md) (≤300 physical lines/file, modular monolith, ports & adapters at real external boundaries, explicit DI, no circular or cross-module internal imports, vertical slice before mass migration) and places files, tests, and module dependencies strictly according to [folder-structure.md](./folder-structure.md).
 
 ---
 
@@ -59,6 +60,7 @@ Epic 0 (Safety Net & CI Gates)
 ## Related Documents
 
 - [GUIDELINES.md](../../../GUIDELINES.md) — Authoritative engineering & coding standard
+- [folder-structure.md](./folder-structure.md) — Canonical target directory layout, dependency matrix, and package mapping
 - [architecture-redesign.md](../architecture-redesign.md) — Full architecture redesign RFC
 - [rule-expansion.md](../rule-expansion.md) — Follow-on rule coverage expansion initiative
 - [audit.md](./audit.md) — Current repository baseline audit

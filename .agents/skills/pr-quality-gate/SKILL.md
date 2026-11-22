@@ -33,6 +33,7 @@ pnpm prerelease:check
 Inspect `git status` and `git diff --stat`:
 
 - **Focused diff:** Only files related to the single ticket/concern are modified. No stray generated files, debug logs, or unrelated formatting churn.
+- **Folder structure & boundaries (`docs/initiative/redesign/folder-structure.md`):** Confirm every new/moved file sits in its canonical target folder, new tests/fixtures live under `tests/` (never inside production `src/`), cross-module imports target public `index.ts` entry points only, and all imports obey the Allowed Dependency Matrix.
 - **≤300 physical lines gate (`GUIDELINES.md` §3.1):** Verify line counts of every new or modified handwritten production `.ts` file. If any file exceeds 300 lines, decompose it or document an explicit reviewer-approved exception rationale.
 - **No grab-bag modules:** No newly added `utils.ts`, `helpers.ts`, `common.ts`, or `manager.ts` catch-alls.
 

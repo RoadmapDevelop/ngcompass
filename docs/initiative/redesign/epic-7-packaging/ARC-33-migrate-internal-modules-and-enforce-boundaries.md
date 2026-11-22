@@ -14,9 +14,9 @@ Physical consolidation happens now that dependency boundaries are already proven
 
 ## Scope & Tasks
 
-- [ ] Move `common` → `src/core`, `engine`+`planner`+`scanner` → `src/analysis`, `ast` → `src/languages` + `src/frameworks/angular`, `cache` → `src/analysis` ports + infrastructure adapters, `baseline`+`config` → `src/application`, `rules` → `src/rules`, `reporters` → `src/reporters`, `cli` → `src/cli`.
-- [ ] Move all unit/integration/contract/architecture/regression tests under `tests/` mirroring capabilities.
-- [ ] Upgrade `ARC-03` architecture tests to forbid deep imports across internal modules (e.g., importing `../core/internal/...` instead of `../core`), forbid cycles, and verify `core`/`analysis` have zero Angular imports.
+- [ ] Move all 11 legacy packages into root `src/` following the exact mapping in [folder-structure.md](../folder-structure.md) §5 (`common` → `src/core`, `engine`+`planner`+`scanner` → `src/analysis` + `src/frameworks/angular` + `src/infrastructure`, `ast` → `src/languages` + `src/frameworks/angular`, `cache` → `src/core/ports` + `src/analysis/artifacts` + `src/infrastructure/cache`, `baseline`+`config` → `src/application`, `rules` → `src/rules`, `reporters` → `src/reporters`, `cli` → `src/cli` + `src/application`).
+- [ ] Consolidate all unit, integration, contract, regression, architecture, and performance tests and fixtures under top-level `tests/` per [folder-structure.md](../folder-structure.md) §2.
+- [ ] Upgrade `ARC-03` architecture tests to strictly enforce the Allowed Dependency Matrix in [folder-structure.md](../folder-structure.md) §4 (forbid deep imports across internal modules, forbid cycles, forbid `*.spec.ts`/fixtures inside `src/`, and verify `core`/`analysis` have zero Angular or `node:fs` imports).
 
 ## Functional Parity Requirements
 

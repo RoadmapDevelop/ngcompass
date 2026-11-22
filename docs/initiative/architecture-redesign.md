@@ -139,28 +139,30 @@ plugins -> private worker or planner implementation
 
 ## Distribution and internal module model
 
-NgCompass should be released as **one npm package** named `ngcompass` rather than seven independently versioned packages. The architectural areas described in this initiative are internal modules and folders inside that package.
+NgCompass should be released as **one npm package** named `ngcompass` rather than seven independently versioned packages. The architectural areas described in this initiative are internal modules and folders inside that package. See **[redesign/folder-structure.md](./redesign/folder-structure.md)** for the canonical, ticket-enforced directory layout, dependency matrix, and migration mapping.
 
 ```text
 ngcompass/
 |- src/
-|  |- core/                 # Diagnostics, rule contracts, shared types
-|  |- analysis/             # Planning, execution, artifacts, aggregation
+|  |- core/                 # Diagnostics, rule contracts, ports, shared types
+|  |- analysis/             # Planning, execution, artifacts, aggregation (I/O-free)
 |  |- languages/            # TypeScript, JavaScript, and styles
 |  |- frameworks/
 |  |  `- angular/           # First-party Angular adapter and project model
 |  |- rules/
+|  |  |- presets/           # Recommended, strict, modern, performance, SSR presets
 |  |  |- shared/            # Language-level or genuinely portable rules
 |  |  `- angular/           # Angular-specific built-in rules
-|  |- reporters/            # Console, JSON, SARIF, HTML, Markdown
-|  |- integrations/         # Git, GitHub, and external analyzers
-|  |- application/          # Analyze, doctor, baseline, configuration
-|  `- cli/                  # Commands and composition root
+|  |- infrastructure/       # Concrete Node fs, cache, worker, git, and logging adapters
+|  |- reporters/            # Console, JSON, SARIF, HTML, Markdown, diagrams
+|  |- integrations/         # Git, GitHub, migrations, and external analyzers
+|  |- application/          # Analyze, baseline, configuration, composition root, Node API
+|  |- cli/                  # Thin CLI commands and binary entry point
+|  `- testing/              # Public rule harness, fake framework adapter, in-memory ports
 |- crates/
-|  `- analysis-engine/      # Optional Rust-native execution backend
-|- tests/
+|  `- analysis-engine/      # Optional Rust-native execution backend (future)
+|- tests/                   # All unit, integration, contract, regression, architecture, performance tests & fixtures
 |- package.json
-|- Cargo.toml
 `- tsconfig.json
 ```
 
@@ -168,16 +170,18 @@ The modules remain architecturally separate even though they share one npm distr
 
 | Internal module | Responsibility |
 | --- | --- |
-| `core` | Diagnostics, rule contracts, source locations, capabilities, shared identifiers |
-| `analysis` | Planning, execution coordination, artifact lifecycle, aggregation |
+| `core` | Diagnostics, rule contracts, source locations, capabilities, infrastructure ports, shared identifiers |
+| `analysis` | Planning, execution coordination, artifact lifecycle, aggregation (strictly I/O-free) |
 | `languages` | Reusable TypeScript, JavaScript, and style artifacts and parsing services |
 | `frameworks/angular` | Angular detection, template parsing, project model, Angular capabilities, and adapter |
 | `rules/shared` | Language-level rules that are genuinely framework-independent |
 | `rules/angular` | Angular-specific built-in rule definitions |
-| `reporters` | Console, JSON, SARIF, HTML, Markdown, and agent-oriented output |
-| `integrations` | Oxlint, Angular ESLint, Git, GitHub, and future external analyzers |
-| `application` | Product use cases, configuration, baseline, and public Node API |
-| `cli` | CLI commands and application composition root |
+| `infrastructure` | Concrete port adapters for Node filesystem, memory/disk caches, worker pools, Git, and logging |
+| `reporters` | Console, JSON, SARIF, HTML, Markdown, diagram, and agent-oriented output |
+| `integrations` | Oxlint, Angular ESLint, Angular migrations, and future external analyzers |
+| `application` | Product use cases, configuration, baseline, composition root, and public Node API |
+| `cli` | Thin CLI commands and binary entry point |
+| `testing` | Public rule harness, fake `FrameworkAdapter`, and deterministic in-memory port adapters |
 
 This gives users one installation and one coordinated version:
 
@@ -735,17 +739,18 @@ src/rules/
       `- control-flow/
 ```
 
-Each rule owns its implementation, options, tests, and fixtures:
+Each rule owns a self-contained production folder under `src/rules/`, while its unit tests and fixtures live strictly under `tests/` (per `GUIDELINES.md` §10 and [folder-structure.md](./redesign/folder-structure.md)):
 
 ```text
-rxjs-no-nested-subscribe/
+src/rules/angular/reactivity/rxjs-no-nested-subscribe/
+|- index.ts
 |- rule.ts
-|- options.ts
-|- rule.spec.ts
-|- fixtures/
-|  |- valid/
-|  `- invalid/
-`- index.ts
+`- options.ts
+
+tests/unit/rules/angular/reactivity/rxjs-no-nested-subscribe.spec.ts
+tests/fixtures/rules/angular/reactivity/rxjs-no-nested-subscribe/
+|- valid/
+`- invalid/
 ```
 
 ## Public extension model

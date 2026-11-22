@@ -13,18 +13,22 @@ Playbook for moving NgCompass from coupled packages and globals to a clean modul
 
 ## 1. Target Dependency Rules
 
+Follow the canonical directory layout and Allowed Dependency Matrix in `docs/initiative/redesign/folder-structure.md`.
+
 Allowed direction (strictly one-way, zero cycles):
 
 ```text
-entrypoints (cli / node api)
-  -> application (use cases, config, baseline)
-  -> analysis (planner, coordinator, artifacts, aggregation)
-  -> core (diagnostics, rule contracts, capability tokens, shared types)
+cli (entrypoints)
+  -> application (use cases, config, baseline, composition root, node api)
+  -> analysis (coordinator, planner, strategies, policies, artifacts, execution, workspace, aggregation)
+  -> core (diagnostics, rule contracts, capability tokens, framework contracts, ports, errors)
 
+languages -> core
 frameworks/angular -> core, languages
-rules/{shared,angular} -> core, declared language/framework public contracts
+rules/{shared,angular} -> core, languages, frameworks/angular
+infrastructure -> core, analysis (port contracts only)
 reporters -> core result contracts only
-infrastructure adapters -> infrastructure ports / core
+integrations -> core
 ```
 
 Forbidden imports (must never be introduced):

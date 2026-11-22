@@ -10,7 +10,7 @@
 
 ## Context & Goal
 
-Replace the 11-package manual version-sync release pipeline with one coordinated `ngcompass` version and release workflow (keeping `packages/site` isolated as docs).
+Replace the 11-package manual version-sync release pipeline with one coordinated root `ngcompass` version and release workflow per [folder-structure.md](../folder-structure.md).
 
 ## Scope & Tasks
 
