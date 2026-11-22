@@ -1,0 +1,39 @@
+# ARC-03 — Automated dependency-cycle, forbidden-import, and 300-line CI checks
+
+| Field | Value |
+| --- | --- |
+| **Epic** | [Epic 0 — Characterization, Parity & Safety Net](./EPIC.md) |
+| **Size** | `S` |
+| **Priority** | P0 |
+| **Status** | Todo |
+| **Dependencies** | None |
+
+## Context & Goal
+
+Our repository audit identified 10 legacy source files over 300 lines and several cross-layer violations (`rules` importing `planner`/`fs`, `reporters` importing `fs`/`cache`, `engine` dynamically resolving `@ngcompass/rules`). Per `GUIDELINES.md` §12, we must block *new* violations immediately while tracking existing ones in a shrinking manifest.
+
+## Scope & Tasks
+
+- [ ] Add an automated structure check scanning handwritten `.ts` source files (excluding `tests/`, `dist/`, `node_modules/`, `packages/site/`, fixtures, generated files) against the 300-physical-line review gate.
+- [ ] Seed a reviewed legacy exception manifest containing only the 10 currently oversized files from `audit.md` so no new >300-line files can be introduced and existing ones cannot grow.
+- [ ] Add architecture tests checking for circular dependencies and forbidden cross-module imports (with an explicit shrinking allowlist for existing violations to be cleared in Epics 2–5).
+- [ ] Wire checks into `pnpm test` / CI.
+
+## Functional Parity Requirements
+
+> Existing ngcompass functionality must remain identical after this ticket.
+
+- Zero runtime or user-facing behavior changes; pure CI verification.
+
+## Guidelines Compliance (`GUIDELINES.md`)
+
+- Directly implements `GUIDELINES.md` §3.1 and §12 ("Suggested automated structure policy").
+- Use existing repository tooling (Node/TypeScript/Vitest) without unnecessary new dependencies.
+
+## Acceptance Criteria (Definition of Done)
+
+- [ ] CI fails immediately if any new handwritten production file exceeds 300 lines or if a new forbidden cross-layer import or dependency cycle is introduced.
+- [ ] All 10 legacy exceptions and current known boundary leaks are explicitly listed in the manifest with target epic references.
+- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+
