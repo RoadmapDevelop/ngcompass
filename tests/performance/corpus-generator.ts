@@ -144,7 +144,7 @@ function buildComponentBody(
   variant: IncrementalVariant
 ): string {
   if (variant === 'modified') {
-    return `  touchDom(): void {
+    return `  ngAfterViewInit(): void {
     const node = document.getElementById('feature-${id}');
     if (node) node.setAttribute('data-updated', 'true');
   }`;
@@ -260,12 +260,15 @@ export async function createBenchmarkCorpus(
   const writes: Promise<void>[] = buildRootFiles().map(([rel, content]) =>
     writeRelativeFile(workspaceDir, rel, content)
   );
+  await fs.mkdir(path.join(workspaceDir, 'src', 'shared'), { recursive: true });
+  await fs.mkdir(path.join(workspaceDir, 'src', 'features'), { recursive: true });
   writes.push(writeRelativeFile(workspaceDir, 'src/shared/models.ts', buildSharedModels()));
 
   for (let i = 0; i < featureCount; i++) {
     const id = padIndex(i);
     const archetype = selectArchetype(i);
     const baseDir = `src/features/feature-${id}`;
+    await fs.mkdir(path.join(workspaceDir, baseDir), { recursive: true });
     writes.push(
       writeRelativeFile(workspaceDir, `${baseDir}/feature-${id}.service.ts`, buildServiceSource(id, archetype)),
       writeRelativeFile(workspaceDir, `${baseDir}/feature-${id}.component.ts`, buildComponentSource(id, archetype)),
