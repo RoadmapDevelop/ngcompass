@@ -1,0 +1,201 @@
+{
+  "oversizedFiles": [
+    {
+      "file": "packages/reporters/src/reporters/html-reporter.ts",
+      "maxLines": 1948,
+      "targetTicket": "ARC-31"
+    },
+    {
+      "file": "packages/engine/src/execution/orchestrator.ts",
+      "maxLines": 957,
+      "targetTicket": "ARC-20"
+    },
+    {
+      "file": "packages/rules/src/rule-utils.ts",
+      "maxLines": 826,
+      "targetTicket": "ARC-26"
+    },
+    {
+      "file": "packages/planner/src/plan-building/builder.ts",
+      "maxLines": 685,
+      "targetTicket": "ARC-23"
+    },
+    {
+      "file": "packages/engine/src/context/project-context-builder.ts",
+      "maxLines": 570,
+      "targetTicket": "ARC-08"
+    },
+    {
+      "file": "packages/reporters/src/reporters/console-reporter.ts",
+      "maxLines": 502,
+      "targetTicket": "ARC-31"
+    },
+    {
+      "file": "packages/scanner/src/discovery/scan.ts",
+      "maxLines": 454,
+      "targetTicket": "ARC-21"
+    },
+    {
+      "file": "packages/cli/src/commands/baseline.ts",
+      "maxLines": 428,
+      "targetTicket": "ARC-31"
+    },
+    {
+      "file": "packages/cli/src/commands/complexity.ts",
+      "maxLines": 389,
+      "targetTicket": "ARC-31"
+    },
+    {
+      "file": "packages/rules/src/recommendations.ts",
+      "maxLines": 375,
+      "targetTicket": "ARC-29"
+    },
+    {
+      "file": "packages/engine/src/context/rule-context-factory.ts",
+      "maxLines": 335,
+      "targetTicket": "ARC-14"
+    },
+    {
+      "file": "packages/engine/src/project-graph/import-graph-oxc.ts",
+      "maxLines": 335,
+      "targetTicket": "ARC-23"
+    },
+    {
+      "file": "packages/engine/src/visualize/file-unit-analyzer.ts",
+      "maxLines": 321,
+      "targetTicket": "ARC-31"
+    },
+    {
+      "file": "packages/config/src/health/validator.ts",
+      "maxLines": 314,
+      "targetTicket": "ARC-31"
+    },
+    {
+      "file": "packages/cli/src/commands/circular.ts",
+      "maxLines": 313,
+      "targetTicket": "ARC-31"
+    },
+    {
+      "file": "packages/cache/src/caches/result-cache.ts",
+      "maxLines": 311,
+      "targetTicket": "ARC-24"
+    }
+  ],
+  "grabBagFiles": [
+    {
+      "file": "packages/common/src/ast/utils.ts",
+      "targetTicket": "ARC-32"
+    },
+    {
+      "file": "packages/planner/src/task-identity/utils.ts",
+      "targetTicket": "ARC-23"
+    }
+  ],
+  "forbiddenImports": [
+    {
+      "file": "packages/engine/src/analysis/analysis-context.ts",
+      "specifier": "node:fs/promises",
+      "targetTicket": "ARC-21"
+    },
+    {
+      "file": "packages/engine/src/callgraph/compute-file-call-graph.ts",
+      "specifier": "node:fs",
+      "targetTicket": "ARC-21"
+    },
+    {
+      "file": "packages/engine/src/complexity/compute-project-complexity.ts",
+      "specifier": "node:fs",
+      "targetTicket": "ARC-21"
+    },
+    {
+      "file": "packages/engine/src/execution/orchestrator.ts",
+      "specifier": "node:fs",
+      "targetTicket": "ARC-21"
+    },
+    {
+      "file": "packages/engine/src/execution/worker-pool.ts",
+      "specifier": "node:fs",
+      "targetTicket": "ARC-21"
+    },
+    {
+      "file": "packages/engine/src/project-graph/import-graph-oxc.ts",
+      "specifier": "node:fs",
+      "targetTicket": "ARC-21"
+    },
+    {
+      "file": "packages/engine/src/visualize/compute-file-unit.ts",
+      "specifier": "node:fs",
+      "targetTicket": "ARC-21"
+    },
+    {
+      "file": "packages/engine/src/visualize/unit-discovery.ts",
+      "specifier": "node:fs",
+      "targetTicket": "ARC-21"
+    },
+    {
+      "file": "packages/planner/src/plan-building/builder.ts",
+      "specifier": "node:fs",
+      "targetTicket": "ARC-21"
+    },
+    {
+      "file": "packages/planner/src/plan-building/builder.ts",
+      "specifier": "node:fs/promises",
+      "targetTicket": "ARC-21"
+    },
+    {
+      "file": "packages/planner/src/resource-discovery/decorator-references.ts",
+      "specifier": "node:fs/promises",
+      "targetTicket": "ARC-21"
+    },
+    {
+      "file": "packages/planner/src/resource-discovery/resources.ts",
+      "specifier": "node:fs/promises",
+      "targetTicket": "ARC-21"
+    },
+    {
+      "file": "packages/planner/src/task-identity/hashing.ts",
+      "specifier": "node:fs/promises",
+      "targetTicket": "ARC-21"
+    },
+    {
+      "file": "packages/reporters/src/formatting/code-frame.ts",
+      "specifier": "node:fs",
+      "targetTicket": "ARC-21"
+    },
+    {
+      "file": "packages/reporters/src/models/reporter.ts",
+      "specifier": "@ngcompass/cache",
+      "targetTicket": "ARC-21"
+    },
+    {
+      "file": "packages/reporters/src/reporters/cache.ts",
+      "specifier": "@ngcompass/cache",
+      "targetTicket": "ARC-21"
+    },
+    {
+      "file": "packages/reporters/src/reporters/html-reporter.ts",
+      "specifier": "node:fs",
+      "targetTicket": "ARC-21"
+    },
+    {
+      "file": "packages/rules/src/execution/execution-worker.ts",
+      "specifier": "@ngcompass/planner",
+      "targetTicket": "ARC-11"
+    },
+    {
+      "file": "packages/rules/src/execution/type-aware-worker.ts",
+      "specifier": "@ngcompass/planner",
+      "targetTicket": "ARC-11"
+    },
+    {
+      "file": "packages/rules/src/models/execution-worker.ts",
+      "specifier": "@ngcompass/planner",
+      "targetTicket": "ARC-11"
+    },
+    {
+      "file": "packages/rules/src/resolution/loader.ts",
+      "specifier": "node:fs/promises",
+      "targetTicket": "ARC-11"
+    }
+  ]
+}
