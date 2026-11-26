@@ -53,10 +53,16 @@ export interface ForbiddenImportException {
   readonly targetTicket: string;
 }
 
+export interface LegacyCycleException {
+  readonly cycle: string;
+  readonly targetTicket: string;
+}
+
 export interface LegacyExceptionsManifest {
   readonly oversizedFiles: readonly OversizedFileException[];
   readonly grabBagFiles: readonly GrabBagException[];
   readonly forbiddenImports: readonly ForbiddenImportException[];
+  readonly legacyCycles: readonly LegacyCycleException[];
 }
 
 export function toPosixPath(value: string): string {

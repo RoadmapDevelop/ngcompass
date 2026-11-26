@@ -197,5 +197,15 @@
       "specifier": "node:fs/promises",
       "targetTicket": "ARC-11"
     }
+  ],
+  "legacyCycles": [
+    {
+      "cycle": "packages/ast/src/models/ts-node.ts -> packages/ast/src/models/template-node.ts -> packages/ast/src/models/ts-node.ts",
+      "targetTicket": "ARC-09"
+    },
+    {
+      "cycle": "packages/planner/src/models/index.ts -> packages/planner/src/models/task-builder-context.ts -> packages/planner/src/resource-discovery/component-graph.ts -> packages/planner/src/models/index.ts",
+      "targetTicket": "ARC-23"
+    }
   ]
 }
