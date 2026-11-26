@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-11-26T15:17:20.521Z",
+  "environment": {
+    "nodeVersion": "v24.11.1",
+    "platform": "win32",
+    "arch": "x64",
+    "cpuModel": "Intel(R) Core(TM) i7-10750H CPU @ 2.60GHz",
+    "cpuCount": 12,
+    "totalMemoryBytes": 17041244160
+  },
+  "corpus": {
+    "featureCount": 40,
+    "totalSourceFiles": 161,
+    "incrementalTargetFile": "src/features/feature-000/feature-000.component.ts"
+  },
+  "scenarios": {
+    "cold-syntax": {
+      "name": "cold-syntax",
+      "iterations": 3,
+      "duration": {
+        "medianMs": 3286.07,
+        "minMs": 3219.05,
+        "maxMs": 3371.12,
+        "samplesMs": [
+          3371.12,
+          3219.05,
+          3286.07
+        ]
+      },
+      "memory": {
+        "peakRssBytes": 113106944,
+        "peakHeapUsedBytes": 47699288,
+        "peakHeapTotalBytes": 57204736
+      },
+      "exitCode": 1
+    },
+    "warm-cached": {
+      "name": "warm-cached",
+      "iterations": 3,
+      "duration": {
+        "medianMs": 2134.73,
+        "minMs": 2124.46,
+        "maxMs": 2169.54,
+        "samplesMs": [
+          2134.73,
+          2169.54,
+          2124.46
+        ]
+      },
+      "memory": {
+        "peakRssBytes": 113721344,
+        "peakHeapUsedBytes": 47738512,
+        "peakHeapTotalBytes": 57204736
+      },
+      "exitCode": 1
+    },
+    "incremental-single-file": {
+      "name": "incremental-single-file",
+      "iterations": 3,
+      "duration": {
+        "medianMs": 2346.22,
+        "minMs": 2324.93,
+        "maxMs": 13277.64,
+        "samplesMs": [
+          13277.64,
+          2346.22,
+          2324.93
+        ]
+      },
+      "memory": {
+        "peakRssBytes": 113324032,
+        "peakHeapUsedBytes": 47782592,
+        "peakHeapTotalBytes": 57204736
+      },
+      "exitCode": 1
+    },
+    "type-aware": {
+      "name": "type-aware",
+      "iterations": 3,
+      "duration": {
+        "medianMs": 5014.29,
+        "minMs": 4899.39,
+        "maxMs": 5237.77,
+        "samplesMs": [
+          5014.29,
+          4899.39,
+          5237.77
+        ]
+      },
+      "memory": {
+        "peakRssBytes": 113274880,
+        "peakHeapUsedBytes": 47652448,
+        "peakHeapTotalBytes": 57204736
+      },
+      "exitCode": 1
+    }
+  },
+  "parity": {
+    "cold-syntax": {
+      "scenario": "cold-syntax",
+      "totalViolations": 20,
+      "totalErrors": 10,
+      "totalWarnings": 10,
+      "parseErrorCount": 0,
+      "digestSha256": "aa2801b1c6d1821d5a3f1a958e67843bef71d499715c08d80ee8c342252271f7"
+    },
+    "warm-cached": {
+      "scenario": "warm-cached",
+      "totalViolations": 20,
+      "totalErrors": 10,
+      "totalWarnings": 10,
+      "parseErrorCount": 0,
+      "digestSha256": "aa2801b1c6d1821d5a3f1a958e67843bef71d499715c08d80ee8c342252271f7"
+    },
+    "incremental-single-file": {
+      "scenario": "incremental-single-file",
+      "totalViolations": 21,
+      "totalErrors": 11,
+      "totalWarnings": 10,
+      "parseErrorCount": 0,
+      "digestSha256": "c9fb29306b2f6bbceba27b391aeca198b9a2c5ccfff9c7cdb98879c179097b1d"
+    },
+    "type-aware": {
+      "scenario": "type-aware",
+      "totalViolations": 60,
+      "totalErrors": 10,
+      "totalWarnings": 50,
+      "parseErrorCount": 0,
+      "digestSha256": "c50ca1ffe526d87dbda64fe006eee408179f81a4de108cea047ab1ea71623006"
+    }
+  },
+  "thresholds": {
+    "maxDurationRegressionRatio": 1.25,
+    "minAbsoluteDurationDeltaMs": 75,
+    "maxMemoryRegressionRatio": 1.2,
+    "minAbsoluteMemoryDeltaBytes": 16777216,
+    "maxWarmToColdRatio": 0.95,
+    "maxIncrementalToColdRatio": 1
+  }
+}
