@@ -5,7 +5,7 @@
 | **Epic** | [Epic 4 — Decompose the Execution Orchestrator](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P1 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-17`, `ARC-18` |
 
 ## Context & Goal
@@ -14,9 +14,9 @@ Cross-cutting execution policies (timeout, retries, runtime memory pressure hand
 
 ## Scope & Tasks
 
-- [ ] Extract cohesive, independently testable policy modules: `TimeoutPolicy`, `RetryPolicy`, `MemoryPolicy`, `FailureIsolationPolicy`, and `ProgressPublisher`.
-- [ ] Ensure `ProgressPublisher` emits structured progress events so CLI stderr spinners/bars stay outside the analysis kernel.
-- [ ] Add unit tests simulating timeout, retry exhaustion, high-memory triggers, and isolated rule crashes.
+- [x] Extract cohesive, independently testable policy modules: `TimeoutPolicy`, `RetryPolicy`, `MemoryPolicy`, `FailureIsolationPolicy`, and `ProgressPublisher`.
+- [x] Ensure `ProgressPublisher` emits structured progress events so CLI stderr spinners/bars stay outside the analysis kernel.
+- [x] Add unit tests simulating timeout, retry exhaustion, high-memory triggers, and isolated rule crashes.
 
 ## Functional Parity Requirements
 
@@ -31,8 +31,8 @@ Cross-cutting execution policies (timeout, retries, runtime memory pressure hand
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] All policy unit tests pass including failure/recovery edge cases.
-- [ ] No `console`/`stderr` spinner calls remain inside core analysis logic.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] All policy unit tests pass including failure/recovery edge cases.
+- [x] No `console`/`stderr` spinner calls remain inside core analysis logic.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 
