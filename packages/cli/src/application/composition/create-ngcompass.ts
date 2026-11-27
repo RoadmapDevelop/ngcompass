@@ -1,0 +1,122 @@
+/**
+ * @fileoverview Explicit CLI & application composition root (ARC-10).
+ *
+ * This is the single wiring point where concrete implementations
+ * (angularAdapter, built-in rules, built-in reporters, cache context, and worker paths)
+ * are assembled and injected into commands or programmatic callers.
+ */
+import { createCacheContext, type CacheContext } from '@ngcompass/cache';
+import {
+  CORE_CAPABILITIES,
+  createCapabilityRegistry,
+  type CapabilityRegistry,
+  type FrameworkAdapter,
+  type RuleDefinition,
+} from '@ngcompass/common';
+import { angularAdapter } from '@ngcompass/engine';
+import {
+  getReporter,
+  type Reporter,
+  type ReporterFormat,
+} from '@ngcompass/reporters';
+import { registerAllBuiltinRules } from '@ngcompass/rules';
+
+export type ReporterFactoryOptions = Parameters<typeof getReporter>[1];
+
+export interface NgCompassWorkerPaths {
+  readonly executionWorkerPath?: string;
+  readonly typeAwareWorkerPath?: string;
+}
+
+export type ReporterFactory = (
+  format: ReporterFormat,
+  options?: ReporterFactoryOptions
+) => Reporter;
+
+export interface CreateNgCompassOptions {
+  /** Framework adapters wired into this application instance (defaults to [angularAdapter]). */
+  readonly frameworks?: readonly FrameworkAdapter<unknown>[];
+  /** Optional custom CapabilityRegistry (defaults to core + framework capabilities). */
+  readonly capabilities?: CapabilityRegistry;
+  /** Cache context instance (defaults to createCacheContext()). */
+  readonly cache?: CacheContext;
+  /** Reporter factory (defaults to built-in getReporter). */
+  readonly createReporter?: ReporterFactory;
+  /** Built-in rule initializer (defaults to registerAllBuiltinRules; pass a no-op in isolated tests). */
+  readonly initializeBuiltinRules?: () => void;
+  /** Additional native RuleDefinitions supplied programmatically. */
+  readonly customRules?: readonly RuleDefinition<unknown, unknown>[];
+  /** Optional injected worker script paths for parallel & type-aware execution. */
+  readonly workerPaths?: NgCompassWorkerPaths;
+}
+
+export interface NgCompassApplication {
+  readonly frameworks: readonly FrameworkAdapter<unknown>[];
+  readonly capabilities: CapabilityRegistry;
+  readonly cache: CacheContext;
+  readonly customRules: readonly RuleDefinition<unknown, unknown>[];
+  readonly workerPaths: NgCompassWorkerPaths;
+  getFramework(id: string): FrameworkAdapter<unknown> | undefined;
+  createReporter(
+    format: ReporterFormat,
+    options?: ReporterFactoryOptions
+  ): Reporter;
+  initializeRules(): void;
+  dispose(): Promise<void>;
+}
+
+/**
+ * Constructs an explicit, isolated NgCompass application instance with all
+ * dependencies wired at the composition root.
+ */
+export function createNgCompass(
+  options: CreateNgCompassOptions = {}
+): NgCompassApplication {
+  const frameworks: readonly FrameworkAdapter<unknown>[] =
+    options.frameworks ?? [angularAdapter];
+
+  const capabilities =
+    options.capabilities ??
+    createCapabilityRegistry([
+      ...CORE_CAPABILITIES,
+      ...frameworks.flatMap((fw) => fw.capabilities),
+    ]);
+
+  const cache = options.cache ?? createCacheContext();
+  const reporterFactory = options.createReporter ?? getReporter;
+  const initBuiltinRules =
+    options.initializeBuiltinRules ?? registerAllBuiltinRules;
+  const customRules = options.customRules ?? [];
+  const workerPaths: NgCompassWorkerPaths = options.workerPaths ?? {};
+
+  const frameworksById = new Map<string, FrameworkAdapter<unknown>>(
+    frameworks.map((fw) => [fw.id, fw])
+  );
+
+  let rulesInitialized = false;
+
+  return {
+    frameworks,
+    capabilities,
+    cache,
+    customRules,
+    workerPaths,
+    getFramework(id: string): FrameworkAdapter<unknown> | undefined {
+      return frameworksById.get(id);
+    },
+    createReporter(
+      format: ReporterFormat,
+      reporterOptions?: ReporterFactoryOptions
+    ): Reporter {
+      return reporterFactory(format, reporterOptions);
+    },
+    initializeRules(): void {
+      if (rulesInitialized) return;
+      initBuiltinRules();
+      rulesInitialized = true;
+    },
+    async dispose(): Promise<void> {
+      await cache.flush();
+    },
+  };
+}
