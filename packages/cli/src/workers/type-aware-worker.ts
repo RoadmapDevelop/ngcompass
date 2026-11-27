@@ -4,7 +4,7 @@
 import type { ParserOptions } from '@ngcompass/common';
 import { groupTasksByFile, type Task } from '@ngcompass/planner';
 import {
-  configureRuleExecutor,
+  createRuleExecutor,
   createTypeAwareAnalysisContext,
   executeBatchedTasks,
   requestGarbageCollectionUnderPressure,
@@ -29,7 +29,10 @@ const CHILD_GC_PRESSURE_RATIO = 0.8;
 
 const registry = createBuiltinRuleRegistry();
 const adapter = createRuleExecutionAdapter(registry);
-configureRuleExecutor(adapter.executeBatchedRules, adapter.isRegisteredRule);
+const ruleExecutor = createRuleExecutor(
+  adapter.executeBatchedRules,
+  adapter.isRegisteredRule
+);
 
 process.on('message', (message: TypeAwareWorkerData) => {
   void executeTypeAwareChunk(message);
@@ -60,7 +63,12 @@ const executeTypeAwareChunk = async (
         process.send?.({ kind: 'file-start', filePath });
         const fileStart = performance.now();
         try {
-          const fileResults = await executeBatchedTasks(fileTasks, context);
+          const fileResults = await executeBatchedTasks(
+            fileTasks,
+            context,
+            undefined,
+            ruleExecutor
+          );
           process.send?.(
             buildWorkerProgress(
               filePath,

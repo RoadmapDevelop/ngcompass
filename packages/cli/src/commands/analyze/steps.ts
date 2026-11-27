@@ -11,7 +11,7 @@ import type { Reporter } from '@ngcompass/reporters';
 import { CacheContext } from '@ngcompass/cache';
 import { loadPlugins, resolveConfig } from '@ngcompass/config';
 import {
-  configureRuleExecutor,
+  createRuleExecutor,
   runAnalysis,
   type AnalysisFileProgress,
 } from '@ngcompass/engine';
@@ -239,8 +239,10 @@ export async function runAnalysisStep(
   const activeRegistry =
     registry && registry.size > 0 ? registry : createBuiltinRuleRegistry();
   const adapter = createRuleExecutionAdapter(activeRegistry);
-
-  configureRuleExecutor(adapter.executeBatchedRules, adapter.isRegisteredRule);
+  const ruleExecutor = createRuleExecutor(
+    adapter.executeBatchedRules,
+    adapter.isRegisteredRule
+  );
 
   const result = await runAnalysis(plan, {
     rootDir: process.cwd(),
@@ -252,6 +254,7 @@ export async function runAnalysisStep(
     parserOptions: config?.parserOptions,
     executionWorkerPath: workerPaths?.executionWorkerPath,
     typeAwareWorkerPath: workerPaths?.typeAwareWorkerPath,
+    ruleExecutor,
     onProgress,
     onFileProgress,
     onNotice,

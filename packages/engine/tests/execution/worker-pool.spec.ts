@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { runAnalysisParallel } from '../../src/execution/worker-pool.js';
-import { configureRuleExecutor } from '../../src/execution/rule-executor.js';
 import type { Task } from '@ngcompass/planner';
 
 vi.mock('../src/rule-context-factory.js', () => ({
@@ -36,11 +35,6 @@ function makeTask(
 
 beforeEach(() => {
   taskCounter = 0;
-
-  configureRuleExecutor(
-    () => [],
-    () => false
-  );
 });
 
 afterEach(() => {

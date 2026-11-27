@@ -5,8 +5,8 @@ import { parentPort, workerData } from 'node:worker_threads';
 import type { RuleResult } from '@ngcompass/common';
 import type { Task } from '@ngcompass/planner';
 import {
-  configureRuleExecutor,
   createAnalysisContext,
+  createRuleExecutor,
   executeBatchedTasks,
 } from '@ngcompass/engine';
 import {
@@ -23,7 +23,10 @@ interface ExecutionWorkerData {
 const main = async (): Promise<void> => {
   const registry = createBuiltinRuleRegistry();
   const adapter = createRuleExecutionAdapter(registry);
-  configureRuleExecutor(adapter.executeBatchedRules, adapter.isRegisteredRule);
+  const ruleExecutor = createRuleExecutor(
+    adapter.executeBatchedRules,
+    adapter.isRegisteredRule
+  );
 
   if (!parentPort) return;
 
@@ -42,7 +45,12 @@ const main = async (): Promise<void> => {
   for (const [filePath, fileTasks] of tasksByFile) {
     const fileStart = performance.now();
     try {
-      const batchResults = await executeBatchedTasks(fileTasks, context);
+      const batchResults = await executeBatchedTasks(
+        fileTasks,
+        context,
+        undefined,
+        ruleExecutor
+      );
       results.push(...batchResults);
       parentPort.postMessage(
         buildWorkerProgress(

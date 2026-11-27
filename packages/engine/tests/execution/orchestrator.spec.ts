@@ -1,9 +1,8 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   runAnalysis,
   computeAdaptiveFileBudget,
 } from '../../src/execution/orchestrator.js';
-import { configureRuleExecutor } from '../../src/execution/rule-executor.js';
 import type { Task, ExecutionPlanOutput } from '@ngcompass/planner';
 import type { AnalysisResult, RuleResult } from '@ngcompass/common';
 
@@ -61,13 +60,6 @@ function makeValidAnalysisResult(
     ...overrides,
   };
 }
-
-beforeEach(() => {
-  configureRuleExecutor(
-    () => [],
-    () => false
-  );
-});
 
 afterEach(() => {
   vi.clearAllMocks();

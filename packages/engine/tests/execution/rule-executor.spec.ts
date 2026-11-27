@@ -1,105 +1,32 @@
-import { describe, it, expect, afterEach } from 'vitest';
-import {
-  configureRuleExecutor,
-  getConfiguredExecutor,
-  getConfiguredChecker,
-} from '../../src/execution/rule-executor.js';
-import type {
-  BatchRuleExecutorFn,
-  RuleCheckerFn,
-} from '../../src/execution/rule-executor.js';
+import { describe, it, expect, vi } from 'vitest';
+import { createRuleExecutor } from '../../src/execution/rule-executor.js';
 
-afterEach(() => {
-  configureRuleExecutor(
-    () => {
-      throw new Error('not configured');
-    },
-    () => false
-  );
-});
+describe('createRuleExecutor (ARC-14)', () => {
+  it('creates an immutable, isolated RuleExecutor instance', () => {
+    const mockExecutor = vi.fn(() => []);
+    const mockChecker = vi.fn((name: string) => name === 'test-rule');
+    const executor = createRuleExecutor(mockExecutor, mockChecker);
 
-describe('rule-executor — default state', () => {
-  it('default executor throws when called', () => {
-    configureRuleExecutor(
-      () => {
-        throw new Error('Rule executor not configured.');
-      },
-      () => false
+    expect(Object.isFrozen(executor)).toBe(true);
+    expect(executor.executeBatch).toBe(mockExecutor);
+    expect(executor.hasRule).toBe(mockChecker);
+    expect(executor.hasRule('test-rule')).toBe(true);
+    expect(executor.hasRule('other-rule')).toBe(false);
+  });
+
+  it('keeps independent RuleExecutor instances completely isolated', () => {
+    const first = createRuleExecutor(
+      () => [{ ruleName: 'rule-a', failures: [] }],
+      (name) => name === 'rule-a'
     );
-    const executor = getConfiguredExecutor();
-    expect(() =>
-      executor([], { filePath: '/a.ts', fileContent: '', locator: null as any })
-    ).toThrowError(/not configured/i);
-  });
-
-  it('default checker returns false for any rule', () => {
-    configureRuleExecutor(
-      () => {
-        throw new Error();
-      },
-      () => false
+    const second = createRuleExecutor(
+      () => [{ ruleName: 'rule-b', failures: [] }],
+      (name) => name === 'rule-b'
     );
-    expect(getConfiguredChecker()('some-rule')).toBe(false);
-    expect(getConfiguredChecker()('another-rule')).toBe(false);
-  });
-});
 
-describe('configureRuleExecutor', () => {
-  it('replaces the executor with the provided function', () => {
-    const mockResult = [{ ruleName: 'x', failures: [] }];
-    const mockExecutor: BatchRuleExecutorFn = () => mockResult;
-    const mockChecker: RuleCheckerFn = () => true;
-
-    configureRuleExecutor(mockExecutor, mockChecker);
-
-    expect(getConfiguredExecutor()).toBe(mockExecutor);
-  });
-
-  it('replaces the checker with the provided function', () => {
-    const mockExecutor: BatchRuleExecutorFn = () => [];
-    const mockChecker: RuleCheckerFn = (name) => name === 'allowed-rule';
-
-    configureRuleExecutor(mockExecutor, mockChecker);
-
-    expect(getConfiguredChecker()).toBe(mockChecker);
-  });
-
-  it('configured executor is actually invoked', () => {
-    let invoked = false;
-    const mockExecutor: BatchRuleExecutorFn = () => {
-      invoked = true;
-      return [];
-    };
-    configureRuleExecutor(mockExecutor, () => true);
-
-    getConfiguredExecutor()([], {
-      filePath: '/a.ts',
-      fileContent: '',
-      locator: null as any,
-    });
-    expect(invoked).toBe(true);
-  });
-
-  it('configured checker is actually invoked', () => {
-    const seen: string[] = [];
-    const mockChecker: RuleCheckerFn = (name) => {
-      seen.push(name);
-      return true;
-    };
-    configureRuleExecutor(() => [], mockChecker);
-
-    getConfiguredChecker()('my-rule');
-    expect(seen).toContain('my-rule');
-  });
-
-  it('calling configureRuleExecutor twice replaces both', () => {
-    const first: BatchRuleExecutorFn = () => [];
-    const second: BatchRuleExecutorFn = () => [];
-
-    configureRuleExecutor(first, () => false);
-    configureRuleExecutor(second, () => true);
-
-    expect(getConfiguredExecutor()).toBe(second);
-    expect(getConfiguredChecker()('any')).toBe(true);
+    expect(first.hasRule('rule-a')).toBe(true);
+    expect(first.hasRule('rule-b')).toBe(false);
+    expect(second.hasRule('rule-a')).toBe(false);
+    expect(second.hasRule('rule-b')).toBe(true);
   });
 });

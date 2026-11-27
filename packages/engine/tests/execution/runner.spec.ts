@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { executeBatchedTasks } from '../../src/execution/runner.js';
-import { configureRuleExecutor } from '../../src/execution/rule-executor.js';
+import { createRuleExecutor } from '../../src/execution/rule-executor.js';
 import type { ExecutionContext } from '../../src/context/rule-context-factory.js';
 import type { Task } from '@ngcompass/planner';
 
@@ -47,12 +47,10 @@ function makeTask(overrides: Partial<Task> = {}): Task {
   } as Task;
 }
 
-beforeEach(() => {
-  configureRuleExecutor(
-    () => [],
-    () => false
-  );
-});
+const noopExecutor = createRuleExecutor(
+  () => [],
+  () => false
+);
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -60,7 +58,7 @@ afterEach(() => {
 
 describe('executeBatchedTasks — empty input', () => {
   it('returns an empty array immediately when tasks is empty', async () => {
-    const results = await executeBatchedTasks([], mockContext);
+    const results = await executeBatchedTasks([], mockContext, undefined, noopExecutor);
     expect(results).toEqual([]);
   });
 });
@@ -68,7 +66,7 @@ describe('executeBatchedTasks — empty input', () => {
 describe('executeBatchedTasks — unregistered rules', () => {
   it('returns an empty-failures result for an unregistered rule', async () => {
     const task = makeTask({ ruleName: 'not-registered' });
-    const results = await executeBatchedTasks([task], mockContext);
+    const results = await executeBatchedTasks([task], mockContext, undefined, noopExecutor);
 
     expect(results).toHaveLength(1);
     expect(results[0].ruleName).toBe('not-registered');
@@ -77,7 +75,7 @@ describe('executeBatchedTasks — unregistered rules', () => {
 
   it('preserves the taskId when the rule is unregistered', async () => {
     const task = makeTask({ ruleName: 'unknown', taskId: 'my-task-id' });
-    const results = await executeBatchedTasks([task], mockContext);
+    const results = await executeBatchedTasks([task], mockContext, undefined, noopExecutor);
 
     expect(results[0].taskId).toBe('my-task-id');
   });
@@ -87,7 +85,7 @@ describe('executeBatchedTasks — unregistered rules', () => {
       makeTask({ ruleName: 'rule-a', taskId: 'id-a' }),
       makeTask({ ruleName: 'rule-b', taskId: 'id-b' }),
     ];
-    const results = await executeBatchedTasks(tasks, mockContext);
+    const results = await executeBatchedTasks(tasks, mockContext, undefined, noopExecutor);
 
     expect(results).toHaveLength(2);
     const names = results.map((r) => r.ruleName);
@@ -97,17 +95,17 @@ describe('executeBatchedTasks — unregistered rules', () => {
 });
 
 describe('executeBatchedTasks — registered rules', () => {
-  it('calls the configured executor and returns its results', async () => {
+  it('calls the injected executor and returns its results', async () => {
     const mockFailure = {
       filePath: '/fake/app.component.ts',
       line: 10,
       column: 5,
       message: 'Test failure',
-      severity: 'warning' as const,
-      ruleId: 'test-rule',
+      severity: 'warn' as const,
+      ruleName: 'test-rule',
     };
 
-    configureRuleExecutor(
+    const executor = createRuleExecutor(
       (_ruleNames, _ctx) => [
         { ruleName: 'test-rule', failures: [mockFailure] },
       ],
@@ -115,7 +113,7 @@ describe('executeBatchedTasks — registered rules', () => {
     );
 
     const task = makeTask({ ruleName: 'test-rule', taskId: 'task-exec' });
-    const results = await executeBatchedTasks([task], mockContext);
+    const results = await executeBatchedTasks([task], mockContext, undefined, executor);
 
     expect(results).toHaveLength(1);
     expect(results[0].ruleName).toBe('test-rule');
@@ -124,7 +122,7 @@ describe('executeBatchedTasks — registered rules', () => {
   });
 
   it('overrides failure severity with the task-configured severity', async () => {
-    configureRuleExecutor(
+    const executor = createRuleExecutor(
       (_ruleNames, _ctx) => [
         {
           ruleName: 'severity-rule',
@@ -134,8 +132,8 @@ describe('executeBatchedTasks — registered rules', () => {
               line: 1,
               column: 1,
               message: 'msg',
-              severity: 'warning' as const,
-              ruleId: 'severity-rule',
+              severity: 'warn' as const,
+              ruleName: 'severity-rule',
             },
           ],
         },
@@ -144,19 +142,19 @@ describe('executeBatchedTasks — registered rules', () => {
     );
 
     const task = makeTask({ ruleName: 'severity-rule', severity: 'error' });
-    const results = await executeBatchedTasks([task], mockContext);
+    const results = await executeBatchedTasks([task], mockContext, undefined, executor);
 
     expect(results[0].failures[0].severity).toBe('error');
   });
 
   it('returns empty failures when executor returns no failures', async () => {
-    configureRuleExecutor(
+    const executor = createRuleExecutor(
       () => [{ ruleName: 'clean-rule', failures: [] }],
       () => true
     );
 
     const task = makeTask({ ruleName: 'clean-rule' });
-    const results = await executeBatchedTasks([task], mockContext);
+    const results = await executeBatchedTasks([task], mockContext, undefined, executor);
 
     expect(results[0].failures).toHaveLength(0);
   });
@@ -164,7 +162,7 @@ describe('executeBatchedTasks — registered rules', () => {
 
 describe('executeBatchedTasks — serialization errors', () => {
   it('returns empty failures when task options cannot be serialized', async () => {
-    configureRuleExecutor(
+    const executor = createRuleExecutor(
       () => [],
       () => true
     );
@@ -173,7 +171,7 @@ describe('executeBatchedTasks — serialization errors', () => {
     circular['self'] = circular;
 
     const task = makeTask({ options: circular });
-    const results = await executeBatchedTasks([task], mockContext);
+    const results = await executeBatchedTasks([task], mockContext, undefined, executor);
 
     expect(results).toHaveLength(1);
     expect(results[0].failures).toEqual([]);
@@ -182,7 +180,7 @@ describe('executeBatchedTasks — serialization errors', () => {
 
 describe('executeBatchedTasks — batch-level errors', () => {
   it('returns empty failures when the executor throws', async () => {
-    configureRuleExecutor(
+    const executor = createRuleExecutor(
       () => {
         throw new Error('Executor error');
       },
@@ -190,7 +188,7 @@ describe('executeBatchedTasks — batch-level errors', () => {
     );
 
     const task = makeTask({ ruleName: 'error-rule', taskId: 'err-task' });
-    const results = await executeBatchedTasks([task], mockContext);
+    const results = await executeBatchedTasks([task], mockContext, undefined, executor);
 
     expect(results).toHaveLength(1);
     expect(results[0].ruleName).toBe('error-rule');
@@ -199,7 +197,7 @@ describe('executeBatchedTasks — batch-level errors', () => {
 
   it('continues processing after a batch error', async () => {
     let callCount = 0;
-    configureRuleExecutor(
+    const executor = createRuleExecutor(
       (ruleNames) => {
         callCount++;
         if (callCount === 1) throw new Error('Executor error');
@@ -210,7 +208,7 @@ describe('executeBatchedTasks — batch-level errors', () => {
 
     const task1 = makeTask({ ruleName: 'rule-err', options: { opt: 1 } });
     const task2 = makeTask({ ruleName: 'rule-ok', options: { opt: 2 } });
-    const results = await executeBatchedTasks([task1, task2], mockContext);
+    const results = await executeBatchedTasks([task1, task2], mockContext, undefined, executor);
 
     expect(results).toHaveLength(2);
   });
