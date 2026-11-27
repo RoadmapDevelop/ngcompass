@@ -5,6 +5,9 @@
  * (angularAdapter, built-in rules, built-in reporters, cache context, and worker paths)
  * are assembled and injected into commands or programmatic callers.
  */
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createCacheContext, type CacheContext } from '@ngcompass/cache';
 import {
   CORE_CAPABILITIES,
@@ -65,6 +68,29 @@ export interface NgCompassApplication {
   dispose(): Promise<void>;
 }
 
+function resolveDefaultWorkerPaths(): NgCompassWorkerPaths {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const candidateDirs = [
+    here,
+    join(here, '..', '..', '..', 'dist'),
+  ];
+
+  const findBuiltWorker = (baseName: string): string | undefined => {
+    for (const dir of candidateDirs) {
+      for (const ext of ['.js', '.cjs']) {
+        const candidate = join(dir, `${baseName}${ext}`);
+        if (existsSync(candidate)) return candidate;
+      }
+    }
+    return undefined;
+  };
+
+  return {
+    executionWorkerPath: findBuiltWorker('execution-worker'),
+    typeAwareWorkerPath: findBuiltWorker('type-aware-worker'),
+  };
+}
+
 /**
  * Constructs an explicit, isolated NgCompass application instance with all
  * dependencies wired at the composition root.
@@ -87,7 +113,8 @@ export function createNgCompass(
   const initBuiltinRules =
     options.initializeBuiltinRules ?? registerAllBuiltinRules;
   const customRules = options.customRules ?? [];
-  const workerPaths: NgCompassWorkerPaths = options.workerPaths ?? {};
+  const workerPaths: NgCompassWorkerPaths =
+    options.workerPaths ?? resolveDefaultWorkerPaths();
 
   const frameworksById = new Map<string, FrameworkAdapter<unknown>>(
     frameworks.map((fw) => [fw.id, fw])

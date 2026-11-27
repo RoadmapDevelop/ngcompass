@@ -30,6 +30,7 @@ import type {
   AnalyzeOptions,
   EffectivePerformanceOptions,
 } from '../../models/index.js';
+import type { NgCompassWorkerPaths } from '../../application/composition/create-ngcompass.js';
 import { resolveParserProjectPath } from './resolve.js';
 
 export async function loadConfigurationStep(
@@ -229,7 +230,8 @@ export async function runAnalysisStep(
   onProgress: (completed: number, total: number) => void,
   onFileProgress: (event: AnalysisFileProgress) => void,
   onNotice: (message: string) => void,
-  onFileSkipped: (filePath: string) => void
+  onFileSkipped: (filePath: string) => void,
+  workerPaths?: NgCompassWorkerPaths
 ): Promise<AnalysisResult | null> {
   const tStart = performance.now();
 
@@ -243,6 +245,8 @@ export async function runAnalysisStep(
     maxWorkers: performanceOptions.maxWorkers,
     skipTypeCheck: options.skipTypeCheck,
     parserOptions: config?.parserOptions,
+    executionWorkerPath: workerPaths?.executionWorkerPath,
+    typeAwareWorkerPath: workerPaths?.typeAwareWorkerPath,
     onProgress,
     onFileProgress,
     onNotice,

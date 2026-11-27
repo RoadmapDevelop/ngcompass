@@ -177,7 +177,8 @@ export function registerAnalyzeCommand(
           updateAnalysisProgress,
           logFileProgress,
           logNotice,
-          recordSkippedFile
+          recordSkippedFile,
+          app.workerPaths
         );
         spinner.stop();
         if (!analysis) {
