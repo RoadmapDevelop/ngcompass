@@ -16,8 +16,7 @@ import {
 } from '../context/rule-context-factory.js';
 import type { ExecutionContext } from '../models/index.js';
 import {
-  getConfiguredChecker,
-  getConfiguredExecutor,
+  NOOP_RULE_EXECUTOR,
   type RuleExecutor,
 } from './rule-executor.js';
 
@@ -36,10 +35,7 @@ export async function executeBatchedTasks(
 ): Promise<RuleResult[]> {
   if (tasks.length === 0) return [];
 
-  const activeExecutor: RuleExecutor = ruleExecutor ?? {
-    executeBatch: getConfiguredExecutor(),
-    hasRule: getConfiguredChecker(),
-  };
+  const activeExecutor: RuleExecutor = ruleExecutor ?? NOOP_RULE_EXECUTOR;
 
   const filePath = tasks[0].filePath;
   const factory = new RuleContextFactory(context);

@@ -195,4 +195,17 @@ describe('ARC-03 Dependency & Boundary Gates', () => {
     }
     expect(violations).toEqual([]);
   });
+
+  it('permanently bans configureRuleExecutor global singleton across production source (ARC-14)', () => {
+    const violations: string[] = [];
+    for (const file of sourceFiles) {
+      const content = readFileSync(file.absolutePath, 'utf8');
+      if (/\bconfigureRuleExecutor\b/.test(content)) {
+        violations.push(
+          `${file.relativePath} references configureRuleExecutor; inject RuleExecutor explicitly.`
+        );
+      }
+    }
+    expect(violations).toEqual([]);
+  });
 });

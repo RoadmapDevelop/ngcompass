@@ -5,7 +5,7 @@
 | **Epic** | [Epic 3 — Remove Global Mutable State](./EPIC.md) |
 | **Size** | `S` |
 | **Priority** | P0 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-13` |
 
 ## Context & Goal
@@ -14,9 +14,9 @@ Audit finding: `packages/engine/src/execution/rule-executor.ts` stores a module-
 
 ## Scope & Tasks
 
-- [ ] Convert rule execution binding to constructor/factory injection (explicitly passed to runner/strategies/workers).
-- [ ] Remove `configureRuleExecutor()` and module-level mutable executor references from `packages/engine/src/execution/rule-executor.ts`.
-- [ ] Update worker initialization to construct its own scoped executor per worker instance.
+- [x] Convert rule execution binding to constructor/factory injection (explicitly passed to runner/strategies/workers).
+- [x] Remove `configureRuleExecutor()` and module-level mutable executor references from `packages/engine/src/execution/rule-executor.ts`.
+- [x] Update worker initialization to construct its own scoped executor per worker instance.
 
 ## Functional Parity Requirements
 
@@ -30,8 +30,8 @@ Audit finding: `packages/engine/src/execution/rule-executor.ts` stores a module-
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] Zero references to `configureRuleExecutor` or module-level mutable executor remain.
-- [ ] All worker and engine tests pass.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] Zero references to `configureRuleExecutor` or module-level mutable executor remain.
+- [x] All worker and engine tests pass.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 

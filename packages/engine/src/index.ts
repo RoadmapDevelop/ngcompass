@@ -59,7 +59,7 @@ export { createAngularTypeIndex } from './context/angular-type-index.js';
 export { executeBatchedTasks } from './execution/runner.js';
 
 export {
-  configureRuleExecutor,
+  NOOP_RULE_EXECUTOR,
   createRuleExecutor,
   type RuleExecutor,
 } from './execution/rule-executor.js';
