@@ -22,7 +22,7 @@ export * from './formatting/code-frame.js';
 export * from './reporters/config.js';
 export * from './reporters/cache.js';
 export * from './reporters/baseline.js';
-export * from './reporters/console-reporter.js';
+export * from './console/index.js';
 export * from './reporters/json-reporter.js';
 export * from './html/index.js';
 export * from './reporters/sarif-reporter.js';

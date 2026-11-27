@@ -1,5 +1,5 @@
 ﻿import { describe, it, expect, beforeEach } from 'vitest';
-import { ConsoleReporter } from '../../src/reporters/console-reporter.js';
+import { ConsoleReporter } from '../../src/console/index.js';
 import { createTestOutput } from '../../src/formatting/output.js';
 import type { RuleResult } from '@ngcompass/common';
 import type { ResultSummary } from '../../src/types.js';

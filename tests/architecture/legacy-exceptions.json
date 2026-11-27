@@ -1,11 +1,6 @@
 {
   "oversizedFiles": [
     {
-      "file": "packages/reporters/src/reporters/console-reporter.ts",
-      "maxLines": 502,
-      "targetTicket": "ARC-31"
-    },
-    {
       "file": "packages/cli/src/commands/baseline.ts",
       "maxLines": 428,
       "targetTicket": "ARC-31"

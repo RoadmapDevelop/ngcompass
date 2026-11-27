@@ -5,7 +5,7 @@ import { getAnalysisStatus } from './formatting/analysis-status.js';
 import { TextBaselineReporter } from './reporters/baseline.js';
 import { TextCacheReporter } from './reporters/cache.js';
 import { TextConfigReporter } from './reporters/config.js';
-import { ConsoleReporter } from './reporters/console-reporter.js';
+import { ConsoleReporter } from './console/index.js';
 import { HtmlReporter } from './html/index.js';
 import { JsonReporter } from './reporters/json-reporter.js';
 import {
