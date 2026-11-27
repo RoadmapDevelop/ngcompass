@@ -1,3 +1,4 @@
+import type { CacheInfo } from '@ngcompass/common';
 import type {
   AstCache,
   ConfigCache,
@@ -8,20 +9,7 @@ import type {
   SourceCache,
 } from './cache-service.js';
 
-export interface CacheInfo {
-  ast: {
-    l1: { entries: number; maxEntries: number; size: number };
-    l2: { entries: number; size: number };
-  };
-  config: { entries: number; size: number };
-  results: { entries: number; size: number };
-
-  totalSize: number;
-
-  location: string;
-
-  version: string;
-}
+export type { CacheInfo };
 
 export interface CacheContext {
   sources: SourceCache;
