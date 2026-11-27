@@ -1,10 +1,17 @@
 import { Command } from 'commander';
 import { getRulesReporter } from '@ngcompass/reporters';
-import { getRuleListEntries, isBuiltinPreset } from '@ngcompass/rules';
+import {
+  createBuiltinRuleRegistry,
+  isBuiltinPreset,
+  type RuleRegistry,
+} from '@ngcompass/rules';
 import pc from 'picocolors';
 import { exitWithError, printError } from './exit.js';
 
-export function registerRulesCommand(program: Command): void {
+export function registerRulesCommand(
+  program: Command,
+  registry?: RuleRegistry
+): void {
   program
     .command('rules [ruleName]')
     .description(
@@ -25,7 +32,9 @@ export function registerRulesCommand(program: Command): void {
         exitWithError();
       }
 
-      const entries = getRuleListEntries();
+      const activeRegistry =
+        registry && registry.size > 0 ? registry : createBuiltinRuleRegistry();
+      const entries = activeRegistry.getListEntries();
       const reporter = getRulesReporter({ preset: opts.preset });
 
       if (ruleName) {

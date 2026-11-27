@@ -38,6 +38,7 @@ import {
   runAnalysisStep,
 } from './analyze/steps.js';
 import { exitWithError } from './exit.js';
+import { createNgCompass, type NgCompassApplication } from '../application/composition/create-ngcompass.js';
 
 interface BaselineCommandOptions {
   readonly profile?: string;
@@ -61,18 +62,19 @@ const DEFAULT_FILES_PER_RULE = 3;
 
 export function registerBaselineCommand(
   program: Command,
-  cache: CacheContext
+  target: NgCompassApplication | CacheContext
 ): void {
+  const app = 'ruleRegistry' in target ? target : createNgCompass({ cache: target });
   const baselineCmd = program
     .command('baseline')
     .description(
       'Record existing violations so CI fails only on newly introduced ones'
     );
 
-  registerCreate(baselineCmd, cache);
-  registerUpdate(baselineCmd, cache);
-  registerPrune(baselineCmd, cache);
-  registerShow(baselineCmd, cache);
+  registerCreate(baselineCmd, app);
+  registerUpdate(baselineCmd, app);
+  registerPrune(baselineCmd, app);
+  registerShow(baselineCmd, app);
 }
 
 function withAnalysisOptions(command: Command): Command {
@@ -84,7 +86,7 @@ function withAnalysisOptions(command: Command): Command {
     .option('--debug', 'Print debug diagnostics');
 }
 
-function registerCreate(baselineCmd: Command, cache: CacheContext): void {
+function registerCreate(baselineCmd: Command, app: NgCompassApplication): void {
   withAnalysisOptions(
     baselineCmd
       .command('create')
@@ -93,7 +95,7 @@ function registerCreate(baselineCmd: Command, cache: CacheContext): void {
     .option('--rule <id>', 'Record only one rule')
     .option('--force', 'Overwrite an existing baseline file')
     .action(async (options: BaselineCommandOptions) => {
-      const run = await runColdAnalysis(options, cache);
+      const run = await runColdAnalysis(options, app);
       if (!run) return;
 
       const baselinePath = resolvePath(options, run.config);
@@ -116,7 +118,7 @@ function registerCreate(baselineCmd: Command, cache: CacheContext): void {
     });
 }
 
-function registerUpdate(baselineCmd: Command, cache: CacheContext): void {
+function registerUpdate(baselineCmd: Command, app: NgCompassApplication): void {
   withAnalysisOptions(
     baselineCmd
       .command('update')
@@ -124,7 +126,7 @@ function registerUpdate(baselineCmd: Command, cache: CacheContext): void {
   )
     .option('--rule <id>', 'Update only one rule, leaving the rest untouched')
     .action(async (options: BaselineCommandOptions) => {
-      const run = await runColdAnalysis(options, cache);
+      const run = await runColdAnalysis(options, app);
       if (!run) return;
 
       const baselinePath = resolvePath(options, run.config);
@@ -150,13 +152,13 @@ function registerUpdate(baselineCmd: Command, cache: CacheContext): void {
     });
 }
 
-function registerPrune(baselineCmd: Command, cache: CacheContext): void {
+function registerPrune(baselineCmd: Command, app: NgCompassApplication): void {
   withAnalysisOptions(
     baselineCmd
       .command('prune')
       .description('Lower baseline counts to reality and drop stale entries')
   ).action(async (options: BaselineCommandOptions) => {
-    const run = await runColdAnalysis(options, cache);
+    const run = await runColdAnalysis(options, app);
     if (!run) return;
 
     const baselinePath = resolvePath(options, run.config);
@@ -187,7 +189,7 @@ function registerPrune(baselineCmd: Command, cache: CacheContext): void {
   });
 }
 
-function registerShow(baselineCmd: Command, cache: CacheContext): void {
+function registerShow(baselineCmd: Command, app: NgCompassApplication): void {
   baselineCmd
     .command('show')
     .description('List the violations currently hidden by the baseline')
@@ -196,11 +198,7 @@ function registerShow(baselineCmd: Command, cache: CacheContext): void {
     .option('--top <n>', 'Files to list under each rule (default 3)')
     .action(async (options: BaselineCommandOptions) => {
       const reporter = getReporter('console', {});
-      const configResult = await loadConfigurationStep(
-        { profile: options.profile },
-        cache,
-        reporter
-      );
+      const configResult = await loadConfigurationStep({ profile: options.profile }, app.cache, reporter, app.ruleRegistry);
       if (!configResult) {
         exitWithError();
         return;
@@ -225,7 +223,7 @@ function registerShow(baselineCmd: Command, cache: CacheContext): void {
 
 async function runColdAnalysis(
   options: BaselineCommandOptions,
-  cache: CacheContext
+  app: NgCompassApplication
 ): Promise<ColdRun | null> {
   const analyzeOptions: AnalyzeOptions = {
     profile: options.profile,
@@ -237,26 +235,17 @@ async function runColdAnalysis(
   };
 
   const reporter = getReporter('console', {});
-  const configResult = await loadConfigurationStep(
-    analyzeOptions,
-    cache,
-    reporter
-  );
+  const configResult = await loadConfigurationStep(analyzeOptions, app.cache, reporter, app.ruleRegistry);
   if (!configResult) return abort();
 
   const { config } = configResult;
   const runtimeCache = createRuntimeCache(config, process.cwd());
   const performanceOptions = resolvePerformanceOptions(analyzeOptions, config);
 
-  const files = await discoverFilesStep(
-    config,
-    analyzeOptions,
-    runtimeCache,
-    reporter
-  );
+  const files = await discoverFilesStep(config, analyzeOptions, runtimeCache, reporter);
   if (!files) return abort();
 
-  const rules = await resolveRulesStep(config, analyzeOptions, reporter);
+  const rules = await resolveRulesStep(config, analyzeOptions, reporter, app.ruleRegistry);
   if (!rules) return abort();
 
   const plan = await buildPlanStep(
@@ -280,15 +269,7 @@ async function runColdAnalysis(
     return abort();
   }
 
-  const analysis = await runColdExecution(
-    plan,
-    runtimeCache,
-    analyzeOptions,
-    performanceOptions,
-    reporter,
-    files,
-    config
-  );
+  const analysis = await runColdExecution(plan, runtimeCache, analyzeOptions, performanceOptions, reporter, files, config, app);
   if (!analysis) return abort();
 
   await runtimeCache?.flush();
@@ -302,23 +283,16 @@ async function runColdExecution(
   performanceOptions: { maxWorkers: number },
   reporter: Reporter,
   files: ReadonlyArray<string>,
-  config: NormalizedAnalyzerConfig
+  config: NormalizedAnalyzerConfig,
+  app: NgCompassApplication
 ): Promise<AnalysisResult | null> {
   const spinner = new Spinner(process.stderr);
   spinner.start('Running a full analysis for the baseline...');
 
   const analysis = await runAnalysisStep(
-    plan,
-    runtimeCache,
-    performanceOptions,
-    analyzeOptions,
-    reporter,
-    files,
-    config,
-    () => {},
-    () => {},
-    (message: string) => spinner.writeLine(pc.yellow(`[!] ${message}`)),
-    () => {}
+    plan, runtimeCache, performanceOptions, analyzeOptions, reporter, files, config,
+    () => {}, () => {}, (message: string) => spinner.writeLine(pc.yellow(`[!] ${message}`)), () => {},
+    app.workerPaths, app.ruleRegistry
   );
 
   spinner.stop();

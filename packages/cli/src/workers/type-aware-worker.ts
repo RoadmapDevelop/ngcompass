@@ -10,9 +10,8 @@ import {
   requestGarbageCollectionUnderPressure,
 } from '@ngcompass/engine';
 import {
-  executeBatchedNewEngineRules,
-  isNewEngineRule,
-  registerAllBuiltinRules,
+  createBuiltinRuleRegistry,
+  createRuleExecutionAdapter,
 } from '@ngcompass/rules';
 import { buildWorkerProgress } from './worker-progress.js';
 
@@ -28,8 +27,9 @@ interface TypeAwareWorkerData {
 
 const CHILD_GC_PRESSURE_RATIO = 0.8;
 
-registerAllBuiltinRules();
-configureRuleExecutor(executeBatchedNewEngineRules, isNewEngineRule);
+const registry = createBuiltinRuleRegistry();
+const adapter = createRuleExecutionAdapter(registry);
+configureRuleExecutor(adapter.executeBatchedRules, adapter.isRegisteredRule);
 
 process.on('message', (message: TypeAwareWorkerData) => {
   void executeTypeAwareChunk(message);

@@ -22,7 +22,10 @@ import {
   type Reporter,
   type ReporterFormat,
 } from '@ngcompass/reporters';
-import { registerAllBuiltinRules } from '@ngcompass/rules';
+import {
+  registerAllBuiltinRules,
+  RuleRegistry,
+} from '@ngcompass/rules';
 
 export type ReporterFactoryOptions = Parameters<typeof getReporter>[1];
 
@@ -45,8 +48,10 @@ export interface CreateNgCompassOptions {
   readonly cache?: CacheContext;
   /** Reporter factory (defaults to built-in getReporter). */
   readonly createReporter?: ReporterFactory;
-  /** Built-in rule initializer (defaults to registerAllBuiltinRules; pass a no-op in isolated tests). */
-  readonly initializeBuiltinRules?: () => void;
+  /** Explicit RuleRegistry instance (defaults to a fresh RuleRegistry populated on initializeRules). */
+  readonly ruleRegistry?: RuleRegistry;
+  /** Built-in rule initializer (defaults to registerAllBuiltinRules(ruleRegistry); pass a no-op in isolated tests). */
+  readonly initializeBuiltinRules?: (registry: RuleRegistry) => void;
   /** Additional native RuleDefinitions supplied programmatically. */
   readonly customRules?: readonly RuleDefinition<unknown, unknown>[];
   /** Optional injected worker script paths for parallel & type-aware execution. */
@@ -57,6 +62,7 @@ export interface NgCompassApplication {
   readonly frameworks: readonly FrameworkAdapter<unknown>[];
   readonly capabilities: CapabilityRegistry;
   readonly cache: CacheContext;
+  readonly ruleRegistry: RuleRegistry;
   readonly customRules: readonly RuleDefinition<unknown, unknown>[];
   readonly workerPaths: NgCompassWorkerPaths;
   getFramework(id: string): FrameworkAdapter<unknown> | undefined;
@@ -109,9 +115,13 @@ export function createNgCompass(
     ]);
 
   const cache = options.cache ?? createCacheContext();
+  const ruleRegistry = options.ruleRegistry ?? new RuleRegistry();
   const reporterFactory = options.createReporter ?? getReporter;
   const initBuiltinRules =
-    options.initializeBuiltinRules ?? registerAllBuiltinRules;
+    options.initializeBuiltinRules ??
+    ((registry: RuleRegistry) => {
+      registerAllBuiltinRules(registry);
+    });
   const customRules = options.customRules ?? [];
   const workerPaths: NgCompassWorkerPaths =
     options.workerPaths ?? resolveDefaultWorkerPaths();
@@ -120,12 +130,13 @@ export function createNgCompass(
     frameworks.map((fw) => [fw.id, fw])
   );
 
-  let rulesInitialized = false;
+  let rulesInitialized = ruleRegistry.size > 0;
 
   return {
     frameworks,
     capabilities,
     cache,
+    ruleRegistry,
     customRules,
     workerPaths,
     getFramework(id: string): FrameworkAdapter<unknown> | undefined {
@@ -139,7 +150,7 @@ export function createNgCompass(
     },
     initializeRules(): void {
       if (rulesInitialized) return;
-      initBuiltinRules();
+      initBuiltinRules(ruleRegistry);
       rulesInitialized = true;
     },
     async dispose(): Promise<void> {

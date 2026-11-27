@@ -90,7 +90,8 @@ export function registerAnalyzeCommand(
         const configResult = await loadConfigurationStep(
           options,
           cache,
-          reporter
+          reporter,
+          app.ruleRegistry
         );
         if (!configResult) {
           exitCode = 1;
@@ -122,7 +123,12 @@ export function registerAnalyzeCommand(
           return;
         }
 
-        const enabledRules = await resolveRulesStep(config, options, reporter);
+        const enabledRules = await resolveRulesStep(
+          config,
+          options,
+          reporter,
+          app.ruleRegistry
+        );
         if (!enabledRules) {
           exitCode = 1;
           return;
@@ -178,7 +184,8 @@ export function registerAnalyzeCommand(
           logFileProgress,
           logNotice,
           recordSkippedFile,
-          app.workerPaths
+          app.workerPaths,
+          app.ruleRegistry
         );
         spinner.stop();
         if (!analysis) {

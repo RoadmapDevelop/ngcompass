@@ -34,8 +34,8 @@ export function registerCommands(
   registerAnalyzeCommand(program, app);
   registerConfigCommand(program, cache);
   registerCacheCommand(program, cache);
-  registerBaselineCommand(program, cache);
-  registerRulesCommand(program);
+  registerBaselineCommand(program, app);
+  registerRulesCommand(program, app.ruleRegistry);
   registerCircularCommand(program, cache);
   registerGraphCommand(program, cache);
   registerComplexityCommand(program, cache);

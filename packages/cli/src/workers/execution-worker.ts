@@ -10,9 +10,8 @@ import {
   executeBatchedTasks,
 } from '@ngcompass/engine';
 import {
-  executeBatchedNewEngineRules,
-  isNewEngineRule,
-  registerAllBuiltinRules,
+  createBuiltinRuleRegistry,
+  createRuleExecutionAdapter,
 } from '@ngcompass/rules';
 import { buildWorkerProgress } from './worker-progress.js';
 
@@ -22,8 +21,9 @@ interface ExecutionWorkerData {
 }
 
 const main = async (): Promise<void> => {
-  registerAllBuiltinRules();
-  configureRuleExecutor(executeBatchedNewEngineRules, isNewEngineRule);
+  const registry = createBuiltinRuleRegistry();
+  const adapter = createRuleExecutionAdapter(registry);
+  configureRuleExecutor(adapter.executeBatchedRules, adapter.isRegisteredRule);
 
   if (!parentPort) return;
 

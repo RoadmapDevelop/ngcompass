@@ -21,11 +21,11 @@ import {
 } from '@ngcompass/planner';
 import { scan } from '@ngcompass/scanner';
 import {
-  executeBatchedNewEngineRules,
+  createBuiltinRuleRegistry,
+  createRuleExecutionAdapter,
   getEnabledRules,
-  getGlobalRegistry,
-  isNewEngineRule,
   resolveRules,
+  type RuleRegistry,
 } from '@ngcompass/rules';
 import type {
   AnalyzeOptions,
@@ -37,7 +37,8 @@ import { resolveParserProjectPath } from './resolve.js';
 export async function loadConfigurationStep(
   options: AnalyzeOptions,
   cache: CacheContext,
-  reporter: Reporter
+  reporter: Reporter,
+  registry?: RuleRegistry
 ): Promise<{ config: NormalizedAnalyzerConfig } | null> {
   const tStart = performance.now();
   reporter.step('❯ Loading configuration...');
@@ -68,7 +69,8 @@ export async function loadConfigurationStep(
   if (pluginList && pluginList.length > 0) {
     reporter.step(`❯ Loading ${pluginList.length} plugin(s)...`);
     const configDir = process.cwd();
-    await loadPlugins(pluginList, configDir, getGlobalRegistry());
+    const targetRegistry = registry ?? createBuiltinRuleRegistry();
+    await loadPlugins(pluginList, configDir, targetRegistry);
     reporter.info(`Loaded ${pluginList.length} plugin(s)`);
   }
 
@@ -137,24 +139,20 @@ function reportAngularVersionGating(
 export async function resolveRulesStep(
   config: NormalizedAnalyzerConfig,
   options: AnalyzeOptions,
-  reporter: Reporter
+  reporter: Reporter,
+  registry?: RuleRegistry
 ): Promise<ResolvedRulesMap | null> {
   const tStart = performance.now();
   reporter.step('❯ Loading rules...');
-
   let effectiveConfig: NormalizedAnalyzerConfig = config;
   if (options.rule) {
     reporter.info(`Filtering analysis to single rule: ${options.rule}`);
-    effectiveConfig = {
-      ...config,
-      rules: {
-        [options.rule]: 'error',
-      },
-      extends: [],
-    };
+    effectiveConfig = { ...config, rules: { [options.rule]: 'error' }, extends: [] };
   }
-
+  const activeRegistry =
+    registry && registry.size > 0 ? registry : createBuiltinRuleRegistry();
   const rulesResult = await resolveRules(effectiveConfig, process.cwd(), {
+    registry: activeRegistry,
     readPresetFile: (filePath) => readFile(filePath, 'utf8'),
   });
 
@@ -234,11 +232,15 @@ export async function runAnalysisStep(
   onFileProgress: (event: AnalysisFileProgress) => void,
   onNotice: (message: string) => void,
   onFileSkipped: (filePath: string) => void,
-  workerPaths?: NgCompassWorkerPaths
+  workerPaths?: NgCompassWorkerPaths,
+  registry?: RuleRegistry
 ): Promise<AnalysisResult | null> {
   const tStart = performance.now();
+  const activeRegistry =
+    registry && registry.size > 0 ? registry : createBuiltinRuleRegistry();
+  const adapter = createRuleExecutionAdapter(activeRegistry);
 
-  configureRuleExecutor(executeBatchedNewEngineRules, isNewEngineRule);
+  configureRuleExecutor(adapter.executeBatchedRules, adapter.isRegisteredRule);
 
   const result = await runAnalysis(plan, {
     rootDir: process.cwd(),
