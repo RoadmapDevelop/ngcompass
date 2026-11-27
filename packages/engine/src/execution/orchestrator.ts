@@ -23,22 +23,24 @@ import {
   groupTasksByFile,
   Task,
 } from '@ngcompass/planner';
-import pLimit from 'p-limit';
 
 import { createAnalysisContext } from '../analysis/analysis-context.js';
 import { createAnalysisSession } from '../analysis/analysis-session.js';
 import { calculateStats } from '../analysis/analysis-stats.js';
-import { buildFileProgress, isAnalysisFileProgress } from '../analysis/progress.js';
+import { isAnalysisFileProgress } from '../analysis/progress.js';
 import type {
   AnalysisFileProgress,
   AnalysisOptions,
 } from '../models/index.js';
 import type { RuleExecutor } from './rule-executor.js';
-import { executeBatchedTasks } from './runner.js';
 import {
   createTypeAwareAnalysisContext,
   isTsProgramRoot,
 } from '../context/type-aware-context.js';
+import {
+  createInProcessSyntaxStrategy,
+  executeLocalFileBatches,
+} from '../strategies/index.js';
 import { requestGarbageCollectionUnderPressure } from '../analysis/runtime-memory.js';
 import { runAnalysisParallel } from './worker-pool.js';
 
@@ -183,24 +185,24 @@ export async function runAnalysis(
           return result;
         }
       } else {
-        debug(
-          'engine',
-          `Running analysis on ${workerTasks.length} syntax-only tasks locally with batching (concurrency: ${effectiveMaxWorkers})...`
+        const strategy = createInProcessSyntaxStrategy();
+        const strategyResult = await strategy.execute(
+          {
+            capabilityClass: 'syntax',
+            tasks: workerTasks,
+            rootDir: options.rootDir,
+          },
+          {
+            options,
+            session,
+            effectiveMaxWorkers,
+            parallelThreshold,
+            startTime,
+            notifyProgress,
+            onFileProgress: options.onFileProgress,
+          }
         );
-        executedResults = await executeTasksLocally(
-          workerTasks,
-          options.rootDir,
-          effectiveMaxWorkers,
-          false,
-          options.errorCollector,
-          undefined,
-          undefined,
-          true,
-          undefined,
-          notifyProgress,
-          options.onFileProgress,
-          options.ruleExecutor
-        );
+        executedResults = [...strategyResult.results];
       }
     }
 
@@ -297,7 +299,6 @@ const executeTasksLocally = async (
   concurrency: number,
   useTypeAwareContext: boolean,
   errorCollector?: InfrastructureErrorCollector,
-
   files?: ReadonlyArray<string>,
   parserOptions?: ParserOptions,
   buildProjectContext = true,
@@ -313,83 +314,30 @@ const executeTasksLocally = async (
       })
     : createAnalysisContext(rootDir);
 
-  if (useTypeAwareContext) {
-    await (
-      context as ReturnType<typeof createTypeAwareAnalysisContext>
-    ).warmup();
-    debug(
-      'engine',
-      `Phase 1 complete — TypeScript Program ready. Starting Phase 2: ${concurrency} concurrent file batches.`
-    );
+  try {
+    if (useTypeAwareContext) {
+      await (
+        context as ReturnType<typeof createTypeAwareAnalysisContext>
+      ).warmup();
+      debug(
+        'engine',
+        `Phase 1 complete — TypeScript Program ready. Starting Phase 2: ${concurrency} concurrent file batches.`
+      );
+    }
+
+    return await executeLocalFileBatches({
+      tasks,
+      context,
+      concurrency,
+      typeAware: useTypeAwareContext,
+      errorCollector,
+      ruleExecutor,
+      onDelta,
+      onFileProgress,
+    });
+  } finally {
+    context.dispose();
   }
-
-  const tasksByFile = groupTasksByFile(tasks);
-
-  debug(
-    'engine',
-    `Grouped ${tasks.length} tasks into ${tasksByFile.size} file batches`
-  );
-
-  const limit = pLimit(concurrency);
-  const results = await Promise.all(
-    Array.from(tasksByFile.values()).map((fileTasks) =>
-      limit(async () => {
-        const filePath = fileTasks[0]?.filePath;
-        const fileStart = performance.now();
-        try {
-          const batchResults = await executeBatchedTasks(
-            fileTasks,
-            context,
-            errorCollector,
-            ruleExecutor
-          );
-          context.evict(filePath);
-          onDelta?.(fileTasks.length);
-          if (filePath) {
-            onFileProgress?.(
-              buildFileProgress(
-                filePath,
-                fileTasks.length,
-                batchResults,
-                performance.now() - fileStart,
-                useTypeAwareContext
-              )
-            );
-          }
-          return batchResults;
-        } catch (e) {
-          const msg = e instanceof Error ? e.message : String(e);
-          context.evict(filePath);
-          onDelta?.(fileTasks.length);
-          if (filePath) {
-            onFileProgress?.(
-              buildFileProgress(
-                filePath,
-                fileTasks.length,
-                [],
-                performance.now() - fileStart,
-                useTypeAwareContext
-              )
-            );
-          }
-          errorCollector?.record(
-            createInfrastructureError('IOError', {
-              filePath,
-              cause: `Batch execution failed: ${msg}`,
-              phase: 'engine',
-              recoverable: true,
-            })
-          );
-          return [];
-        }
-      })
-    )
-  );
-
-  context.dispose();
-  return results
-    .flat()
-    .filter((r: RuleResult | null): r is RuleResult => r !== null);
 };
 
 const executeTypeAwareTasks = async (

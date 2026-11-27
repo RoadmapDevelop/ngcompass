@@ -10,3 +10,10 @@ export {
   createExecutionStrategyRegistry,
   type ExecutionStrategyRegistry,
 } from './registry.js';
+
+export {
+  createInProcessSyntaxStrategy,
+  executeLocalFileBatches,
+  InProcessSyntaxStrategy,
+  type LocalBatchExecutionOptions,
+} from './in-process-syntax-strategy.js';

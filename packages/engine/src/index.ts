@@ -38,6 +38,8 @@ export * from './context/rule-context-factory.js';
 
 export {
   createExecutionStrategyRegistry,
+  createInProcessSyntaxStrategy,
+  InProcessSyntaxStrategy,
   type ExecutionCapabilityClass,
   type ExecutionPlanSlice,
   type ExecutionStrategy,
