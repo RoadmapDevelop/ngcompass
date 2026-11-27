@@ -5,7 +5,7 @@
 | **Epic** | [Epic 1 — Stable Core Contracts](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P0 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-01`, `ARC-03` |
 
 ## Context & Goal
@@ -14,10 +14,10 @@ Currently `packages/common` mixes legacy execution shapes with shared models. `a
 
 ## Scope & Tasks
 
-- [ ] Define normalized `Diagnostic` contract (`fingerprint`, `ruleId`, `severity`, `category`, `tags`, `confidence`, `analysisKind`, `message`, `suggestion`, `location`, `relatedLocations`, `fix`, `migration`, `provenance`).
-- [ ] Define `AnalysisRequest` and `AnalysisResult` contracts.
-- [ ] Implement pure bidirectional compatibility mappers between legacy `RuleFailure`/`RuleResult` and the new `Diagnostic` contract so existing reporters and baseline matching continue working seamlessly.
-- [ ] Add unit tests verifying deterministic fingerprint preservation and lossless conversion.
+- [x] Define normalized `Diagnostic` contract (`fingerprint`, `ruleId`, `severity`, `category`, `tags`, `confidence`, `analysisKind`, `message`, `suggestion`, `location`, `relatedLocations`, `fix`, `migration`, `provenance`).
+- [x] Define `AnalysisRequest` and `AnalysisResult` (`CoreAnalysisResult`) contracts.
+- [x] Implement pure bidirectional compatibility mappers between legacy `RuleFailure`/`RuleResult` and the new `Diagnostic` contract so existing reporters and baseline matching continue working seamlessly.
+- [x] Add unit tests verifying deterministic fingerprint preservation and lossless conversion.
 
 ## Functional Parity Requirements
 
@@ -33,8 +33,8 @@ Currently `packages/common` mixes legacy execution shapes with shared models. `a
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] Contracts compile under strict TypeScript and have unit tests covering mapping & determinism.
-- [ ] Golden suite (`ARC-01`) passes with zero diffs.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] Contracts compile under strict TypeScript and have unit tests covering mapping & determinism.
+- [x] Golden suite (`ARC-01`) passes with zero diffs.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 
