@@ -26,6 +26,7 @@ import {
   type Workspace,
 } from '@ngcompass/common';
 import type { AnalysisSession } from '../models/index.js';
+import { executeDefinitionsOnArtifacts } from '../execution/definition-executor.js';
 import { createAnalysisSession } from './analysis-session.js';
 import { createArtifactMaterializer } from './artifact-materializer.js';
 
@@ -154,11 +155,16 @@ export async function runKernelAnalysis<TProject = unknown>(
               tokens,
               filePath
             );
-            const emitted = runRuleDefinitionOnNodes(rule, {
-              filePath,
-              artifacts,
-              nodes: [],
-            });
+            const emitted =
+              rule.requirements.streamTypes &&
+              rule.requirements.streamTypes.length > 0
+                ? executeDefinitionsOnArtifacts([rule], filePath, artifacts)
+                    .diagnostics
+                : runRuleDefinitionOnNodes(rule, {
+                    filePath,
+                    artifacts,
+                    nodes: [],
+                  });
             allDiagnostics.push(...emitted);
           }
         }

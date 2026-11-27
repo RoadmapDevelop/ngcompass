@@ -34,6 +34,18 @@ export * from './execution/visitor-registry.js';
 
 export * from './execution/single-pass-engine.js';
 
+export {
+  buildArtifactsFromRuleContext,
+  buildTemplateArtifacts,
+} from './execution/context-artifacts.js';
+
+export {
+  executeDefinitionsOnArtifacts,
+  runSinglePassDefinitions,
+  type RunSinglePassDefinitionsOptions,
+  type SinglePassDefinitionsOutput,
+} from './execution/definition-executor.js';
+
 export * from './context/rule-context-factory.js';
 
 export {

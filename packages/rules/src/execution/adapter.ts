@@ -1,5 +1,15 @@
-import { debug, type RuleContext, type RuleResult } from '@ngcompass/common';
-import { runSinglePassAnalysis, type RuleHandler } from '@ngcompass/engine';
+import {
+  debug,
+  type RuleContext,
+  type RuleDefinition,
+  type RuleResult,
+} from '@ngcompass/common';
+import {
+  runSinglePassAnalysis,
+  runSinglePassDefinitions,
+  type PerformanceReport,
+  type RuleHandler,
+} from '@ngcompass/engine';
 import type { RuleRegistry } from '../registry/rule-registry.js';
 import type { RulePlugin } from '../models/index.js';
 
@@ -32,6 +42,30 @@ export function registerRuleIntoRegistry(
   debug('engine', `Registered rule: ${handler.name}`);
 }
 
+function logSinglePassPerformance(performance: PerformanceReport): void {
+  debug(
+    'engine',
+    `Single-pass complete: ${performance.traversalMs.toFixed(2)}ms, ${performance.nodesVisited} nodes`
+  );
+
+  const cacheTotal =
+    performance.cacheStats.hits + performance.cacheStats.misses;
+  if (cacheTotal > 0) {
+    const hitRate = (performance.cacheStats.hits / cacheTotal) * 100;
+    debug(
+      'engine',
+      `Component metadata cache hit rate: ${hitRate.toFixed(1)}%`
+    );
+  }
+
+  if (performance.budgetViolations.length > 0) {
+    debug(
+      'engine',
+      `Performance budget violations: ${performance.budgetViolations.join('; ')}`
+    );
+  }
+}
+
 export function createRuleExecutionAdapter(
   registry: RuleRegistry
 ): RuleExecutionAdapter {
@@ -44,43 +78,50 @@ export function createRuleExecutionAdapter(
       ruleNames: ReadonlyArray<string>,
       context: RuleContext
     ): ReadonlyArray<RuleResult> {
-      const handlers: RuleHandler<unknown>[] = [];
+      const definitions: RuleDefinition<unknown, unknown>[] = [];
+      const legacyHandlers: RuleHandler<unknown>[] = [];
+
       for (const name of ruleNames) {
+        const definition = registry.getDefinition(name);
+        if (definition) {
+          definitions.push(definition);
+          continue;
+        }
         const handler = registry.get(name);
-        if (handler) handlers.push(handler);
+        if (handler) legacyHandlers.push(handler);
       }
-      if (handlers.length === 0) return [];
+
+      if (definitions.length === 0 && legacyHandlers.length === 0) return [];
 
       debug(
         'engine',
-        `Executing ${handlers.length} rules in single pass on ${context.filePath}`
+        `Executing ${definitions.length + legacyHandlers.length} rules in single pass on ${context.filePath}`
       );
 
-      const { results, performance } = runSinglePassAnalysis(handlers, context);
+      const resultsByName = new Map<string, RuleResult>();
 
-      debug(
-        'engine',
-        `Single-pass complete: ${performance.traversalMs.toFixed(2)}ms, ${performance.nodesVisited} nodes`
-      );
-
-      const cacheTotal =
-        performance.cacheStats.hits + performance.cacheStats.misses;
-      if (cacheTotal > 0) {
-        const hitRate = (performance.cacheStats.hits / cacheTotal) * 100;
-        debug(
-          'engine',
-          `Component metadata cache hit rate: ${hitRate.toFixed(1)}%`
-        );
+      if (definitions.length > 0) {
+        const nativeOut = runSinglePassDefinitions(definitions, context);
+        logSinglePassPerformance(nativeOut.performance);
+        for (const result of nativeOut.results) {
+          resultsByName.set(result.ruleName, result);
+        }
       }
 
-      if (performance.budgetViolations.length > 0) {
-        debug(
-          'engine',
-          `Performance budget violations: ${performance.budgetViolations.join('; ')}`
-        );
+      if (legacyHandlers.length > 0) {
+        const legacyOut = runSinglePassAnalysis(legacyHandlers, context);
+        logSinglePassPerformance(legacyOut.performance);
+        for (const result of legacyOut.results) {
+          resultsByName.set(result.ruleName, result);
+        }
       }
 
-      return results;
+      const ordered: RuleResult[] = [];
+      for (const name of ruleNames) {
+        const res = resultsByName.get(name);
+        if (res) ordered.push(res);
+      }
+      return ordered;
     },
   };
 }

@@ -22,7 +22,10 @@ import type {
   RelatedLocation,
   SourceLocation,
 } from '../diagnostics/source-location.js';
-import type { RuleFilePatterns } from '../models/rule-metadata.js';
+import type {
+  RuleDependencyType,
+  RuleFilePatterns,
+} from '../models/rule-metadata.js';
 
 export interface FrameworkVersionConstraint {
   readonly id: string;
@@ -37,6 +40,8 @@ export interface CoreRuleMetadata {
   readonly defaultSeverity: DiagnosticSeverity;
   readonly tags: readonly string[];
   readonly presets?: readonly string[];
+  /** Optional per-preset severity overrides when a preset promotes/demotes defaultSeverity. */
+  readonly presetSeverities?: Readonly<Record<string, DiagnosticSeverity>>;
   readonly analysisKind: AnalysisKind;
   readonly confidence?: DiagnosticConfidence;
   readonly recommendation?: string;
@@ -50,6 +55,7 @@ export interface RuleRequirements {
   readonly capabilities: readonly CapabilityRequirement<unknown>[];
   /** Optional single-pass node stream identifiers observed by this rule. */
   readonly streamTypes?: readonly string[];
+  readonly dependencyType?: RuleDependencyType;
   readonly filePatterns?: RuleFilePatterns;
   readonly framework?: FrameworkVersionConstraint;
 }

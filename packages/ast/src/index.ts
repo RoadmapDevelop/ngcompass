@@ -16,6 +16,8 @@ export * from './node-streams.js';
 
 export * from './parsers/index.js';
 
+export * from './capabilities/angular-capabilities.js';
+
 export * from './providers/index.js';
 
 export { walkProgram } from './visitor.js';

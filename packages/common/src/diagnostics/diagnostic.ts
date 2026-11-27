@@ -26,6 +26,7 @@ export type DiagnosticCategory =
   | 'template'
   | 'security'
   | 'ssr'
+  | 'modern-api'
   | 'modernization'
   | 'accessibility'
   | 'architecture'
