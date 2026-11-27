@@ -6,6 +6,10 @@
  * Contains ZERO Angular, built-in rules, or direct node:fs imports.
  */
 import {
+  createStyleAstProvider,
+  createTypeScriptAstProvider,
+} from '@ngcompass/ast';
+import {
   CORE_CAPABILITIES,
   Locator,
   SOURCE_TEXT_CAPABILITY,
@@ -124,7 +128,12 @@ export async function runKernelAnalysis<TProject = unknown>(
           workspaceRoot: workspace.root,
           projectId: project.projectId,
           cacheNamespace,
-          providers: [sourceProvider, ...adapterProviders],
+          providers: [
+            sourceProvider,
+            createTypeScriptAstProvider(),
+            createStyleAstProvider(),
+            ...adapterProviders,
+          ],
           session,
         });
 
