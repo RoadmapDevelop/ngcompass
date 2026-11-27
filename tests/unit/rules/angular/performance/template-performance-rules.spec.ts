@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { templateNoArrayLiteralBindingRule } from '../../../../../packages/rules/src/angular/performance/template-no-array-literal-binding/index.js';
-import { templateNoCallExpressionRule } from '../../../../../packages/rules/src/angular/performance/template-no-call-expression/index.js';
-import { templateNoObjectLiteralBindingRule } from '../../../../../packages/rules/src/angular/performance/template-no-object-literal-binding/index.js';
-import { templateTrackByRequiredRule } from '../../../../../packages/rules/src/angular/performance/template-trackby-required/index.js';
+import { templateNoArrayLiteralBindingRule } from '../../../../../src/rules/angular/performance/template-no-array-literal-binding/index.js';
+import { templateNoCallExpressionRule } from '../../../../../src/rules/angular/performance/template-no-call-expression/index.js';
+import { templateNoObjectLiteralBindingRule } from '../../../../../src/rules/angular/performance/template-no-object-literal-binding/index.js';
+import { templateTrackByRequiredRule } from '../../../../../src/rules/angular/performance/template-trackby-required/index.js';
 import { runTemplateRule } from '../../harness/rule-test-harness.js';
 
 describe('RuleDefinitions: angular/performance template rules (inline + external)', () => {

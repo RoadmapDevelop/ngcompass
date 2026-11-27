@@ -13,28 +13,32 @@ import {
   analysisResultToCoreResult,
   type ResolvedRule,
   type Workspace,
-} from '../../../packages/common/src/index.js';
+} from '../../../src/core/index.js';
 import {
-  angularAdapter,
   createAnalysisCoordinator,
   createRuleExecutionAdapter,
   createRuleExecutor,
   runKernelAnalysis,
-} from '../../../packages/engine/src/index.js';
-import { buildExecutionPlan } from '../../../packages/planner/src/index.js';
+} from '../../../src/analysis/index.js';
+import {
+  angularAdapter,
+  createTypeAwareAnalysisContext,
+} from '../../../src/frameworks/angular/index.js';
+import { defaultNodeFileSystemPort } from '../../../src/infrastructure/index.js';
+import { buildExecutionPlan } from '../../../src/analysis/planning/index.js';
 import {
   ConsoleReporter,
   HtmlReporter,
   JsonReporter,
   SarifReporter,
   createTestOutput,
-} from '../../../packages/reporters/src/index.js';
+} from '../../../src/reporters/index.js';
 import {
   RuleRegistry,
   rxjsRequireTakeUntilDestroyedRule,
   specNoFocusedTestRule,
   templatePreferControlFlowRule,
-} from '../../../packages/rules/src/index.js';
+} from '../../../src/rules/index.js';
 
 const ANGULAR_CORE_STUB = `
 export declare function Component(options?: unknown): ClassDecorator;
@@ -160,6 +164,7 @@ describe('ARC-26 Vertical Slice End-to-End Parity (zero legacy shims)', () => {
       rules: resolvedRules,
       rootDir: root,
       workerCount: 1,
+      fs: defaultNodeFileSystemPort,
     });
     expect(planResult.ok).toBe(true);
     if (!planResult.ok) return;
@@ -177,6 +182,15 @@ describe('ARC-26 Vertical Slice End-to-End Parity (zero legacy shims)', () => {
       maxWorkers: 1,
       parallelThreshold: 10_000,
       ruleExecutor,
+      fileSystem: defaultNodeFileSystemPort,
+      createTypeAwareContext: (rootDir, rootFiles, parserOptions, ctxOptions) =>
+        createTypeAwareAnalysisContext(
+          rootDir,
+          rootFiles,
+          parserOptions,
+          ctxOptions,
+          defaultNodeFileSystemPort
+        ),
     });
 
     expect(analysisRes.ok).toBe(true);

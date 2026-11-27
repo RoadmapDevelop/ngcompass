@@ -1,17 +1,9 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "module": "commonjs",
-    "moduleResolution": "node",
-    "noEmit": true
+    "noEmit": true,
+    "types": ["vitest/globals", "node"]
   },
-  "include": [
-    "packages/*/src/**/*.ts",
-    "packages/*/tests/**/*.ts",
-    "packages/*/tests/**/*.tsx",
-    "tests/**/*.ts"
-  ],
-  "exclude": [
-    "tests/fixtures/**"
-  ]
+  "include": ["src/**/*.ts", "tests/**/*.ts"],
+  "exclude": ["node_modules", "dist", "tests/fixtures/**"]
 }

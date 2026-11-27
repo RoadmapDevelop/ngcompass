@@ -16,34 +16,36 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createCoreLanguageProviders,
   parseHtml,
-} from '../../../packages/ast/src/index.js';
+} from '../../../src/languages/index.js';
 import {
   buildCacheKeyContext,
   createCacheContext,
   createDiskCachePortAdapter,
   createNodeFileSystemPort,
+  defaultNodeFileSystemPort,
   type CacheKeyContextOptions,
-} from '../../../packages/cache/src/index.js';
+} from '../../../src/infrastructure/index.js';
+import { createTypeAwareAnalysisContext } from '../../../src/frameworks/angular/index.js';
 import {
   defineCapability,
   requireCapability,
   SOURCE_TEXT_CAPABILITY,
   type ArtifactProvider,
   type NormalizedAnalyzerConfig,
-} from '../../../packages/common/src/index.js';
+} from '../../../src/core/index.js';
 import {
   createCachedArtifactStore,
   createRuleExecutionAdapter,
   createRuleExecutor,
   runAnalysis,
   type ArtifactCacheCodec,
-} from '../../../packages/engine/src/index.js';
-import { buildExecutionPlan } from '../../../packages/planner/src/index.js';
+} from '../../../src/analysis/index.js';
+import { buildExecutionPlan } from '../../../src/analysis/planning/index.js';
 import {
   createBuiltinRuleRegistry,
   getEnabledRules,
   resolveRules,
-} from '../../../packages/rules/src/index.js';
+} from '../../../src/rules/index.js';
 
 const TEMPLATE_DIGEST_CAP = defineCapability<{
   readonly text: string;
@@ -97,6 +99,7 @@ async function runRealDiskAnalysis(params: {
     rootDir: params.rootDir,
     cache,
     cacheKeyCtx,
+    fs: defaultNodeFileSystemPort,
   });
   if (!planResult.ok) throw planResult.error;
 
@@ -113,6 +116,15 @@ async function runRealDiskAnalysis(params: {
     cache,
     maxWorkers: 1,
     ruleExecutor,
+    fileSystem: defaultNodeFileSystemPort,
+    createTypeAwareContext: (rootDir, files, parserOptions, ctxOptions) =>
+      createTypeAwareAnalysisContext(
+        rootDir,
+        files,
+        parserOptions,
+        ctxOptions,
+        defaultNodeFileSystemPort
+      ),
   });
   if (!analysisResult.ok) throw analysisResult.error;
   await cache.flush();

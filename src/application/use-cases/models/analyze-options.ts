@@ -1,4 +1,4 @@
-import type { ReporterFormat } from '@ngcompass/reporters';
+import type { ReporterFormat } from '../../../reporters/index.js';
 
 export interface EffectivePerformanceOptions {
   maxWorkers: number;

@@ -3,7 +3,7 @@ import {
   noDetectChangesTestingRule,
   noNgZoneTestingRule,
   noZoneJsTestingFunctionsRule,
-} from '../../../../../packages/rules/src/angular/testing/index.js';
+} from '../../../../../src/rules/angular/testing/index.js';
 import { runTsRule } from '../../harness/rule-test-harness.js';
 
 describe('RuleDefinitions: angular/testing zoneless rules', () => {

@@ -3,7 +3,7 @@ import {
   SOURCE_TEXT_CAPABILITY,
   defineRule,
   requireCapability,
-} from '../../../packages/common/src/index.js';
+} from '../../../src/core/index.js';
 import {
   createFakeFrameworkAdapter,
   createVirtualWorkspace,

@@ -88,6 +88,7 @@ export async function discoverFilesStep(
     cache,
     fs: defaultNodeFileSystemPort,
     git: defaultNodeGitPort,
+    useNativeGlob: true,
   });
 
   if (!scanResult.ok) {

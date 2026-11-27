@@ -12,7 +12,7 @@ import {
   extractTemplateFromProgram,
   parseHtml,
   parseTs,
-} from '../../../../packages/ast/src/index.js';
+} from '../../../../src/languages/index.js';
 import {
   Locator,
   sortDiagnostics,
@@ -22,11 +22,9 @@ import {
   type RuleContext,
   type RuleDefinition,
   type TemplateAst,
-} from '../../../../packages/common/src/index.js';
-import {
-  createAngularTypeIndex,
-  runSinglePassDefinitions,
-} from '../../../../packages/engine/src/index.js';
+} from '../../../../src/core/index.js';
+import { runSinglePassDefinitions } from '../../../../src/analysis/index.js';
+import { createAngularTypeIndex } from '../../../../src/frameworks/angular/index.js';
 
 const ANGULAR_CORE_STUB = `
 export declare interface Signal<T> { (): T; }

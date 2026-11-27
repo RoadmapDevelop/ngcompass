@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { noChangeDetectorRefRule } from '../../../../../packages/rules/src/angular/correctness/no-changedetectorref/index.js';
-import { noDirectiveAccessorRule } from '../../../../../packages/rules/src/angular/correctness/no-directive-accessor/index.js';
-import { noDirectiveWritablePropertyRule } from '../../../../../packages/rules/src/angular/correctness/no-directive-writable-property/index.js';
-import { noProvideZoneChangeDetectionRule } from '../../../../../packages/rules/src/angular/correctness/no-providezonechangedetection/index.js';
-import { noReactiveFormsRule } from '../../../../../packages/rules/src/angular/correctness/no-reactive-forms/index.js';
-import { noZoneJsImportRule } from '../../../../../packages/rules/src/angular/correctness/no-zonejs-import/index.js';
-import { signalEffectDestroyScopedRule } from '../../../../../packages/rules/src/angular/correctness/signal-effect-must-be-destroy-scoped/index.js';
+import { noChangeDetectorRefRule } from '../../../../../src/rules/angular/correctness/no-changedetectorref/index.js';
+import { noDirectiveAccessorRule } from '../../../../../src/rules/angular/correctness/no-directive-accessor/index.js';
+import { noDirectiveWritablePropertyRule } from '../../../../../src/rules/angular/correctness/no-directive-writable-property/index.js';
+import { noProvideZoneChangeDetectionRule } from '../../../../../src/rules/angular/correctness/no-providezonechangedetection/index.js';
+import { noReactiveFormsRule } from '../../../../../src/rules/angular/correctness/no-reactive-forms/index.js';
+import { noZoneJsImportRule } from '../../../../../src/rules/angular/correctness/no-zonejs-import/index.js';
+import { signalEffectDestroyScopedRule } from '../../../../../src/rules/angular/correctness/signal-effect-must-be-destroy-scoped/index.js';
 import { runTsRule } from '../../harness/rule-test-harness.js';
 
 describe('RuleDefinitions: angular/correctness syntax rules', () => {

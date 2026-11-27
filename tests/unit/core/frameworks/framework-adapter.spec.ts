@@ -17,7 +17,7 @@ import {
   type FrameworkAdapter,
   type FrameworkDetection,
   type Workspace,
-} from '../../../../packages/common/src/index.js';
+} from '../../../../src/core/index.js';
 
 interface FakeTemplateAst {
   readonly tags: readonly string[];

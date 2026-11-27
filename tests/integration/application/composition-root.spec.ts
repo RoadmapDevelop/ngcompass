@@ -5,13 +5,13 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   createNgCompass,
   type ReporterFactory,
-} from '../../../packages/cli/src/index.js';
+} from '../../../src/application/index.js';
 import {
   defineCapability,
   defineRule,
   type FrameworkAdapter,
-} from '../../../packages/common/src/index.js';
-import type { Reporter } from '../../../packages/reporters/src/index.js';
+} from '../../../src/core/index.js';
+import type { Reporter } from '../../../src/reporters/index.js';
 
 describe('ARC-10 Explicit CLI Composition Root (createNgCompass)', () => {
   it('wires angularAdapter, core+Angular capabilities, and built-in reporters by default', async () => {

@@ -22,7 +22,7 @@ import {
   type NormalizedAnalyzerConfig,
   type RuleSeverity,
   type Workspace,
-} from '../../../packages/common/src/index.js';
+} from '../../../src/core/index.js';
 import {
   createAnalysisContext,
   createAnalysisSession,
@@ -31,13 +31,14 @@ import {
   executeBatchedTasks,
   runAnalysis,
   runKernelAnalysis,
-} from '../../../packages/engine/src/index.js';
-import { buildExecutionPlan, type Task } from '../../../packages/planner/src/index.js';
+} from '../../../src/analysis/index.js';
+import { buildExecutionPlan, type Task } from '../../../src/analysis/planning/index.js';
+import { defaultNodeFileSystemPort } from '../../../src/infrastructure/index.js';
 import {
   createBuiltinRuleRegistry,
   getEnabledRules,
   resolveRules,
-} from '../../../packages/rules/src/index.js';
+} from '../../../src/rules/index.js';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const STANDALONE_FIXTURE = path.join(
@@ -84,6 +85,7 @@ async function executeIsolatedRun(spec: RunSpec): Promise<{
     rules: enabledRules,
     rootDir: spec.rootDir,
     workerCount: 1,
+    fs: defaultNodeFileSystemPort,
   });
   if (!planResult.ok) {
     throw new Error(`Plan build failed: ${planResult.error.message}`);
@@ -106,6 +108,7 @@ async function executeIsolatedRun(spec: RunSpec): Promise<{
       parallelThreshold: 10_000,
       skipTypeCheck: true,
       ruleExecutor,
+      fileSystem: defaultNodeFileSystemPort,
       session,
     });
     if (!analysis.ok) {
@@ -290,7 +293,7 @@ describe('ARC-15 Concurrent Dual-Analysis Isolation & Session Lifecycle', () => 
 
       const counts: number[] = [];
       for (let i = 0; i < 5; i++) {
-        const context = createAnalysisContext(tempDir);
+        const context = createAnalysisContext(tempDir, defaultNodeFileSystemPort);
         const results = await executeBatchedTasks(
           [task],
           context,

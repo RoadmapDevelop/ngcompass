@@ -12,7 +12,7 @@ import {
   type AnalysisResult,
   type RuleFailure,
   type RuleResult,
-} from '../../../../packages/common/src/index.js';
+} from '../../../../src/core/index.js';
 
 describe('ARC-04 Bidirectional Legacy Compatibility Mappers', () => {
   it('round-trips a RuleFailure through Diagnostic losslessly', () => {

@@ -7,7 +7,7 @@ import {
   signalAvoidUntrackedRule,
   signalPreferComputedRule,
   toSignalRequireInitialValueRule,
-} from '../../../../../packages/rules/src/angular/reactivity/index.js';
+} from '../../../../../src/rules/angular/reactivity/index.js';
 import { runTsRule, runTypeAwareRule } from '../../harness/rule-test-harness.js';
 
 describe('RuleDefinitions: angular reactivity domain', () => {

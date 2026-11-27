@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { specNoFocusedTestRule } from '../../../../../packages/rules/src/shared/testing/spec-no-focused-test/index.js';
+import { specNoFocusedTestRule } from '../../../../../src/rules/shared/testing/spec-no-focused-test/index.js';
 import { readRuleFixture, runTsRule } from '../../harness/rule-test-harness.js';
 
 describe('RuleDefinition: spec-no-focused-test (shared/testing)', () => {

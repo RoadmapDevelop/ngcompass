@@ -8,7 +8,7 @@ import {
   normalizeDiagnosticPath,
   sortDiagnostics,
   type Diagnostic,
-} from '../../../../packages/common/src/index.js';
+} from '../../../../src/core/index.js';
 
 function makeDiagnostic(overrides: Partial<Diagnostic> = {}): Diagnostic {
   const location = overrides.location ?? {

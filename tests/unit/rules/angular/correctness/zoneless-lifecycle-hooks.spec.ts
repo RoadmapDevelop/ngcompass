@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { noNgOnInitRule } from '../../../../../packages/rules/src/angular/correctness/no-ngoninit/index.js';
-import { noNgOnChangesRule } from '../../../../../packages/rules/src/angular/correctness/no-ngonchanges/index.js';
-import { noNgDoCheckRule } from '../../../../../packages/rules/src/angular/correctness/no-ngdocheck/index.js';
-import { noNgAfterContentInitRule } from '../../../../../packages/rules/src/angular/correctness/no-ngaftercontentinit/index.js';
-import { noNgAfterContentCheckedRule } from '../../../../../packages/rules/src/angular/correctness/no-ngaftercontentchecked/index.js';
-import { noNgAfterViewInitRule } from '../../../../../packages/rules/src/angular/correctness/no-ngafterviewinit/index.js';
-import { noNgAfterViewCheckedRule } from '../../../../../packages/rules/src/angular/correctness/no-ngafterviewchecked/index.js';
-import { noNgOnDestroyRule } from '../../../../../packages/rules/src/angular/correctness/no-ngondestroy/index.js';
+import { noNgOnInitRule } from '../../../../../src/rules/angular/correctness/no-ngoninit/index.js';
+import { noNgOnChangesRule } from '../../../../../src/rules/angular/correctness/no-ngonchanges/index.js';
+import { noNgDoCheckRule } from '../../../../../src/rules/angular/correctness/no-ngdocheck/index.js';
+import { noNgAfterContentInitRule } from '../../../../../src/rules/angular/correctness/no-ngaftercontentinit/index.js';
+import { noNgAfterContentCheckedRule } from '../../../../../src/rules/angular/correctness/no-ngaftercontentchecked/index.js';
+import { noNgAfterViewInitRule } from '../../../../../src/rules/angular/correctness/no-ngafterviewinit/index.js';
+import { noNgAfterViewCheckedRule } from '../../../../../src/rules/angular/correctness/no-ngafterviewchecked/index.js';
+import { noNgOnDestroyRule } from '../../../../../src/rules/angular/correctness/no-ngondestroy/index.js';
 import { runTsRule } from '../../harness/rule-test-harness.js';
 
 const HOOK_CASES = [

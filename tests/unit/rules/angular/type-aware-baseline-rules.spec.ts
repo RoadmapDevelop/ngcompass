@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { componentNoManualDetectChangesRule } from '../../../../packages/rules/src/angular/correctness/component-no-manual-detect-changes/index.js';
-import { noNgZoneRule } from '../../../../packages/rules/src/angular/correctness/no-ngzone/index.js';
-import { signalNoSideEffectsInComputedRule } from '../../../../packages/rules/src/angular/correctness/signal-no-side-effects-in-computed/index.js';
-import { noBypassSanitizationRule } from '../../../../packages/rules/src/angular/security/no-bypass-sanitization/index.js';
-import { noDocumentAccessRule } from '../../../../packages/rules/src/angular/ssr/no-document-access/index.js';
-import { preferAfterRenderOverAfterViewInitRule } from '../../../../packages/rules/src/angular/ssr/prefer-after-render-over-after-view-init/index.js';
-import { preferOnPushRule } from '../../../../packages/rules/src/angular/performance/prefer-on-push-component-change-detection/index.js';
+import { componentNoManualDetectChangesRule } from '../../../../src/rules/angular/correctness/component-no-manual-detect-changes/index.js';
+import { noNgZoneRule } from '../../../../src/rules/angular/correctness/no-ngzone/index.js';
+import { signalNoSideEffectsInComputedRule } from '../../../../src/rules/angular/correctness/signal-no-side-effects-in-computed/index.js';
+import { noBypassSanitizationRule } from '../../../../src/rules/angular/security/no-bypass-sanitization/index.js';
+import { noDocumentAccessRule } from '../../../../src/rules/angular/ssr/no-document-access/index.js';
+import { preferAfterRenderOverAfterViewInitRule } from '../../../../src/rules/angular/ssr/prefer-after-render-over-after-view-init/index.js';
+import { preferOnPushRule } from '../../../../src/rules/angular/performance/prefer-on-push-component-change-detection/index.js';
 import {
   runTsRule,
   runTypeAwareRule,

@@ -12,14 +12,12 @@
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
-    "composite": true,
-    "incremental": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "allowSyntheticDefaultImports": true,
-    "types": ["vitest/globals", "node"]
+    "types": ["node"]
   },
-  "include": ["packages/**/src/**/*.ts"],
-  "exclude": ["node_modules", "dist", "**/dist"]
+  "include": ["src/**/*.ts"],
+  "exclude": ["node_modules", "dist", "tests"]
 }

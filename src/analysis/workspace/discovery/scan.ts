@@ -249,7 +249,7 @@ export const scan = async (
     patterns,
     isGit,
     git,
-    options.fs
+    options.useNativeGlob ? undefined : options.fs
   );
   if (!discoveryResult.ok) {
     logAndReturnError('Scan', discoveryResult.error);

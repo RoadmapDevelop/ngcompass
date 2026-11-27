@@ -12,7 +12,7 @@ import {
   optionalCapability,
   requireCapability,
   runRuleDefinitionOnNodes,
-} from '../../../../packages/common/src/index.js';
+} from '../../../../src/core/index.js';
 
 describe('ARC-06 Native RuleDefinition & Single-Pass Dispatch', () => {
   it('validates id alignment in defineRule', () => {

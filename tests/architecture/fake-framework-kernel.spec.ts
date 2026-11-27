@@ -15,8 +15,8 @@ import {
   type ArtifactProvider,
   type FrameworkAdapter,
   type Workspace,
-} from '../../packages/common/src/index.js';
-import { runKernelAnalysis } from '../../packages/engine/src/analysis/kernel-runner.js';
+} from '../../src/core/index.js';
+import { runKernelAnalysis } from '../../src/analysis/analysis/kernel-runner.js';
 import { collectProductionSourceFiles } from './source-scanner.js';
 
 interface FakeLangProject {
@@ -263,8 +263,8 @@ describe('ARC-12 End-to-End Fake FrameworkAdapter Kernel Architecture Test', () 
   it('confirms kernel-runner and artifact-materializer import zero Angular, built-in rules, or fs modules', () => {
     const files = collectProductionSourceFiles();
     const targetPaths = new Set([
-      'packages/engine/src/analysis/kernel-runner.ts',
-      'packages/engine/src/analysis/artifact-materializer.ts',
+      'src/analysis/analysis/kernel-runner.ts',
+      'src/analysis/analysis/artifact-materializer.ts',
     ]);
 
     const inspected = files.filter((f) => targetPaths.has(f.relativePath));

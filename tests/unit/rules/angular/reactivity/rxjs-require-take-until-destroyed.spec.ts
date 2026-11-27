@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rxjsRequireTakeUntilDestroyedRule } from '../../../../../packages/rules/src/angular/reactivity/rxjs-require-take-until-destroyed/index.js';
+import { rxjsRequireTakeUntilDestroyedRule } from '../../../../../src/rules/angular/reactivity/rxjs-require-take-until-destroyed/index.js';
 import {
   readRuleFixture,
   runTypeAwareRule,

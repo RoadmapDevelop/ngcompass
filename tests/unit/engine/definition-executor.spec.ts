@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { ANGULAR_TEMPLATE_AST_CAPABILITY } from '../../../src/frameworks/angular/index.js';
 import {
-  ANGULAR_TEMPLATE_AST_CAPABILITY,
   parseHtml,
   parseTs,
   type CallExpression,
   type TemplateAttributeNode,
-} from '../../../packages/ast/src/index.js';
+} from '../../../src/languages/index.js';
 import {
   InfrastructureErrorCollector,
   Locator,
@@ -15,11 +15,11 @@ import {
   requireCapability,
   type RuleContext,
   type TemplateAst,
-} from '../../../packages/common/src/index.js';
+} from '../../../src/core/index.js';
 import {
   buildArtifactsFromRuleContext,
   runSinglePassDefinitions,
-} from '../../../packages/engine/src/index.js';
+} from '../../../src/analysis/index.js';
 
 describe('native single-pass RuleDefinition executor (ARC-26)', () => {
   it('instantiates each RuleVisitor once per file and dispatches TS streams in a single pass', () => {

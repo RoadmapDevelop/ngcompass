@@ -8,13 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const HARNESS_DIR = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(HARNESS_DIR, '..', '..', '..');
-export const CLI_BINARY_PATH = path.join(
-  REPO_ROOT,
-  'packages',
-  'cli',
-  'dist',
-  'cli.js'
-);
+export const CLI_BINARY_PATH = path.join(REPO_ROOT, 'dist', 'cli.js');
 
 const DEFAULT_TIMEOUT_MS = 120_000;
 const ANSI_ESCAPE_RE = /\u001b\[[0-9;]*[a-zA-Z]/g;

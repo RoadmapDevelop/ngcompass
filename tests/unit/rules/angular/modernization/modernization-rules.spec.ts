@@ -7,7 +7,7 @@ import {
   signalPreferInputSignalRule,
   signalPreferModelRule,
   signalPreferOutputFunctionRule,
-} from '../../../../../packages/rules/src/angular/modernization/index.js';
+} from '../../../../../src/rules/angular/modernization/index.js';
 import { runTsRule, runTypeAwareRule } from '../../harness/rule-test-harness.js';
 
 describe('RuleDefinitions: angular modernization domain', () => {

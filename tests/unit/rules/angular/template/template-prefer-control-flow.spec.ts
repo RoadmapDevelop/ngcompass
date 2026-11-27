@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { templatePreferControlFlowRule } from '../../../../../packages/rules/src/angular/template/template-prefer-control-flow/index.js';
+import { templatePreferControlFlowRule } from '../../../../../src/rules/angular/template/template-prefer-control-flow/index.js';
 import {
   readRuleFixture,
   runTemplateRule,

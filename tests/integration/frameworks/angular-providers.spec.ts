@@ -4,13 +4,13 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parseHtml } from '../../../packages/ast/src/index.js';
+import { parseHtml } from '../../../src/languages/index.js';
 import {
   Locator,
   SOURCE_TEXT_CAPABILITY,
   createCapabilityReader,
   type Workspace,
-} from '../../../packages/common/src/index.js';
+} from '../../../src/core/index.js';
 import {
   ANGULAR_COMPONENT_GRAPH_CAPABILITY,
   ANGULAR_PROJECT_CAPABILITY,
@@ -21,7 +21,7 @@ import {
   type AngularProjectArtifact,
   type AngularTemplateAstArtifact,
   type AngularTypeCheckerArtifact,
-} from '../../../packages/engine/src/index.js';
+} from '../../../src/frameworks/angular/index.js';
 import { FIXTURES_ROOT } from '../../contract/harness/workspace-sandbox.js';
 
 async function walkFiles(dir: string, root: string): Promise<string[]> {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rxjsNoNestedSubscribeRule } from '../../../../../packages/rules/src/shared/correctness/rxjs-no-nested-subscribe/index.js';
+import { rxjsNoNestedSubscribeRule } from '../../../../../src/rules/shared/correctness/rxjs-no-nested-subscribe/index.js';
 import { readRuleFixture, runTsRule } from '../../harness/rule-test-harness.js';
 
 describe('RuleDefinition: rxjs-no-nested-subscribe (shared/correctness)', () => {

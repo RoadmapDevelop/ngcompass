@@ -5,8 +5,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { Workspace } from '../../../packages/common/src/index.js';
-import { angularAdapter } from '../../../packages/engine/src/index.js';
+import type { Workspace } from '../../../src/core/index.js';
+import { angularAdapter } from '../../../src/frameworks/angular/index.js';
 import { FIXTURES_ROOT } from '../../contract/harness/workspace-sandbox.js';
 
 async function walkFiles(dir: string, root: string): Promise<string[]> {

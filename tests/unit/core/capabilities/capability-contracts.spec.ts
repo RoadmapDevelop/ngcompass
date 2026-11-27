@@ -13,7 +13,7 @@ import {
   requireCapability,
   serializeCapabilityKey,
   type CapabilityValueOf,
-} from '../../../../packages/common/src/index.js';
+} from '../../../../src/core/index.js';
 
 describe('ARC-05 CapabilityToken Contracts', () => {
   it('defines frozen typed capability tokens with serializable id and version', () => {

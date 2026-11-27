@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   templateNoAsyncPipeDuplicationRule,
   templateNoAsyncPipeRule,
-} from '../../../../../packages/rules/src/angular/template/index.js';
-import { templateNoUnsafeBindingsRule } from '../../../../../packages/rules/src/angular/security/template-no-unsafe-bindings/index.js';
+} from '../../../../../src/rules/angular/template/index.js';
+import { templateNoUnsafeBindingsRule } from '../../../../../src/rules/angular/security/template-no-unsafe-bindings/index.js';
 import { runTemplateRule } from '../../harness/rule-test-harness.js';
 
 describe('RuleDefinitions: template async-pipe & unsafe-bindings (inline + external)', () => {

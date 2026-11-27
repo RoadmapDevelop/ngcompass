@@ -21,6 +21,7 @@ export interface ScanOptions {
   readonly tsConfigPath?: string;
   readonly fs?: FileSystemPort;
   readonly git?: GitPort;
+  readonly useNativeGlob?: boolean;
 }
 
 export interface NormalizedOptions {
