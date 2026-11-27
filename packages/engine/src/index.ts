@@ -184,6 +184,7 @@ export {
   createCachedArtifactStore,
   createArtifactDependencyTracker,
   createArtifactMetricsCollector,
+  formatArtifactMetricsSummary,
   buildArtifactKey,
   normalizeArtifactSubject,
   deriveArtifactContentHash,

@@ -29,6 +29,23 @@ export interface ArtifactMetricsCollector {
   reset(): void;
 }
 
+export function formatArtifactMetricsSummary(
+  snap: ArtifactMetricsSnapshot,
+  label = 'artifact-store'
+): readonly string[] {
+  const lines = [
+    `[${label}] hits=${snap.totalHits} (mem=${snap.totalMemoryHits}, disk=${snap.totalDiskHits}, coalesced=${snap.totalCoalescedWaits}) misses=${snap.totalMisses} corruptions=${snap.totalCorruptions} totalMs=${snap.totalMaterializationMs.toFixed(2)}`,
+  ];
+  for (const cap of Object.values(snap.byCapability).sort((a, b) =>
+    a.capabilityId.localeCompare(b.capabilityId)
+  )) {
+    lines.push(
+      `  ${cap.capabilityId}: hits=${cap.hits} (mem=${cap.memoryHits}, disk=${cap.diskHits}, coalesced=${cap.coalescedWaits}) misses=${cap.misses} maxMs=${cap.maxMaterializationMs.toFixed(2)} totalMs=${cap.totalMaterializationMs.toFixed(2)}`
+    );
+  }
+  return lines;
+}
+
 function getOrCreateBucket(
   map: Map<string, MutableCapabilityMetrics>,
   capabilityId: string
@@ -130,16 +147,8 @@ export function createArtifactMetricsCollector(): ArtifactMetricsCollector {
     },
     snapshot,
     emitDebugSummary(label = 'artifact-store'): void {
-      const snap = snapshot();
-      debug(
-        'engine',
-        `[${label}] hits=${snap.totalHits} (mem=${snap.totalMemoryHits}, disk=${snap.totalDiskHits}, coalesced=${snap.totalCoalescedWaits}) misses=${snap.totalMisses} corruptions=${snap.totalCorruptions} totalMs=${snap.totalMaterializationMs.toFixed(2)}`
-      );
-      for (const cap of Object.values(snap.byCapability)) {
-        debug(
-          'engine',
-          `  ${cap.capabilityId}: hits=${cap.hits} (mem=${cap.memoryHits}, disk=${cap.diskHits}, coalesced=${cap.coalescedWaits}) misses=${cap.misses} ms=${cap.totalMaterializationMs.toFixed(2)}`
-        );
+      for (const line of formatArtifactMetricsSummary(snapshot(), label)) {
+        debug('engine', line);
       }
     },
     reset(): void {
