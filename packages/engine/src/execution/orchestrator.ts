@@ -18,8 +18,10 @@ import type { AnalysisOptions } from '../models/index.js';
 import {
   createExecutionStrategyRegistry,
   createInProcessSyntaxStrategy,
+  createProjectAnalysisStrategy,
   createTypeAwareProcessStrategy,
   createWorkerSyntaxStrategy,
+  partitionTasksIntoSlices,
 } from '../strategies/index.js';
 
 const MAX_FULL_ANALYSIS_CACHE_RESULTS = 20_000;
@@ -98,16 +100,7 @@ export async function runAnalysis(
     const parallelThreshold =
       options.parallelThreshold ?? DEFAULT_PARALLEL_THRESHOLD;
 
-    const typeAwareTasks = tasks.filter(
-      (t) => !!t.needsTypeChecker || !!t.needsProjectContext
-    );
-    const workerTasks = tasks.filter(
-      (t) => !t.needsTypeChecker && !t.needsProjectContext
-    );
-    debug(
-      'engine',
-      `workerTasks: ${workerTasks.length}, typeAwareTasks: ${typeAwareTasks.length}`
-    );
+    const slices = partitionTasksIntoSlices(tasks, options);
 
     const grandTotal = tasks.length + skippedTasks.length;
     let globalDone = skippedTasks.length;
@@ -121,6 +114,7 @@ export async function runAnalysis(
       createWorkerSyntaxStrategy(),
       createInProcessSyntaxStrategy(),
       createTypeAwareProcessStrategy(),
+      createProjectAnalysisStrategy(),
     ]);
     const strategyContext = {
       options,
@@ -133,41 +127,10 @@ export async function runAnalysis(
     };
 
     const executedResults: RuleResult[] = [];
-
-    if (workerTasks.length > 0) {
-      const syntaxSlice = {
-        capabilityClass: 'syntax' as const,
-        tasks: workerTasks,
-        rootDir: options.rootDir,
-      };
-      const strategy = strategyRegistry.selectOrThrow(
-        syntaxSlice,
-        strategyContext
-      );
-      const syntaxResult = await strategy.execute(syntaxSlice, strategyContext);
-      executedResults.push(...syntaxResult.results);
-    }
-
-    if (typeAwareTasks.length > 0 && !options.skipTypeCheck) {
-      const typeAwareSlice = {
-        capabilityClass: 'type-aware' as const,
-        tasks: typeAwareTasks,
-        rootDir: options.rootDir,
-      };
-      const strategy = strategyRegistry.selectOrThrow(
-        typeAwareSlice,
-        strategyContext
-      );
-      const typeAwareResult = await strategy.execute(
-        typeAwareSlice,
-        strategyContext
-      );
-      executedResults.push(...typeAwareResult.results);
-    } else if (typeAwareTasks.length > 0 && options.skipTypeCheck) {
-      debug(
-        'engine',
-        `Skipping ${typeAwareTasks.length} type-aware tasks (--skip-type-check)`
-      );
+    for (const slice of slices) {
+      const strategy = strategyRegistry.selectOrThrow(slice, strategyContext);
+      const sliceResult = await strategy.execute(slice, strategyContext);
+      executedResults.push(...sliceResult.results);
     }
 
     const skippedResults = await retrieveSkippedResults(

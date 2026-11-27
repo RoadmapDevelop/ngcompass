@@ -44,3 +44,11 @@ export {
   type TypeAwareChunkWork,
   type TypeAwareProcessStrategyOptions,
 } from './type-aware-process-strategy.js';
+
+export {
+  createProjectAnalysisStrategy,
+  ProjectAnalysisStrategy,
+  type ProjectAnalysisStrategyOptions,
+} from './project-analysis-strategy.js';
+
+export { partitionTasksIntoSlices } from './slice-partitioner.js';

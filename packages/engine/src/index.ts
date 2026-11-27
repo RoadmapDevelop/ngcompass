@@ -39,9 +39,12 @@ export * from './context/rule-context-factory.js';
 export {
   createExecutionStrategyRegistry,
   createInProcessSyntaxStrategy,
+  createProjectAnalysisStrategy,
   createTypeAwareProcessStrategy,
   createWorkerSyntaxStrategy,
   InProcessSyntaxStrategy,
+  partitionTasksIntoSlices,
+  ProjectAnalysisStrategy,
   TypeAwareProcessStrategy,
   WorkerSyntaxStrategy,
   type ExecutionCapabilityClass,
@@ -50,6 +53,7 @@ export {
   type ExecutionStrategyContext,
   type ExecutionStrategyRegistry,
   type ExecutionStrategyResult,
+  type ProjectAnalysisStrategyOptions,
   type TypeAwareProcessStrategyOptions,
   type WorkerSyntaxStrategyOptions,
 } from './strategies/index.js';
