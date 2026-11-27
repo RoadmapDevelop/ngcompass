@@ -11,10 +11,8 @@ import {
   type RuleResolutionResult,
   type RulesConfig,
 } from '@ngcompass/common';
-import {
-  getGlobalRegistry,
-  type RuleRegistry,
-} from '../registry/rule-registry.js';
+import { createBuiltinRuleRegistry } from '../registry/register-all.js';
+import type { RuleRegistry } from '../registry/rule-registry.js';
 import { decideVersionGate } from './angular-version.js';
 import { resolveExtendsChain, type PresetFileReader } from './loader.js';
 import { applyOverrides, mergeRulesConfigs } from './merger.js';
@@ -65,7 +63,7 @@ export async function resolveRules(
     let disabledCount = 0;
     let unknownRules = 0;
 
-    const registry = options?.registry ?? getGlobalRegistry();
+    const registry = options?.registry ?? createBuiltinRuleRegistry();
 
     for (const [ruleName, ruleConfig] of finalRules) {
       if (!registry.has(ruleName)) {

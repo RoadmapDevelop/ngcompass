@@ -1,5 +1,5 @@
 import { registerRuleIntoRegistry } from '../execution/adapter.js';
-import { getGlobalRegistry, RuleRegistry } from './rule-registry.js';
+import { RuleRegistry } from './rule-registry.js';
 
 import { signalNoSideEffectsInComputedRule } from '../rules/correctness/signal-no-side-effects-in-computed.rule.js';
 import { signalEffectDestroyScopedRule } from '../rules/correctness/signal-effect-must-be-destroy-scoped.rule.js';
@@ -55,9 +55,7 @@ import { noDetectChangesTestingRule } from '../rules/testing/no-detectchanges-te
 import { noNgZoneTestingRule } from '../rules/testing/no-ngzone-testing.rule.js';
 import { noZoneJsTestingFunctionsRule } from '../rules/testing/no-zonejs-testing-functions.rule.js';
 
-export function registerAllBuiltinRules(
-  registry: RuleRegistry = getGlobalRegistry()
-): RuleRegistry {
+export function registerAllBuiltinRules(registry: RuleRegistry): RuleRegistry {
   const register = (
     handler: Parameters<typeof registerRuleIntoRegistry>[1],
     category: string

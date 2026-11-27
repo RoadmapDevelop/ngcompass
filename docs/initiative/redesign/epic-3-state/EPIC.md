@@ -1,7 +1,7 @@
 # Epic 3 — Remove Global Mutable State
 
 - **Phase:** Phase 3
-- **Status:** Todo
+- **Status:** In Progress
 - **Estimated Effort:** 3–4 dev-days (1–2 days AI-assisted)
 - **Parent Initiative:** [NgCompass Architecture Redesign](../README.md)
 - **Standards:** [GUIDELINES.md](../../../../GUIDELINES.md) · [architecture-redesign.md](../../architecture-redesign.md)
@@ -22,7 +22,7 @@ Zero global mutable execution state remains; two concurrent analyses with differ
 
 | Ticket | Title | Size | Priority | Dependencies | Status |
 | --- | --- | :---: | :---: | --- | :---: |
-| [`ARC-13`](./ARC-13-inject-rule-registry-remove-global.md) | Replace getGlobalRegistry() with injected RuleRegistry instances | `M` | P0 | `ARC-10`, `ARC-11` | Todo |
+| [`ARC-13`](./ARC-13-inject-rule-registry-remove-global.md) | Replace getGlobalRegistry() with injected RuleRegistry instances | `M` | P0 | `ARC-10`, `ARC-11` | Done |
 | [`ARC-14`](./ARC-14-inject-rule-executor-remove-global.md) | Replace configureRuleExecutor() with constructor/factory injection | `S` | P0 | `ARC-13` | Todo |
 | [`ARC-15`](./ARC-15-session-scoped-caches-and-concurrency-test.md) | Scope run-level caches to AnalysisSession and add concurrent isolation tests | `M` | P0 | `ARC-13`, `ARC-14` | Todo |
 

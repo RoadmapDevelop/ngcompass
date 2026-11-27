@@ -1,9 +1,6 @@
 import { debug, type RuleContext, type RuleResult } from '@ngcompass/common';
 import { runSinglePassAnalysis, type RuleHandler } from '@ngcompass/engine';
-import {
-  getGlobalRegistry,
-  type RuleRegistry,
-} from '../registry/rule-registry.js';
+import type { RuleRegistry } from '../registry/rule-registry.js';
 import type { RulePlugin } from '../models/index.js';
 
 export interface RuleExecutionAdapter {
@@ -86,29 +83,4 @@ export function createRuleExecutionAdapter(
       return results;
     },
   };
-}
-
-export function registerNewEngineRule(
-  handler: RuleHandler<unknown>,
-  category?: string,
-  registry?: RuleRegistry
-): void {
-  registerRuleIntoRegistry(registry ?? getGlobalRegistry(), handler, category);
-}
-
-export function isNewEngineRule(
-  ruleName: string,
-  registry?: RuleRegistry
-): boolean {
-  return (registry ?? getGlobalRegistry()).has(ruleName);
-}
-
-export function executeBatchedNewEngineRules(
-  ruleNames: ReadonlyArray<string>,
-  context: RuleContext,
-  registry?: RuleRegistry
-): ReadonlyArray<RuleResult> {
-  return createRuleExecutionAdapter(
-    registry ?? getGlobalRegistry()
-  ).executeBatchedRules(ruleNames, context);
 }

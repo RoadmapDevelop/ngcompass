@@ -182,4 +182,17 @@ describe('ARC-03 Dependency & Boundary Gates', () => {
     }
     expect(violations).toEqual([]);
   });
+
+  it('permanently bans getGlobalRegistry global singleton across production source (ARC-13)', () => {
+    const violations: string[] = [];
+    for (const file of sourceFiles) {
+      const content = readFileSync(file.absolutePath, 'utf8');
+      if (/\bgetGlobalRegistry\b/.test(content)) {
+        violations.push(
+          `${file.relativePath} references getGlobalRegistry; inject RuleRegistry explicitly.`
+        );
+      }
+    }
+    expect(violations).toEqual([]);
+  });
 });

@@ -1,7 +1,10 @@
-import type { RuleListEntry } from '@ngcompass/common';
-import type { RegisterOptions, RulePlugin } from '../models/index.js';
+import type {
+  RuleListEntry,
+  RuleMetadata,
+  RuleRegistryEntry,
+} from '@ngcompass/common';
 import type { RuleHandler } from '@ngcompass/engine';
-import { RuleMetadata, RuleRegistryEntry } from '@ngcompass/common';
+import type { RegisterOptions, RulePlugin } from '../models/index.js';
 import { RECOMMENDATIONS } from '../recommendations.js';
 import { getPresetsForRule } from '../presets/index.js';
 import { allPreset } from '../presets/all.js';
@@ -101,38 +104,6 @@ export class RuleRegistry {
   }
 }
 
-let _globalRegistry: RuleRegistry | null = null;
-
-export function getGlobalRegistry(): RuleRegistry {
-  if (!_globalRegistry) {
-    _globalRegistry = new RuleRegistry();
-  }
-  return _globalRegistry;
-}
-
-export function resetGlobalRegistry(): void {
-  _globalRegistry = null;
-}
-
-export function isKnownRule(name: string): boolean {
-  return getGlobalRegistry().has(name);
-}
-
-export function getRuleMetadata(name: string): RuleMetadata | undefined {
-  return getGlobalRegistry().getMetadata(name);
-}
-
-export function getAllRuleNames(): ReadonlyArray<string> {
-  return getGlobalRegistry().getRuleNames();
-}
-
-export function getRuleRegistryMap(): ReadonlyMap<
-  string,
-  RuleRegistryEntry
-> {
-  return getGlobalRegistry().toReadonlyMap();
-}
-
-export function getRuleListEntries(registry?: RuleRegistry): RuleListEntry[] {
-  return (registry ?? getGlobalRegistry()).getListEntries();
+export function getRuleListEntries(registry: RuleRegistry): RuleListEntry[] {
+  return registry.getListEntries();
 }

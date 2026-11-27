@@ -5,7 +5,7 @@
 | **Epic** | [Epic 3 — Remove Global Mutable State](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P0 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-10`, `ARC-11` |
 
 ## Context & Goal
@@ -14,9 +14,9 @@ Audit finding: `packages/rules/src/registry/rule-registry.ts` exports `getGlobal
 
 ## Scope & Tasks
 
-- [ ] Refactor `RuleRegistry` to be strictly instance-based (`new RuleRegistry({ rules })`).
-- [ ] Pass the `RuleRegistry` instance explicitly from the composition root into `analyze`, `rules`, `baseline`, and worker bootstrap paths.
-- [ ] Remove `getGlobalRegistry()` and all global convenience wrappers that read a module-level singleton.
+- [x] Refactor `RuleRegistry` to be strictly instance-based (`new RuleRegistry(plugins)` / `createBuiltinRuleRegistry()`).
+- [x] Pass the `RuleRegistry` instance explicitly from the composition root into `analyze`, `rules`, `baseline`, and worker bootstrap paths.
+- [x] Remove `getGlobalRegistry()` and all global convenience wrappers that read a module-level singleton.
 
 ## Functional Parity Requirements
 
@@ -30,8 +30,8 @@ Audit finding: `packages/rules/src/registry/rule-registry.ts` exports `getGlobal
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] Grep across `packages/` finds zero references to `getGlobalRegistry`.
-- [ ] All unit, integration, and golden tests pass.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] Grep across `packages/` finds zero references to `getGlobalRegistry`.
+- [x] All unit, integration, and golden tests pass.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 

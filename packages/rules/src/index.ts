@@ -55,17 +55,8 @@ export * from './rules/testing/no-ngzone-testing.rule.js';
 export * from './rules/testing/no-zonejs-testing-functions.rule.js';
 
 export {
-  isKnownRule,
-  getRuleMetadata,
-  getAllRuleNames,
-  getRuleRegistryMap as ruleRegistry,
-  getRuleListEntries,
-} from './registry/rule-registry.js';
-
-export {
   RuleRegistry,
-  getGlobalRegistry,
-  resetGlobalRegistry,
+  getRuleListEntries,
 } from './registry/rule-registry.js';
 export type { RegisterOptions, RulePlugin } from './models/index.js';
 
@@ -75,8 +66,6 @@ export {
 } from './registry/register-all.js';
 export {
   createRuleExecutionAdapter,
-  executeBatchedNewEngineRules,
-  isNewEngineRule,
   registerRuleIntoRegistry,
   type RuleExecutionAdapter,
 } from './execution/adapter.js';
