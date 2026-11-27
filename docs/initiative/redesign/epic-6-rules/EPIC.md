@@ -25,7 +25,7 @@ All 48 built-in rules run natively on `RuleDefinition` with zero legacy shims, z
 | [`ARC-26`](./ARC-26-vertical-slice-reference-rules-and-utils-split.md) | Vertical slice: migrate 3 reference rules end-to-end and decompose rule-utils.ts | `M` | P0 | `ARC-24` | Done |
 | [`ARC-27`](./ARC-27-migrate-syntax-ts-and-testing-rules.md) | Migrate remaining syntax-only TypeScript and testing rules | `L` | P1 | `ARC-26` | Done |
 | [`ARC-28`](./ARC-28-migrate-template-and-style-rules.md) | Migrate Angular template and style rules to RuleDefinition | `M` | P1 | `ARC-26` | Done |
-| [`ARC-29`](./ARC-29-migrate-type-aware-and-project-rules.md) | Migrate reactivity, performance, modern-api, security, SSR, and project-level rules | `L` | P1 | `ARC-26` | Todo |
+| [`ARC-29`](./ARC-29-migrate-type-aware-and-project-rules.md) | Migrate reactivity, performance, modern-api, security, SSR, and project-level rules | `L` | P1 | `ARC-26` | Done |
 | [`ARC-30`](./ARC-30-remove-register-all-and-legacy-shims.md) | Remove register-all.ts and legacy rule compatibility shims | `S` | P1 | `ARC-27`, `ARC-28`, `ARC-29` | Todo |
 
 ## Epic Verification Checklist
