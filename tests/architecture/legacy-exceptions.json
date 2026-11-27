@@ -171,26 +171,6 @@
       "file": "packages/reporters/src/reporters/html-reporter.ts",
       "specifier": "node:fs",
       "targetTicket": "ARC-21"
-    },
-    {
-      "file": "packages/rules/src/execution/execution-worker.ts",
-      "specifier": "@ngcompass/planner",
-      "targetTicket": "ARC-11"
-    },
-    {
-      "file": "packages/rules/src/execution/type-aware-worker.ts",
-      "specifier": "@ngcompass/planner",
-      "targetTicket": "ARC-11"
-    },
-    {
-      "file": "packages/rules/src/models/execution-worker.ts",
-      "specifier": "@ngcompass/planner",
-      "targetTicket": "ARC-11"
-    },
-    {
-      "file": "packages/rules/src/resolution/loader.ts",
-      "specifier": "node:fs/promises",
-      "targetTicket": "ARC-11"
     }
   ],
   "legacyCycles": [

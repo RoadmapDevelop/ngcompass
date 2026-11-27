@@ -4,6 +4,7 @@
  * Enforces the Allowed Dependency Matrix in docs/initiative/redesign/folder-structure.md
  * with an explicit shrinking allowlist in legacy-exceptions.json for known pre-redesign leaks.
  */
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -165,6 +166,20 @@ describe('ARC-03 Dependency & Boundary Gates', () => {
       }
     }
 
+    expect(violations).toEqual([]);
+  });
+
+  it('permanently bans static or dynamic @ngcompass/rules string references inside engine (ARC-11)', () => {
+    const violations: string[] = [];
+    for (const file of sourceFiles) {
+      if (file.packageName !== 'engine') continue;
+      const content = readFileSync(file.absolutePath, 'utf8');
+      if (content.includes('@ngcompass/rules')) {
+        violations.push(
+          `${file.relativePath} references "@ngcompass/rules"; engine must stay decoupled from built-in rules.`
+        );
+      }
+    }
     expect(violations).toEqual([]);
   });
 });

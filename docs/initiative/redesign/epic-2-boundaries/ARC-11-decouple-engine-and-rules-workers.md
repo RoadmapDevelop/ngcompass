@@ -5,7 +5,7 @@
 | **Epic** | [Epic 2 — Dependency Direction & First-Party Angular Adapter](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P0 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-10` |
 
 ## Context & Goal
@@ -14,11 +14,11 @@ Audit finding: `packages/engine/src/execution/orchestrator.ts` (L835) and `worke
 
 ## Scope & Tasks
 
-- [ ] Move worker entrypoints/execution mechanics into the analysis/engine execution layer (or inject worker script/factory from the composition root).
-- [ ] Remove all `@ngcompass/rules` string/path resolution from `orchestrator.ts` and `worker-pool.ts`.
-- [ ] Remove `@ngcompass/planner` dependency from `packages/rules/package.json` and all imports in `packages/rules/src/`.
-- [ ] Move rule module loading (`packages/rules/src/resolution/loader.ts` using `node:fs/promises`) behind an application/infrastructure adapter so `rules` has zero filesystem access.
-- [ ] Tighten `ARC-03` forbidden-import allowlist to permanently ban `engine -> rules` and `rules -> planner|fs`.
+- [x] Move worker entrypoints/execution mechanics out of `rules` into the CLI composition root and inject worker script paths into `engine`.
+- [x] Remove all `@ngcompass/rules` string/path resolution from `orchestrator.ts` and `worker-pool.ts`.
+- [x] Remove `@ngcompass/planner` dependency from `packages/rules/package.json` and all imports in `packages/rules/src/`.
+- [x] Move preset file reading (`packages/rules/src/resolution/loader.ts` using `node:fs/promises`) behind an injected `PresetFileReader` so `rules` has zero filesystem access.
+- [x] Tighten `ARC-03` forbidden-import allowlist to permanently ban `engine -> rules` and `rules -> planner|fs`.
 
 ## Functional Parity Requirements
 
@@ -33,9 +33,9 @@ Audit finding: `packages/engine/src/execution/orchestrator.ts` (L835) and `worke
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] `@ngcompass/rules` has zero imports from `@ngcompass/planner`, `@ngcompass/cli`, or `node:fs`.
-- [ ] `@ngcompass/engine` has zero static or dynamic references to `@ngcompass/rules`.
-- [ ] All unit, integration, golden (`ARC-01`), and benchmark (`ARC-02`) checks pass.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] `@ngcompass/rules` has zero imports from `@ngcompass/planner`, `@ngcompass/cli`, or `node:fs`.
+- [x] `@ngcompass/engine` has zero static or dynamic references to `@ngcompass/rules`.
+- [x] All unit, integration, golden (`ARC-01`), and benchmark (`ARC-02`) checks pass.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 
