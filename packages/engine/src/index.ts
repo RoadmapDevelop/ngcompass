@@ -227,6 +227,7 @@ export {
   ANGULAR_TEMPLATE_AST_CAPABILITY,
   ANGULAR_TYPE_CHECKER_CAPABILITY,
   angularAdapter,
+  createAngularAdapter,
   createAngularSemanticProviders,
   createAngularTemplateAstProvider,
   detectAngularWorkspace,

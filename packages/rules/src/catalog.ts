@@ -2,6 +2,7 @@
  * @fileoverview Declarative built-in rule catalog and metadata-derived guidance maps.
  */
 import type { RuleDefinition } from '@ngcompass/common';
+import { RuleRegistry } from './registry/rule-registry.js';
 import {
   angularCorrectnessRules,
   angularModernizationRules,
@@ -68,3 +69,17 @@ export const RECOMMENDATIONS: Readonly<Record<string, string>> =
 
 export const CODE_EXAMPLES: Readonly<Record<string, string>> =
   buildCodeExamplesMap(builtinRules);
+
+export function registerAllBuiltinRules(registry: RuleRegistry): RuleRegistry {
+  for (const definition of builtinRules) {
+    registry.registerDefinition(definition);
+  }
+  return registry;
+}
+
+/**
+ * Creates a fresh, isolated RuleRegistry pre-populated with all built-in rules.
+ */
+export function createBuiltinRuleRegistry(): RuleRegistry {
+  return registerAllBuiltinRules(new RuleRegistry());
+}

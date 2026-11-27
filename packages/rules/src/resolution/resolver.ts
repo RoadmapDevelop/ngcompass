@@ -11,7 +11,7 @@ import {
   type RuleResolutionResult,
   type RulesConfig,
 } from '@ngcompass/common';
-import { createBuiltinRuleRegistry } from '../registry/register-all.js';
+import { createBuiltinRuleRegistry } from '../catalog.js';
 import type { RuleRegistry } from '../registry/rule-registry.js';
 import { decideVersionGate } from './angular-version.js';
 import { resolveExtendsChain, type PresetFileReader } from './loader.js';

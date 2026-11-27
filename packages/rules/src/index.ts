@@ -6,6 +6,8 @@ export {
   builtinRules,
   RECOMMENDATIONS,
   CODE_EXAMPLES,
+  createBuiltinRuleRegistry,
+  registerAllBuiltinRules,
 } from './catalog.js';
 
 export {
@@ -14,10 +16,6 @@ export {
 } from './registry/rule-registry.js';
 export type { RegisterOptions, RulePlugin } from './models/index.js';
 
-export {
-  createBuiltinRuleRegistry,
-  registerAllBuiltinRules,
-} from './registry/register-all.js';
 export {
   createRuleExecutionAdapter,
   registerRuleIntoRegistry,

@@ -8,7 +8,7 @@ import { securityPreset } from '../src/presets/security.js';
 import { ssrPreset } from '../src/presets/ssr.js';
 import { strictPreset } from '../src/presets/strict.js';
 import { zonelessPreset } from '../src/presets/zoneless.js';
-import { createBuiltinRuleRegistry } from '../src/registry/register-all.js';
+import { createBuiltinRuleRegistry } from '../src/catalog.js';
 
 describe('builtin presets', () => {
   it('only references registered builtin rules', () => {

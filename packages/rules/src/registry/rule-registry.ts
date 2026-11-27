@@ -7,7 +7,6 @@ import type {
 } from '@ngcompass/common';
 import type { RuleHandler } from '@ngcompass/engine';
 import type { RegisterOptions, RulePlugin } from '../models/index.js';
-import { getPresetsForRule } from '../presets/index.js';
 
 const DEFAULT_RULE_CONFIG = { severity: 'warn' as const, options: {} };
 
@@ -174,9 +173,7 @@ export class RuleRegistry {
           `Rule: ${name}`,
         domain: meta?.category ?? 'general',
         severity: definition?.meta.defaultSeverity ?? 'warn',
-        presets: definition?.meta.presets
-          ? [...definition.meta.presets]
-          : getPresetsForRule(name),
+        presets: definition?.meta.presets ? [...definition.meta.presets] : [],
       });
     }
     return entries;

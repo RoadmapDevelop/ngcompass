@@ -24,13 +24,14 @@ import {
   type FrameworkAdapter,
   type RuleDefinition,
 } from '@ngcompass/common';
-import { angularAdapter } from '@ngcompass/engine';
+import { createAngularAdapter } from '@ngcompass/engine';
 import {
   getReporter,
   type Reporter,
   type ReporterFormat,
 } from '@ngcompass/reporters';
 import {
+  angularRules,
   registerAllBuiltinRules,
   RuleRegistry,
 } from '@ngcompass/rules';
@@ -119,7 +120,7 @@ export function createNgCompass(
   options: CreateNgCompassOptions = {}
 ): NgCompassApplication {
   const frameworks: readonly FrameworkAdapter<unknown>[] =
-    options.frameworks ?? [angularAdapter];
+    options.frameworks ?? [createAngularAdapter(angularRules)];
 
   const capabilities =
     options.capabilities ??

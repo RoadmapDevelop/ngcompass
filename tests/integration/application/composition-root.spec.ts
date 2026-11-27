@@ -21,6 +21,7 @@ describe('ARC-10 Explicit CLI Composition Root (createNgCompass)', () => {
     try {
       expect(app.frameworks.map((f) => f.id)).toEqual(['angular']);
       expect(app.getFramework('angular')).toBeDefined();
+      expect(app.getFramework('angular')?.rules).toHaveLength(45);
       expect(app.capabilities.has('source.text')).toBe(true);
       expect(app.capabilities.has('angular.template.ast')).toBe(true);
       expect(app.capabilities.has('angular.type-checker')).toBe(true);

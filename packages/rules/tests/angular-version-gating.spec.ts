@@ -5,7 +5,7 @@ import type {
 } from '@ngcompass/common';
 import { decideVersionGate } from '../src/resolution/angular-version.js';
 import { resolveRules } from '../src/resolution/resolver.js';
-import { createBuiltinRuleRegistry } from '../src/registry/register-all.js';
+import { createBuiltinRuleRegistry } from '../src/catalog.js';
 import type { RuleRegistry } from '../src/registry/rule-registry.js';
 
 const GATED_RULE = 'signal-prefer-model';

@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   builtinRules,
   CODE_EXAMPLES,
+  createBuiltinRuleRegistry,
   RECOMMENDATIONS,
 } from '../src/catalog.js';
-import { createBuiltinRuleRegistry } from '../src/registry/register-all.js';
 
 function registeredRuleNames(): ReadonlySet<string> {
   return new Set(createBuiltinRuleRegistry().getRuleNames());
