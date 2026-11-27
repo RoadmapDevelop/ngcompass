@@ -41,11 +41,6 @@
       "targetTicket": "ARC-14"
     },
     {
-      "file": "packages/engine/src/project-graph/import-graph-oxc.ts",
-      "maxLines": 335,
-      "targetTicket": "ARC-23"
-    },
-    {
       "file": "packages/engine/src/visualize/file-unit-analyzer.ts",
       "maxLines": 321,
       "targetTicket": "ARC-31"
