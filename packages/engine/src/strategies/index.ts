@@ -35,3 +35,12 @@ export {
   type TypeAwareChildFailureReason,
   type TypeAwareChildProcessLike,
 } from './type-aware-child-runner.js';
+
+export {
+  createTypeAwareProcessStrategy,
+  getTypeAwareFileConcurrency,
+  getTypeScriptRootFiles,
+  TypeAwareProcessStrategy,
+  type TypeAwareChunkWork,
+  type TypeAwareProcessStrategyOptions,
+} from './type-aware-process-strategy.js';

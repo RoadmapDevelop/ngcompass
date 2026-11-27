@@ -6,11 +6,6 @@
       "targetTicket": "ARC-31"
     },
     {
-      "file": "packages/engine/src/execution/orchestrator.ts",
-      "maxLines": 957,
-      "targetTicket": "ARC-20"
-    },
-    {
       "file": "packages/rules/src/rule-utils.ts",
       "maxLines": 826,
       "targetTicket": "ARC-26"
@@ -99,11 +94,6 @@
     },
     {
       "file": "packages/engine/src/complexity/compute-project-complexity.ts",
-      "specifier": "node:fs",
-      "targetTicket": "ARC-21"
-    },
-    {
-      "file": "packages/engine/src/execution/orchestrator.ts",
       "specifier": "node:fs",
       "targetTicket": "ARC-21"
     },
