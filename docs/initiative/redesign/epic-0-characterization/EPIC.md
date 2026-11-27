@@ -1,7 +1,7 @@
 # Epic 0 — Characterization, Parity & Safety Net
 
 - **Phase:** Phase 0
-- **Status:** In Progress
+- **Status:** Done
 - **Estimated Effort:** 3–4 dev-days (1–2 days AI-assisted)
 - **Parent Initiative:** [NgCompass Architecture Redesign](../README.md)
 - **Standards:** [GUIDELINES.md](../../../../GUIDELINES.md) · [architecture-redesign.md](../../architecture-redesign.md)
@@ -24,13 +24,13 @@ Golden diagnostic/CLI/JSON/SARIF parity suites, cold/warm/memory benchmarks, and
 | --- | --- | :---: | :---: | --- | :---: |
 | [`ARC-01`](./ARC-01-golden-diagnostic-and-output-snapshots.md) | Golden diagnostic, CLI, JSON, and SARIF characterization suite | `M` | P0 | None | Done |
 | [`ARC-02`](./ARC-02-performance-and-memory-benchmark-harness.md) | Cold, warm, type-aware, and peak-memory benchmark harness | `M` | P0 | `ARC-01` | Done |
-| [`ARC-03`](./ARC-03-architecture-and-structure-ci-checks.md) | Automated dependency-cycle, forbidden-import, and 300-line CI checks | `S` | P0 | None | Todo |
+| [`ARC-03`](./ARC-03-architecture-and-structure-ci-checks.md) | Automated dependency-cycle, forbidden-import, and 300-line CI checks | `S` | P0 | None | Done |
 
 ## Epic Verification Checklist
 
-- [ ] All child tickets merged and passing `pnpm build`, `pnpm typecheck`, and `pnpm test`.
+- [x] All child tickets merged and passing `pnpm build`, `pnpm typecheck`, and `pnpm test`.
 - [x] Golden functional parity suite (`ARC-01`) passes with zero unintended diagnostic, CLI, JSON, SARIF, or exit-code diffs.
 - [x] Performance & memory benchmarks (`ARC-02`) show no unapproved regressions.
-- [ ] Architecture & 300-line structure checks (`ARC-03`) pass.
-- [ ] Epic Exit Criterion verified.
+- [x] Architecture & 300-line structure checks (`ARC-03`) pass.
+- [x] Epic Exit Criterion verified.
 
