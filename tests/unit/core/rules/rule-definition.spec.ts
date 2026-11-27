@@ -1,38 +1,18 @@
 /**
- * @fileoverview Unit tests for ARC-06 RuleDefinition, single-pass runner,
- * and bidirectional legacy rule compatibility shim across syntax, template,
- * style, and type-aware rule shapes.
+ * @fileoverview Unit tests for native RuleDefinition, capability reader,
+ * diagnostic construction, and single-pass dispatch (ARC-06 / ARC-30).
  */
 import { describe, expect, it } from 'vitest';
 import {
-  LEGACY_RULE_CONTEXT_CAPABILITY,
   Locator,
   SOURCE_TEXT_CAPABILITY,
-  STYLE_AST_CAPABILITY,
-  TYPESCRIPT_AST_CAPABILITY,
-  adaptRuleDefinitionToLegacyHandler,
+  buildDiagnosticFromReport,
+  createCapabilityReader,
   defineRule,
-  diagnosticToRuleFailure,
+  optionalCapability,
   requireCapability,
   runRuleDefinitionOnNodes,
-  wrapLegacyRule,
-  type LegacyRuleHandlerShape,
-  type RuleContext,
-  type RuleFailure,
 } from '../../../../packages/common/src/index.js';
-
-function makeLegacyContext(
-  filePath: string,
-  fileContent: string,
-  options?: Readonly<Record<string, unknown>>
-): RuleContext {
-  return {
-    filePath,
-    fileContent,
-    locator: new Locator(fileContent),
-    ...(options ? { options } : {}),
-  };
-}
 
 describe('ARC-06 Native RuleDefinition & Single-Pass Dispatch', () => {
   it('validates id alignment in defineRule', () => {
@@ -119,7 +99,12 @@ describe('ARC-06 Native RuleDefinition & Single-Pass Dispatch', () => {
       ],
     });
 
-    expect(calls).toEqual(['file:src/app/test.ts', 'node:safe', 'node:eval', 'complete']);
+    expect(calls).toEqual([
+      'file:src/app/test.ts',
+      'node:safe',
+      'node:eval',
+      'complete',
+    ]);
     expect(diagnostics).toHaveLength(1);
     expect(diagnostics[0]).toMatchObject({
       ruleId: 'no-forbidden-call',
@@ -130,219 +115,40 @@ describe('ARC-06 Native RuleDefinition & Single-Pass Dispatch', () => {
     });
     expect(diagnostics[0]?.fingerprint).toMatch(/^[0-9a-f]{16}$/);
   });
-});
 
-describe('ARC-06 Legacy Rule Compatibility Shim', () => {
-  it('wraps legacy syntax, template, style, and type-aware handlers with exact diagnostic parity', () => {
-    const cases: ReadonlyArray<{
-      readonly label: string;
-      readonly handler: LegacyRuleHandlerShape<{ readonly line: number }>;
-      readonly expectedKind: string;
-      readonly expectedCapabilityIds: readonly string[];
-    }> = [
-      {
-        label: 'syntax',
-        handler: {
-          name: 'legacy-syntax-rule',
-          streamType: 'CallExpression',
-          meta: {
-            name: 'legacy-syntax-rule',
-            description: 'Syntax check',
-            category: 'ssr',
-            dependencyType: 'standalone',
-            requires: { tsAst: true },
-          },
-          handle(node, ctx): RuleFailure {
-            const prefix = String(ctx.options?.prefix ?? 'ERR');
-            return {
-              filePath: ctx.filePath,
-              message: `${prefix}: Avoid document access.`,
-              line: node.line,
-              column: 4,
-              severity: 'warn',
-              ruleName: 'legacy-syntax-rule',
-              fix: 'Use isPlatformBrowser()',
-            };
-          },
-        },
-        expectedKind: 'syntax',
-        expectedCapabilityIds: [
-          SOURCE_TEXT_CAPABILITY.id,
-          LEGACY_RULE_CONTEXT_CAPABILITY.id,
-          TYPESCRIPT_AST_CAPABILITY.id,
-        ],
-      },
-      {
-        label: 'template',
-        handler: {
-          name: 'legacy-template-rule',
-          streamType: 'TemplateExpression',
-          meta: {
-            name: 'legacy-template-rule',
-            description: 'Template check',
-            category: 'performance',
-            dependencyType: 'component',
-            requires: { htmlAst: true },
-          },
-          handle(node, ctx): RuleFailure {
-            return {
-              filePath: ctx.filePath,
-              message: 'Avoid method call in template.',
-              line: node.line,
-              column: 8,
-              severity: 'error',
-              ruleName: 'legacy-template-rule',
-            };
-          },
-        },
-        expectedKind: 'template',
-        expectedCapabilityIds: [
-          SOURCE_TEXT_CAPABILITY.id,
-          LEGACY_RULE_CONTEXT_CAPABILITY.id,
-        ],
-      },
-      {
-        label: 'style',
-        handler: {
-          name: 'legacy-style-rule',
-          streamType: 'AngularClass',
-          meta: {
-            name: 'legacy-style-rule',
-            description: 'Style check',
-            category: 'best-practice',
-            dependencyType: 'styles',
-            requires: { cssAst: true },
-          },
-          handle(node, ctx): RuleFailure {
-            return {
-              filePath: ctx.filePath,
-              message: 'Avoid ::ng-deep.',
-              line: node.line,
-              column: 1,
-              severity: 'warn',
-              ruleName: 'legacy-style-rule',
-            };
-          },
-        },
-        expectedKind: 'style',
-        expectedCapabilityIds: [
-          SOURCE_TEXT_CAPABILITY.id,
-          LEGACY_RULE_CONTEXT_CAPABILITY.id,
-          STYLE_AST_CAPABILITY.id,
-        ],
-      },
-      {
-        label: 'type-aware',
-        handler: {
-          name: 'legacy-type-aware-rule',
-          streamType: 'CallExpression',
-          meta: {
-            name: 'legacy-type-aware-rule',
-            description: 'Type-aware check',
-            category: 'reactivity',
-            dependencyType: 'standalone',
-            requires: { tsAst: true, typeChecker: true },
-            minAngularVersion: '16.0.0',
-          },
-          handle(node, ctx): RuleFailure {
-            return {
-              filePath: ctx.filePath,
-              message: 'Unsubscribed observable.',
-              line: node.line,
-              column: 5,
-              severity: 'error',
-              ruleName: 'legacy-type-aware-rule',
-            };
-          },
-        },
-        expectedKind: 'type-aware',
-        expectedCapabilityIds: [
-          SOURCE_TEXT_CAPABILITY.id,
-          LEGACY_RULE_CONTEXT_CAPABILITY.id,
-          TYPESCRIPT_AST_CAPABILITY.id,
-        ],
-      },
-    ];
+  it('supports typed capability reading and deterministic diagnostic construction', () => {
+    const reader = createCapabilityReader(new Map());
+    expect(reader.has(SOURCE_TEXT_CAPABILITY)).toBe(false);
+    expect(reader.get(SOURCE_TEXT_CAPABILITY)).toBeUndefined();
+    expect(() => reader.require(SOURCE_TEXT_CAPABILITY)).toThrow(
+      /Required capability/
+    );
 
-    for (const testCase of cases) {
-      const wrapped = wrapLegacyRule(testCase.handler);
-      expect(wrapped.id).toBe(testCase.handler.name);
-      expect(wrapped.meta.analysisKind).toBe(testCase.expectedKind);
-      expect(wrapped.requirements.streamTypes).toEqual([
-        testCase.handler.streamType,
-      ]);
-      expect(
-        wrapped.requirements.capabilities.map((req) => req.token.id)
-      ).toEqual(testCase.expectedCapabilityIds);
+    const opt = optionalCapability(SOURCE_TEXT_CAPABILITY);
+    expect(opt.optional).toBe(true);
 
-      const legacyCtx = makeLegacyContext('src/app/sample.ts', 'const x = 1;', {
-        prefix: 'CUSTOM',
-      });
-      const node = { line: 7 };
-      const directResult = testCase.handler.handle(node, legacyCtx);
-      const expectedFailures = Array.isArray(directResult)
-        ? directResult
-        : directResult
-          ? [directResult]
-          : [];
-
-      const diagnostics = runRuleDefinitionOnNodes(wrapped, {
-        filePath: legacyCtx.filePath,
-        options: { prefix: 'CUSTOM' },
-        artifacts: new Map([[LEGACY_RULE_CONTEXT_CAPABILITY.id, legacyCtx]]),
-        nodes: [node],
-      });
-
-      expect(diagnostics.map(diagnosticToRuleFailure)).toEqual(expectedFailures);
-    }
-  });
-
-  it('adapts a native RuleDefinition back to a legacy RuleHandler cleanly', () => {
-    const nativeRule = defineRule<{ readonly maxLen: number }, { readonly text: string }>({
-      id: 'native-max-length',
+    const sampleRule = defineRule({
+      id: 'sample-rule',
       meta: {
-        id: 'native-max-length',
-        description: 'Limit text length.',
-        category: 'code-smell',
+        id: 'sample-rule',
+        description: 'Sample',
+        category: 'correctness',
         defaultSeverity: 'warn',
-        tags: ['code-smell'],
+        tags: [],
         analysisKind: 'syntax',
+        recommendation: 'Fix it.',
       },
-      requirements: {
-        capabilities: [requireCapability(SOURCE_TEXT_CAPABILITY)],
-        streamTypes: ['CallExpression'],
-      },
-      defaultOptions: { maxLen: 3 },
-      create(ctx) {
-        return {
-          streamType: 'CallExpression',
-          onNode(node) {
-            if (node.text.length > ctx.options.maxLen) {
-              ctx.report({
-                message: `Text exceeds ${ctx.options.maxLen}`,
-                location: { file: ctx.filePath, line: 1, column: 1 },
-              });
-            }
-          },
-        };
-      },
+      requirements: { capabilities: [] },
+      create: () => ({}),
     });
 
-    const legacyHandler = adaptRuleDefinitionToLegacyHandler(nativeRule);
-    const ctx = makeLegacyContext('src/app/a.ts', 'hello', { maxLen: 2 });
-
-    expect(legacyHandler.name).toBe('native-max-length');
-    expect(legacyHandler.streamType).toBe('CallExpression');
-    expect(legacyHandler.handle({ text: 'ok' }, ctx)).toBeNull();
-    expect(legacyHandler.handle({ text: 'long' }, ctx)).toEqual([
-      {
-        filePath: 'src/app/a.ts',
-        message: 'Text exceeds 2',
-        line: 1,
-        column: 1,
-        severity: 'warn',
-        ruleName: 'native-max-length',
-      },
-    ]);
+    const diag = buildDiagnosticFromReport(sampleRule, 'warn', {
+      message: 'Sample violation',
+      location: { file: 'src/a.ts', line: 4, column: 2 },
+    });
+    expect(diag.ruleId).toBe('sample-rule');
+    expect(diag.severity).toBe('warn');
+    expect(diag.suggestion).toBe('Fix it.');
+    expect(diag.fingerprint).toMatch(/^[0-9a-f]{16}$/);
   });
 });

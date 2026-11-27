@@ -1,7 +1,7 @@
 # Epic 6 — Migrate All 48 Built-in Rules (Vertical Slice First)
 
 - **Phase:** Phase 6
-- **Status:** In Progress
+- **Status:** Done
 - **Estimated Effort:** 8–12 dev-days (3–5 days AI-assisted)
 - **Parent Initiative:** [NgCompass Architecture Redesign](../README.md)
 - **Standards:** [GUIDELINES.md](../../../../GUIDELINES.md) · [architecture-redesign.md](../../architecture-redesign.md)
@@ -26,13 +26,13 @@ All 48 built-in rules run natively on `RuleDefinition` with zero legacy shims, z
 | [`ARC-27`](./ARC-27-migrate-syntax-ts-and-testing-rules.md) | Migrate remaining syntax-only TypeScript and testing rules | `L` | P1 | `ARC-26` | Done |
 | [`ARC-28`](./ARC-28-migrate-template-and-style-rules.md) | Migrate Angular template and style rules to RuleDefinition | `M` | P1 | `ARC-26` | Done |
 | [`ARC-29`](./ARC-29-migrate-type-aware-and-project-rules.md) | Migrate reactivity, performance, modern-api, security, SSR, and project-level rules | `L` | P1 | `ARC-26` | Done |
-| [`ARC-30`](./ARC-30-remove-register-all-and-legacy-shims.md) | Remove register-all.ts and legacy rule compatibility shims | `S` | P1 | `ARC-27`, `ARC-28`, `ARC-29` | Todo |
+| [`ARC-30`](./ARC-30-remove-register-all-and-legacy-shims.md) | Remove register-all.ts and legacy rule compatibility shims | `S` | P1 | `ARC-27`, `ARC-28`, `ARC-29` | Done |
 
 ## Epic Verification Checklist
 
-- [ ] All child tickets merged and passing `pnpm build`, `pnpm typecheck`, and `pnpm test`.
-- [ ] Golden functional parity suite (`ARC-01`) passes with zero unintended diagnostic, CLI, JSON, SARIF, or exit-code diffs.
-- [ ] Performance & memory benchmarks (`ARC-02`) show no unapproved regressions.
-- [ ] Architecture & 300-line structure checks (`ARC-03`) pass.
-- [ ] Epic Exit Criterion verified.
+- [x] All child tickets merged and passing `pnpm build`, `pnpm typecheck`, and `pnpm test`.
+- [x] Golden functional parity suite (`ARC-01`) passes with zero unintended diagnostic, CLI, JSON, SARIF, or exit-code diffs.
+- [x] Performance & memory benchmarks (`ARC-02`) show no unapproved regressions.
+- [x] Architecture & 300-line structure checks (`ARC-03`) pass.
+- [x] Epic Exit Criterion verified.
 
