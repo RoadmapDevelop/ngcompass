@@ -1,3 +1,4 @@
+import type { FileSystemPort, GitPort } from '@ngcompass/common';
 import type { CacheContext } from '@ngcompass/cache';
 import type { OnProgressCallback } from './scan-progress.js';
 
@@ -18,6 +19,8 @@ export interface ScanOptions {
   readonly onProgress?: OnProgressCallback;
 
   readonly tsConfigPath?: string;
+  readonly fs?: FileSystemPort;
+  readonly git?: GitPort;
 }
 
 export interface NormalizedOptions {

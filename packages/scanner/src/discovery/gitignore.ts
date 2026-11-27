@@ -1,16 +1,23 @@
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import ignore, { type Ignore } from 'ignore';
-import { debug, Err, Ok, type Result } from '@ngcompass/common';
+import {
+  debug,
+  Err,
+  Ok,
+  type FileSystemPort,
+  type Result,
+} from '@ngcompass/common';
+import { defaultNodeFileSystemPort } from '@ngcompass/cache';
 import { describeError } from './error-message.js';
 import type { GitignoreFilter } from '../models/index.js';
 
 export const loadGitignore = async (
-  rootDir: string
+  rootDir: string,
+  fs: FileSystemPort = defaultNodeFileSystemPort
 ): Promise<string | null> => {
   const gitignorePath = path.join(rootDir, '.gitignore');
   try {
-    return await readFile(gitignorePath, 'utf-8');
+    return await fs.readFile(gitignorePath);
   } catch (error) {
     debug(
       'scanner',
@@ -33,10 +40,11 @@ export const createGitignoreFilter = (
 export const createPassThroughFilter = (): GitignoreFilter => () => true;
 
 export const loadAndCreateGitignoreFilter = async (
-  rootDir: string
+  rootDir: string,
+  fs: FileSystemPort = defaultNodeFileSystemPort
 ): Promise<Result<GitignoreFilter>> => {
   try {
-    const content = await loadGitignore(rootDir);
+    const content = await loadGitignore(rootDir, fs);
     if (!content) return Ok(createPassThroughFilter());
     return Ok(createGitignoreFilter(content));
   } catch (error) {
@@ -68,11 +76,12 @@ const collectAncestorDirectories = (
 };
 
 const loadIgnoreFiles = async (
-  dirs: ReadonlySet<string>
+  dirs: ReadonlySet<string>,
+  fs: FileSystemPort
 ): Promise<ReadonlyArray<{ readonly dir: string; readonly ig: Ignore }>> => {
   const result: { dir: string; ig: Ignore }[] = [];
   for (const dir of dirs) {
-    const content = await loadGitignore(dir);
+    const content = await loadGitignore(dir, fs);
     if (content) result.push({ dir, ig: ignore().add(content) });
   }
   return result;
@@ -80,14 +89,15 @@ const loadIgnoreFiles = async (
 
 export const loadAllGitignoreFilters = async (
   rootDir: string,
-  filePaths: ReadonlyArray<string>
+  filePaths: ReadonlyArray<string>,
+  fs: FileSystemPort = defaultNodeFileSystemPort
 ): Promise<Result<GitignoreFilter>> => {
   try {
     const dirsToCheck = collectAncestorDirectories(rootDir, filePaths);
     const dirFilters: ReadonlyArray<{
       readonly dir: string;
       readonly ig: Ignore;
-    }> = await loadIgnoreFiles(dirsToCheck);
+    }> = await loadIgnoreFiles(dirsToCheck, fs);
 
     if (dirFilters.length === 0) return Ok(createPassThroughFilter());
 

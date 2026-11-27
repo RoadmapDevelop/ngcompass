@@ -1,5 +1,6 @@
-import { stat } from 'node:fs/promises';
 import path from 'node:path';
+import type { FileSystemPort } from '@ngcompass/common';
+import { defaultNodeFileSystemPort } from '@ngcompass/cache';
 import type { ScanStatistics } from './models/index.js';
 
 const STAT_CONCURRENCY = 128;
@@ -40,9 +41,10 @@ const groupFilesByExtension = (
 };
 
 const calculateTotalSize = async (
-  files: ReadonlyArray<string>
+  files: ReadonlyArray<string>,
+  fs: FileSystemPort
 ): Promise<number> => {
-  const tasks = files.map((f) => () => stat(f));
+  const tasks = files.map((f) => () => fs.stat(f));
   const results = await runWithLimit(tasks, STAT_CONCURRENCY);
   let total = 0;
   for (const result of results) {
@@ -54,10 +56,11 @@ const calculateTotalSize = async (
 export const calculateStats = async (
   files: ReadonlyArray<string>,
   startTime: number,
-  cacheHit: boolean = false
+  cacheHit: boolean = false,
+  fs: FileSystemPort = defaultNodeFileSystemPort
 ): Promise<ScanStatistics> => {
   const byExtension = groupFilesByExtension(files);
-  const totalSize = await calculateTotalSize(files);
+  const totalSize = await calculateTotalSize(files, fs);
   const scanTime = performance.now() - startTime;
 
   return {

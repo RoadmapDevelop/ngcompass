@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { minimatch } from 'minimatch';
-import { Err, Ok, type Result } from '@ngcompass/common';
+import { Err, Ok, type FileSystemPort, type Result } from '@ngcompass/common';
+import { defaultNodeFileSystemPort } from '@ngcompass/cache';
 import { describeError } from './discovery/error-message.js';
 import { loadAllGitignoreFilters } from './discovery/gitignore.js';
 import type {
@@ -22,7 +23,8 @@ export const applyGitignoreFilter = (
 
 export const applyFilters = async (
   rawFiles: RawFileList,
-  options: NormalizedOptions
+  options: NormalizedOptions,
+  fs: FileSystemPort = defaultNodeFileSystemPort
 ): Promise<Result<FilteredFileList>> => {
   try {
     let files = rawFiles.files;
@@ -31,7 +33,8 @@ export const applyFilters = async (
     if (options.respectGitignore) {
       const filterResult = await loadAllGitignoreFilters(
         options.rootDir,
-        files
+        files,
+        fs
       );
       if (!filterResult.ok) return filterResult;
       files = applyGitignoreFilter(files, options.rootDir, filterResult.data);

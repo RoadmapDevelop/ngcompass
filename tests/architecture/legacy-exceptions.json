@@ -21,11 +21,6 @@
       "targetTicket": "ARC-31"
     },
     {
-      "file": "packages/scanner/src/discovery/scan.ts",
-      "maxLines": 454,
-      "targetTicket": "ARC-21"
-    },
-    {
       "file": "packages/cli/src/commands/baseline.ts",
       "maxLines": 428,
       "targetTicket": "ARC-31"
