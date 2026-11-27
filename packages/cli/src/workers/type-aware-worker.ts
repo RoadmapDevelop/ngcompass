@@ -4,15 +4,13 @@
 import type { ParserOptions } from '@ngcompass/common';
 import { groupTasksByFile, type Task } from '@ngcompass/planner';
 import {
+  createRuleExecutionAdapter,
   createRuleExecutor,
   createTypeAwareAnalysisContext,
   executeBatchedTasks,
   requestGarbageCollectionUnderPressure,
 } from '@ngcompass/engine';
-import {
-  createBuiltinRuleRegistry,
-  createRuleExecutionAdapter,
-} from '@ngcompass/rules';
+import { createBuiltinRuleRegistry } from '@ngcompass/rules';
 import { buildWorkerProgress } from './worker-progress.js';
 
 interface TypeAwareWorkerData {

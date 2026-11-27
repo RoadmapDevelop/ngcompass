@@ -5,7 +5,6 @@ import type {
   RuleMetadata,
   RuleRegistryEntry,
 } from '@ngcompass/common';
-import type { RuleHandler } from '@ngcompass/engine';
 import type { RegisterOptions, RulePlugin } from '../models/index.js';
 
 const DEFAULT_RULE_CONFIG = { severity: 'warn' as const, options: {} };
@@ -50,7 +49,7 @@ function definitionToRuleMetadata(
 }
 
 export class RuleRegistry {
-  private readonly _handlers = new Map<string, RuleHandler<unknown>>();
+  private readonly _handlers = new Map<string, unknown>();
   private readonly _definitions = new Map<
     string,
     RuleDefinition<unknown, unknown>
@@ -97,7 +96,7 @@ export class RuleRegistry {
     this._meta.set(definition.id, definitionToRuleMetadata(typed));
   }
 
-  get(name: string): RuleHandler<unknown> | undefined {
+  get(name: string): unknown {
     return this._handlers.get(name);
   }
 
@@ -113,7 +112,7 @@ export class RuleRegistry {
     return [...this._order];
   }
 
-  getAll(): ReadonlyMap<string, RuleHandler<unknown>> {
+  getAll(): ReadonlyMap<string, unknown> {
     return this._handlers;
   }
 

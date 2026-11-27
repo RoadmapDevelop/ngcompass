@@ -26,6 +26,7 @@ import {
 import {
   createAnalysisContext,
   createAnalysisSession,
+  createRuleExecutionAdapter,
   createRuleExecutor,
   executeBatchedTasks,
   runAnalysis,
@@ -34,7 +35,6 @@ import {
 import { buildExecutionPlan, type Task } from '../../../packages/planner/src/index.js';
 import {
   createBuiltinRuleRegistry,
-  createRuleExecutionAdapter,
   getEnabledRules,
   resolveRules,
 } from '../../../packages/rules/src/index.js';

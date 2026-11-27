@@ -46,6 +46,12 @@ export {
   type SinglePassDefinitionsOutput,
 } from './execution/definition-executor.js';
 
+export {
+  createRuleExecutionAdapter,
+  type RuleDefinitionLookup,
+  type RuleExecutionAdapter,
+} from './execution/rule-execution-adapter.js';
+
 export * from './context/rule-context-factory.js';
 
 export {

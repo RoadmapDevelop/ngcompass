@@ -11,6 +11,7 @@ import type { Reporter } from '@ngcompass/reporters';
 import { CacheContext } from '@ngcompass/cache';
 import { loadPlugins, resolveConfig } from '@ngcompass/config';
 import {
+  createRuleExecutionAdapter,
   createRuleExecutor,
   runAnalysis,
   type AnalysisFileProgress,
@@ -22,7 +23,6 @@ import {
 import { scan } from '@ngcompass/scanner';
 import {
   createBuiltinRuleRegistry,
-  createRuleExecutionAdapter,
   getEnabledRules,
   resolveRules,
   type RuleRegistry,

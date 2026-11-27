@@ -1,10 +1,9 @@
 import type { PluginManifest, RuleMetadata } from '@ngcompass/common';
-import type { RuleHandler } from '@ngcompass/engine';
 
 export interface RulePlugin {
   readonly name: string;
 
-  readonly handler: RuleHandler<unknown>;
+  readonly handler: unknown;
 
   readonly meta?: Partial<RuleMetadata>;
 

@@ -1,20 +1,27 @@
+/**
+ * @fileoverview Bridges a RuleDefinitionLookup (such as a rule registry) into single-pass
+ * rule execution inside @ngcompass/engine while keeping rule packages decoupled from the engine (ARC-30).
+ */
 import {
   debug,
   type RuleContext,
   type RuleDefinition,
   type RuleResult,
 } from '@ngcompass/common';
-import {
-  runSinglePassAnalysis,
-  runSinglePassDefinitions,
-  type PerformanceReport,
-  type RuleHandler,
-} from '@ngcompass/engine';
-import type { RuleRegistry } from '../registry/rule-registry.js';
-import type { RulePlugin } from '../models/index.js';
+import type { PerformanceReport, RuleHandler } from '../models/index.js';
+import { runSinglePassDefinitions } from './definition-executor.js';
+import { runSinglePassAnalysis } from './single-pass-engine.js';
 
-export interface RuleExecutionAdapter {
-  readonly registry: RuleRegistry;
+export interface RuleDefinitionLookup {
+  has(name: string): boolean;
+  getDefinition(name: string): RuleDefinition<unknown, unknown> | undefined;
+  get?(name: string): unknown;
+}
+
+export interface RuleExecutionAdapter<
+  TLookup extends RuleDefinitionLookup = RuleDefinitionLookup,
+> {
+  readonly registry: TLookup;
   isRegisteredRule(ruleName: string): boolean;
   executeBatchedRules(
     ruleNames: ReadonlyArray<string>,
@@ -22,24 +29,14 @@ export interface RuleExecutionAdapter {
   ): ReadonlyArray<RuleResult>;
 }
 
-export function registerRuleIntoRegistry(
-  registry: RuleRegistry,
-  handler: RuleHandler<unknown>,
-  category?: string
-): void {
-  const plugin: RulePlugin = {
-    name: handler.name,
-    handler,
-    meta: {
-      dependencyType: 'component',
-      ...handler.meta,
-      category: category ?? handler.meta?.category ?? 'best-practice',
-      requires: handler.meta?.requires ?? {},
-    },
-  };
-
-  registry.register(plugin);
-  debug('engine', `Registered rule: ${handler.name}`);
+function isRuleHandler(value: unknown): value is RuleHandler<unknown> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    typeof (value as { handle?: unknown }).handle === 'function' &&
+    typeof (value as { name?: unknown }).name === 'string' &&
+    typeof (value as { streamType?: unknown }).streamType === 'string'
+  );
 }
 
 function logSinglePassPerformance(performance: PerformanceReport): void {
@@ -66,9 +63,9 @@ function logSinglePassPerformance(performance: PerformanceReport): void {
   }
 }
 
-export function createRuleExecutionAdapter(
-  registry: RuleRegistry
-): RuleExecutionAdapter {
+export function createRuleExecutionAdapter<
+  TLookup extends RuleDefinitionLookup,
+>(registry: TLookup): RuleExecutionAdapter<TLookup> {
   return {
     registry,
     isRegisteredRule(ruleName: string): boolean {
@@ -87,8 +84,8 @@ export function createRuleExecutionAdapter(
           definitions.push(definition);
           continue;
         }
-        const handler = registry.get(name);
-        if (handler) legacyHandlers.push(handler);
+        const handler = registry.get?.(name);
+        if (isRuleHandler(handler)) legacyHandlers.push(handler);
       }
 
       if (definitions.length === 0 && legacyHandlers.length === 0) return [];

@@ -119,12 +119,12 @@ export const PACKAGE_BOUNDARY_RULES: Readonly<
     forbidAngular: false,
   },
   rules: {
-    // @ngcompass/engine will be added here in ARC-30 once all 48 rules migrate to core RuleDefinition.
     forbiddenPackages: new Set([
       '@ngcompass/baseline',
       '@ngcompass/cache',
       '@ngcompass/cli',
       '@ngcompass/config',
+      '@ngcompass/engine',
       '@ngcompass/planner',
       '@ngcompass/reporters',
       '@ngcompass/scanner',

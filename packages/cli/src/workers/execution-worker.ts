@@ -6,13 +6,11 @@ import type { RuleResult } from '@ngcompass/common';
 import type { Task } from '@ngcompass/planner';
 import {
   createAnalysisContext,
+  createRuleExecutionAdapter,
   createRuleExecutor,
   executeBatchedTasks,
 } from '@ngcompass/engine';
-import {
-  createBuiltinRuleRegistry,
-  createRuleExecutionAdapter,
-} from '@ngcompass/rules';
+import { createBuiltinRuleRegistry } from '@ngcompass/rules';
 import { buildWorkerProgress } from './worker-progress.js';
 
 interface ExecutionWorkerData {

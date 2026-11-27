@@ -33,8 +33,7 @@
   },
   "dependencies": {
     "@ngcompass/common": "workspace:*",
-    "@ngcompass/ast": "workspace:*",
-    "@ngcompass/engine": "workspace:*"
+    "@ngcompass/ast": "workspace:*"
   },
   "keywords": [
     "angular",
@@ -47,6 +46,7 @@
     "access": "public"
   },
   "devDependencies": {
+    "@ngcompass/engine": "workspace:*",
     "@types/node": "^25.1.0"
   }
 }

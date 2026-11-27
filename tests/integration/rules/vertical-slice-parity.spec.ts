@@ -17,6 +17,7 @@ import {
 import {
   angularAdapter,
   createAnalysisCoordinator,
+  createRuleExecutionAdapter,
   createRuleExecutor,
   runKernelAnalysis,
 } from '../../../packages/engine/src/index.js';
@@ -30,7 +31,6 @@ import {
 } from '../../../packages/reporters/src/index.js';
 import {
   RuleRegistry,
-  createRuleExecutionAdapter,
   rxjsRequireTakeUntilDestroyedRule,
   specNoFocusedTestRule,
   templatePreferControlFlowRule,

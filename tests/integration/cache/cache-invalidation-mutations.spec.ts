@@ -33,6 +33,7 @@ import {
 } from '../../../packages/common/src/index.js';
 import {
   createCachedArtifactStore,
+  createRuleExecutionAdapter,
   createRuleExecutor,
   runAnalysis,
   type ArtifactCacheCodec,
@@ -40,7 +41,6 @@ import {
 import { buildExecutionPlan } from '../../../packages/planner/src/index.js';
 import {
   createBuiltinRuleRegistry,
-  createRuleExecutionAdapter,
   getEnabledRules,
   resolveRules,
 } from '../../../packages/rules/src/index.js';

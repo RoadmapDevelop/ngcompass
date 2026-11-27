@@ -17,13 +17,6 @@ export {
 export type { RegisterOptions, RulePlugin } from './models/index.js';
 
 export {
-  createRuleExecutionAdapter,
-  registerRuleIntoRegistry,
-  type RuleExecutionAdapter,
-} from './execution/adapter.js';
-export { type RuleHandler, RuleContextFactory } from '@ngcompass/engine';
-
-export {
   resolveRules,
   getEnabledRules,
   getRulesByCategory,
