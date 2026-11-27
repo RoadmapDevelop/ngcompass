@@ -4,6 +4,7 @@ import {
   makeAngularClassNode,
   findCallExpressions,
   findNodes,
+  runDefOnNode,
 } from './helpers.js';
 import { noChangeDetectorRefRule } from '../src/rules/correctness/no-changedetectorref.rule.js';
 import { noDirectiveAccessorRule } from '../src/rules/correctness/no-directive-accessor.rule.js';
@@ -21,9 +22,11 @@ import { noNgAfterViewCheckedRule } from '../src/rules/correctness/no-ngaftervie
 import { noNgOnDestroyRule } from '../src/rules/correctness/no-ngondestroy.rule.js';
 import { noViewDecoratorRule } from '../src/rules/modern-api/no-view-decorator.rule.js';
 import { noContentDecoratorRule } from '../src/rules/modern-api/no-content-decorator.rule.js';
-import { noDetectChangesTestingRule } from '../src/rules/testing/no-detectchanges-testing.rule.js';
-import { noNgZoneTestingRule } from '../src/rules/testing/no-ngzone-testing.rule.js';
-import { noZoneJsTestingFunctionsRule } from '../src/rules/testing/no-zonejs-testing-functions.rule.js';
+import {
+  noDetectChangesTestingRule,
+  noNgZoneTestingRule,
+  noZoneJsTestingFunctionsRule,
+} from '../src/angular/testing/index.js';
 
 const COMPONENT_PATH = '/src/app.component.ts';
 const DIRECTIVE_PATH = '/src/app.directive.ts';
@@ -440,9 +443,11 @@ describe('no-content-decorator', () => {
 });
 
 describe('no-detectchanges-testing', () => {
-  it('has correct name and streamType', () => {
-    expect(noDetectChangesTestingRule.name).toBe('no-detectchanges-testing');
-    expect(noDetectChangesTestingRule.streamType).toBe('CallExpression');
+  it('has correct id and streamType', () => {
+    expect(noDetectChangesTestingRule.id).toBe('no-detectchanges-testing');
+    expect(noDetectChangesTestingRule.requirements.streamTypes).toEqual([
+      'CallExpression',
+    ]);
   });
 
   it('flags fixture.detectChanges() in a spec file', () => {
@@ -450,7 +455,11 @@ describe('no-detectchanges-testing', () => {
     const ctx = makeContext(source, SPEC_PATH);
     const calls = findCallExpressions(ctx.program, 'detectChanges');
     expect(calls.length).toBe(1);
-    const result = noDetectChangesTestingRule.handle(calls[0], ctx) as any;
+    const result = runDefOnNode(
+      noDetectChangesTestingRule,
+      calls[0],
+      ctx
+    ) as any;
     expect(result).not.toBeNull();
     expect(result.severity).toBe('error');
   });
@@ -459,7 +468,7 @@ describe('no-detectchanges-testing', () => {
     const source = `fixture.detectChanges();`;
     const ctx = makeContext(source, NON_SPEC_PATH);
     const calls = findCallExpressions(ctx.program, 'detectChanges');
-    const result = noDetectChangesTestingRule.handle(calls[0], ctx);
+    const result = runDefOnNode(noDetectChangesTestingRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 
@@ -467,15 +476,17 @@ describe('no-detectchanges-testing', () => {
     const source = `await fixture.whenStable();`;
     const ctx = makeContext(source, SPEC_PATH);
     const calls = findCallExpressions(ctx.program, 'whenStable');
-    const result = noDetectChangesTestingRule.handle(calls[0], ctx);
+    const result = runDefOnNode(noDetectChangesTestingRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 });
 
 describe('no-ngzone-testing', () => {
-  it('has correct name and streamType', () => {
-    expect(noNgZoneTestingRule.name).toBe('no-ngzone-testing');
-    expect(noNgZoneTestingRule.streamType).toBe('CallExpression');
+  it('has correct id and streamType', () => {
+    expect(noNgZoneTestingRule.id).toBe('no-ngzone-testing');
+    expect(noNgZoneTestingRule.requirements.streamTypes).toEqual([
+      'CallExpression',
+    ]);
   });
 
   it('flags fixture.ngZone in a spec file', () => {
@@ -487,7 +498,7 @@ describe('no-ngzone-testing', () => {
     const ctx = makeContext(source, SPEC_PATH);
     const calls = findCallExpressions(ctx.program);
     expect(calls.length).toBeGreaterThan(0);
-    const result = noNgZoneTestingRule.handle(calls[0], ctx) as any;
+    const result = runDefOnNode(noNgZoneTestingRule, calls[0], ctx) as any;
     const failures = asArray(result);
     expect(failures.length).toBeGreaterThan(0);
     expect((failures[0] as any).ruleName).toBe('no-ngzone-testing');
@@ -501,15 +512,17 @@ describe('no-ngzone-testing', () => {
     `;
     const ctx = makeContext(source, NON_SPEC_PATH);
     const calls = findCallExpressions(ctx.program);
-    const result = noNgZoneTestingRule.handle(calls[0], ctx);
+    const result = runDefOnNode(noNgZoneTestingRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 });
 
 describe('no-zonejs-testing-functions', () => {
-  it('has correct name and streamType', () => {
-    expect(noZoneJsTestingFunctionsRule.name).toBe('no-zonejs-testing-functions');
-    expect(noZoneJsTestingFunctionsRule.streamType).toBe('CallExpression');
+  it('has correct id and streamType', () => {
+    expect(noZoneJsTestingFunctionsRule.id).toBe('no-zonejs-testing-functions');
+    expect(noZoneJsTestingFunctionsRule.requirements.streamTypes).toEqual([
+      'CallExpression',
+    ]);
   });
 
   const zoneFns = [
@@ -528,7 +541,8 @@ describe('no-zonejs-testing-functions', () => {
       const ctx = makeContext(source, SPEC_PATH);
       const calls = findCallExpressions(ctx.program, fn);
       expect(calls.length).toBe(1);
-      const result = noZoneJsTestingFunctionsRule.handle(
+      const result = runDefOnNode(
+        noZoneJsTestingFunctionsRule,
         calls[0],
         ctx
       ) as any;
@@ -542,7 +556,7 @@ describe('no-zonejs-testing-functions', () => {
     const source = `regularHelper();`;
     const ctx = makeContext(source, SPEC_PATH);
     const calls = findCallExpressions(ctx.program, 'regularHelper');
-    const result = noZoneJsTestingFunctionsRule.handle(calls[0], ctx);
+    const result = runDefOnNode(noZoneJsTestingFunctionsRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 });

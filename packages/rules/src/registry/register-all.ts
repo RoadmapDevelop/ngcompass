@@ -3,7 +3,7 @@ import { RuleRegistry } from './rule-registry.js';
 
 import { signalNoSideEffectsInComputedRule } from '../rules/correctness/signal-no-side-effects-in-computed.rule.js';
 import { signalEffectDestroyScopedRule } from '../rules/correctness/signal-effect-must-be-destroy-scoped.rule.js';
-import { rxjsNoNestedSubscribeRule } from '../rules/correctness/rxjs-no-nested-subscribe.rule.js';
+import { rxjsNoNestedSubscribeRule } from '../shared/correctness/rxjs-no-nested-subscribe/index.js';
 import { noNgZoneRule } from '../rules/correctness/no-ngzone.rule.js';
 import { componentNoManualDetectChangesRule } from '../rules/correctness/component-no-manual-detect-changes.rule.js';
 import { noChangeDetectorRefRule } from '../rules/correctness/no-changedetectorref.rule.js';
@@ -51,9 +51,11 @@ import { templateNoAsyncPipeDuplicationRule } from '../rules/template/template-n
 import { templateNoAsyncPipeRule } from '../rules/template/template-no-async-pipe.rule.js';
 
 import { specNoFocusedTestRule } from '../shared/testing/spec-no-focused-test/index.js';
-import { noDetectChangesTestingRule } from '../rules/testing/no-detectchanges-testing.rule.js';
-import { noNgZoneTestingRule } from '../rules/testing/no-ngzone-testing.rule.js';
-import { noZoneJsTestingFunctionsRule } from '../rules/testing/no-zonejs-testing-functions.rule.js';
+import {
+  noDetectChangesTestingRule,
+  noNgZoneTestingRule,
+  noZoneJsTestingFunctionsRule,
+} from '../angular/testing/index.js';
 
 export function registerAllBuiltinRules(registry: RuleRegistry): RuleRegistry {
   const register = (
@@ -65,7 +67,7 @@ export function registerAllBuiltinRules(registry: RuleRegistry): RuleRegistry {
 
   register(signalNoSideEffectsInComputedRule, 'correctness');
   register(signalEffectDestroyScopedRule, 'correctness');
-  register(rxjsNoNestedSubscribeRule, 'correctness');
+  registry.registerDefinition(rxjsNoNestedSubscribeRule);
   register(noNgZoneRule, 'correctness');
   register(componentNoManualDetectChangesRule, 'correctness');
   register(noChangeDetectorRefRule, 'correctness');
@@ -114,9 +116,9 @@ export function registerAllBuiltinRules(registry: RuleRegistry): RuleRegistry {
   register(templateNoAsyncPipeRule, 'template');
 
   registry.registerDefinition(specNoFocusedTestRule);
-  register(noDetectChangesTestingRule, 'testing');
-  register(noNgZoneTestingRule, 'testing');
-  register(noZoneJsTestingFunctionsRule, 'testing');
+  registry.registerDefinition(noDetectChangesTestingRule);
+  registry.registerDefinition(noNgZoneTestingRule);
+  registry.registerDefinition(noZoneJsTestingFunctionsRule);
 
   return registry;
 }

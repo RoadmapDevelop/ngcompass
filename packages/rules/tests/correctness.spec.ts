@@ -5,9 +5,10 @@ import {
   makeTypeAwareContext,
   makeTypeAwareAngularClassFixture,
   findCallExpressions,
+  runDefOnNode,
   type TypeAwareFixture,
 } from './helpers.js';
-import { rxjsNoNestedSubscribeRule } from '../src/rules/correctness/rxjs-no-nested-subscribe.rule.js';
+import { rxjsNoNestedSubscribeRule } from '../src/shared/correctness/rxjs-no-nested-subscribe/index.js';
 import { signalNoSideEffectsInComputedRule } from '../src/rules/correctness/signal-no-side-effects-in-computed.rule.js';
 import { signalEffectDestroyScopedRule } from '../src/rules/correctness/signal-effect-must-be-destroy-scoped.rule.js';
 import { componentNoManualDetectChangesRule } from '../src/rules/correctness/component-no-manual-detect-changes.rule.js';
@@ -24,7 +25,7 @@ describe('rxjs-no-nested-subscribe', () => {
 
     let failure: any = null;
     for (const call of calls) {
-      const result = rxjsNoNestedSubscribeRule.handle(call, ctx);
+      const result = runDefOnNode(rxjsNoNestedSubscribeRule, call, ctx);
       if (result) {
         failure = result;
         break;
@@ -39,7 +40,7 @@ describe('rxjs-no-nested-subscribe', () => {
     const source = `source$.subscribe(() => { doSomething(); });`;
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'subscribe');
-    const results = calls.map((c) => rxjsNoNestedSubscribeRule.handle(c, ctx));
+    const results = calls.map((c) => runDefOnNode(rxjsNoNestedSubscribeRule, c, ctx));
     expect(results.every((r) => r === null)).toBe(true);
   });
 
@@ -47,7 +48,7 @@ describe('rxjs-no-nested-subscribe', () => {
     const source = `console.log('hello');`;
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program);
-    const results = calls.map((c) => rxjsNoNestedSubscribeRule.handle(c, ctx));
+    const results = calls.map((c) => runDefOnNode(rxjsNoNestedSubscribeRule, c, ctx));
     expect(results.every((r) => r === null)).toBe(true);
   });
 
@@ -57,7 +58,7 @@ describe('rxjs-no-nested-subscribe', () => {
     const calls = findCallExpressions(ctx.program, 'subscribe');
     let failure: any = null;
     for (const call of calls) {
-      const result = rxjsNoNestedSubscribeRule.handle(call, ctx);
+      const result = runDefOnNode(rxjsNoNestedSubscribeRule, call, ctx);
       if (result) {
         failure = result;
         break;
@@ -69,7 +70,9 @@ describe('rxjs-no-nested-subscribe', () => {
   });
 
   it('has the correct streamType', () => {
-    expect(rxjsNoNestedSubscribeRule.streamType).toBe('CallExpression');
+    expect(rxjsNoNestedSubscribeRule.requirements.streamTypes).toEqual([
+      'CallExpression',
+    ]);
   });
 
   it('flags a nested subscribe inside the observer-object { next } property', () => {
@@ -82,7 +85,7 @@ describe('rxjs-no-nested-subscribe', () => {
     const calls = findCallExpressions(ctx.program, 'subscribe');
     let failure: any = null;
     for (const call of calls) {
-      const result = rxjsNoNestedSubscribeRule.handle(call, ctx);
+      const result = runDefOnNode(rxjsNoNestedSubscribeRule, call, ctx);
       if (result) {
         failure = result;
         break;
@@ -96,7 +99,7 @@ describe('rxjs-no-nested-subscribe', () => {
     const source = `source$.subscribe({ next: (v) => { handle(v); } });`;
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'subscribe');
-    const results = calls.map((c) => rxjsNoNestedSubscribeRule.handle(c, ctx));
+    const results = calls.map((c) => runDefOnNode(rxjsNoNestedSubscribeRule, c, ctx));
     expect(results.every((r) => r === null)).toBe(true);
   });
 });

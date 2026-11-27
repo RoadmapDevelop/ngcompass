@@ -2,7 +2,7 @@ export const rules = '@ngcompass/rules';
 
 export * from './rules/correctness/signal-no-side-effects-in-computed.rule.js';
 export * from './rules/correctness/signal-effect-must-be-destroy-scoped.rule.js';
-export * from './rules/correctness/rxjs-no-nested-subscribe.rule.js';
+export * from './shared/correctness/rxjs-no-nested-subscribe/index.js';
 export * from './rules/correctness/no-ngzone.rule.js';
 export * from './rules/correctness/no-changedetectorref.rule.js';
 export * from './rules/correctness/no-directive-accessor.rule.js';
@@ -50,9 +50,7 @@ export * from './rules/template/template-no-async-pipe-duplication.rule.js';
 export * from './rules/template/template-no-async-pipe.rule.js';
 
 export * from './shared/testing/spec-no-focused-test/index.js';
-export * from './rules/testing/no-detectchanges-testing.rule.js';
-export * from './rules/testing/no-ngzone-testing.rule.js';
-export * from './rules/testing/no-zonejs-testing-functions.rule.js';
+export * from './angular/testing/index.js';
 
 export {
   RuleRegistry,
