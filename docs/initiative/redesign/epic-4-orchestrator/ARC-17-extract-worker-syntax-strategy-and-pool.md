@@ -5,7 +5,7 @@
 | **Epic** | [Epic 4 — Decompose the Execution Orchestrator](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P1 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-16` |
 
 ## Context & Goal
@@ -14,9 +14,9 @@ Worker lifecycle, task batching, cancellation, and cleanup should be cleanly enc
 
 ## Scope & Tasks
 
-- [ ] Extract `WorkerSyntaxStrategy` delegating parallel syntax batches to a clean `WorkerPool`.
-- [ ] Ensure deterministic worker startup, `AbortSignal` cancellation, explicit `EventEmitter` listener cleanup, and graceful shutdown.
-- [ ] Ensure worker errors isolate cleanly without hanging the parent process.
+- [x] Extract `WorkerSyntaxStrategy` delegating parallel syntax batches to a clean `WorkerPool`.
+- [x] Ensure deterministic worker startup, `AbortSignal` cancellation, explicit `EventEmitter` listener cleanup, and graceful shutdown.
+- [x] Ensure worker errors isolate cleanly without hanging the parent process.
 
 ## Functional Parity Requirements
 
@@ -31,8 +31,8 @@ Worker lifecycle, task batching, cancellation, and cleanup should be cleanly enc
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] Worker pool tests cover normal execution, worker crash recovery, and cancellation without leaked handles.
-- [ ] Golden parity and cold benchmark pass.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] Worker pool tests cover normal execution, worker crash recovery, and cancellation without leaked handles.
+- [x] Golden parity and cold benchmark pass.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 
