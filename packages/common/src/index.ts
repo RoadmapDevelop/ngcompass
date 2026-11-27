@@ -1,4 +1,5 @@
 export * from './constants.js';
+export * from './diagnostics/index.js';
 export * from './models/index.js';
 export * from './errors.js';
 export * from './result.js';
