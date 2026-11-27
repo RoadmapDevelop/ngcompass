@@ -24,7 +24,7 @@ Every file or project artifact is computed at most once per run, persistent cach
 | --- | --- | :---: | :---: | --- | :---: |
 | [`ARC-21`](./ARC-21-infrastructure-ports-and-adapters.md) | Define FileSystemPort, CachePort, WorkerPort, GitPort + Node & in-memory adapters | `M` | P1 | `ARC-20` | Done |
 | [`ARC-22`](./ARC-22-analysis-artifact-store-core.md) | Implement AnalysisArtifactStore with lazy materialization and deduplication | `M` | P1 | `ARC-21` | Done |
-| [`ARC-23`](./ARC-23-wrap-parsers-as-artifact-providers.md) | Wrap Oxc TS/JS, CSS, and Angular parsers as ArtifactProviders | `M` | P1 | `ARC-22` | Todo |
+| [`ARC-23`](./ARC-23-wrap-parsers-as-artifact-providers.md) | Wrap Oxc TS/JS, CSS, and Angular parsers as ArtifactProviders | `M` | P1 | `ARC-22` | Done |
 | [`ARC-24`](./ARC-24-persistent-cache-behind-artifact-store.md) | Move persistent disk cache and versioned cache keys behind AnalysisArtifactStore | `M` | P1 | `ARC-23` | Todo |
 | [`ARC-25`](./ARC-25-artifact-metrics-and-invalidation-tests.md) | Add artifact-level metrics and cache-invalidation mutation tests | `S` | P1 | `ARC-24` | Todo |
 

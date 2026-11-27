@@ -64,7 +64,7 @@ export {
   pruneStaleCache,
 } from './incremental-analysis/incremental.js';
 
-export { groupTasksByFile } from './task-identity/utils.js';
+export { groupTasksByFile } from './plan-building/plan-converter.js';
 
 export {
   getScanFileCount,

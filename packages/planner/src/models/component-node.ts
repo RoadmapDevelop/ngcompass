@@ -7,3 +7,7 @@ export interface ComponentNode {
   specPath?: string;
   type: FileType;
 }
+
+export interface ComponentGraphLookup {
+  getResources(tsPath: string): ComponentNode | undefined;
+}

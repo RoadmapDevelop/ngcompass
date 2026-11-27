@@ -11,11 +11,6 @@
       "targetTicket": "ARC-26"
     },
     {
-      "file": "packages/planner/src/plan-building/builder.ts",
-      "maxLines": 685,
-      "targetTicket": "ARC-23"
-    },
-    {
       "file": "packages/reporters/src/reporters/console-reporter.ts",
       "maxLines": 502,
       "targetTicket": "ARC-31"
@@ -65,10 +60,6 @@
     {
       "file": "packages/common/src/ast/utils.ts",
       "targetTicket": "ARC-32"
-    },
-    {
-      "file": "packages/planner/src/task-identity/utils.ts",
-      "targetTicket": "ARC-23"
     }
   ],
   "forbiddenImports": [],
@@ -76,10 +67,6 @@
     {
       "cycle": "packages/ast/src/models/ts-node.ts -> packages/ast/src/models/template-node.ts -> packages/ast/src/models/ts-node.ts",
       "targetTicket": "ARC-09"
-    },
-    {
-      "cycle": "packages/planner/src/models/index.ts -> packages/planner/src/models/task-builder-context.ts -> packages/planner/src/resource-discovery/component-graph.ts -> packages/planner/src/models/index.ts",
-      "targetTicket": "ARC-23"
     }
   ]
 }

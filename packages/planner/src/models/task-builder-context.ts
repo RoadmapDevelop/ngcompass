@@ -1,6 +1,6 @@
 import type { FileSystemPort } from '@ngcompass/common';
 import type { CacheKeyContext } from '@ngcompass/cache';
-import type { ComponentDependencyGraph } from '../resource-discovery/component-graph.js';
+import type { ComponentGraphLookup } from './component-node.js';
 import type { TaskInputs } from './task.js';
 
 export interface GraphStats {
@@ -14,7 +14,7 @@ export interface TaskBuilderContext {
   resourceCache?: Map<string, TaskInputs>;
   directoryCache?: Map<string, string[]>;
   globalHash?: string;
-  componentGraph?: ComponentDependencyGraph;
+  componentGraph?: ComponentGraphLookup;
   graphStats?: GraphStats;
 
   cacheKeyCtx?: CacheKeyContext;
