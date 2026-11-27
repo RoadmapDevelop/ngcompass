@@ -95,6 +95,17 @@ export { analyzeFileUnitGraph } from './visualize/file-unit-analyzer.js';
 
 
 export {
+  createArtifactMaterializer,
+  type ArtifactMaterializer,
+} from './analysis/artifact-materializer.js';
+
+export {
+  runKernelAnalysis,
+  type KernelAnalysisOutput,
+  type KernelAnalysisRequest,
+} from './analysis/kernel-runner.js';
+
+export {
   ANGULAR_CAPABILITIES,
   ANGULAR_COMPONENT_GRAPH_CAPABILITY,
   ANGULAR_PROJECT_CAPABILITY,
