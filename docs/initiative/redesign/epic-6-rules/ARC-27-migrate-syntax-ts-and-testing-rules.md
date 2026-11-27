@@ -5,7 +5,7 @@
 | **Epic** | [Epic 6 — Migrate All 48 Built-in Rules (Vertical Slice First)](./EPIC.md) |
 | **Size** | `L` |
 | **Priority** | P1 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-26` |
 
 ## Context & Goal
@@ -14,10 +14,10 @@ Migrate syntax-only TypeScript rules across `correctness` and `testing` to self-
 
 ## Scope & Tasks
 
-- [ ] Migrate all syntax-only TypeScript and testing rules to `RuleDefinition` declaring exact capabilities (`typescript.ast`, etc.).
-- [ ] Place genuinely framework-independent rules under `rules/shared/` and Angular-specific rules under `rules/angular/`.
-- [ ] Move each rule’s recommendation entry out of `packages/rules/src/recommendations.ts` into its own `RuleDefinition` metadata.
-- [ ] Ensure every migrated rule has valid, invalid, and edge-case fixtures.
+- [x] Migrate all syntax-only TypeScript and testing rules to `RuleDefinition` declaring exact capabilities (`typescript.ast`, etc.).
+- [x] Place genuinely framework-independent rules under `rules/shared/` and Angular-specific rules under `rules/angular/`.
+- [x] Move each rule’s recommendation entry out of `packages/rules/src/recommendations.ts` into its own `RuleDefinition` metadata.
+- [x] Ensure every migrated rule has valid, invalid, and edge-case fixtures.
 
 ## Functional Parity Requirements
 
@@ -32,7 +32,7 @@ Migrate syntax-only TypeScript rules across `correctness` and `testing` to self-
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] All migrated syntax/testing rules pass unit, fixture, and golden parity (`ARC-01`) suites.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] All migrated syntax/testing rules pass unit, fixture, and golden parity (`ARC-01`) suites.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 
