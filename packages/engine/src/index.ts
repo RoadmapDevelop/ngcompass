@@ -178,6 +178,18 @@ export { analyzeFileUnitGraph } from './visualize/file-unit-analyzer.js';
 
 
 export {
+  createAnalysisArtifactStore,
+  createArtifactDependencyTracker,
+  createArtifactMetricsCollector,
+  buildArtifactKey,
+  normalizeArtifactSubject,
+  deriveArtifactContentHash,
+  type CreateAnalysisArtifactStoreOptions,
+  type ArtifactDependencyTracker,
+  type ArtifactMetricsCollector,
+  type NormalizedArtifactSubject,
+} from './artifacts/index.js';
+export {
   createArtifactMaterializer,
   type ArtifactMaterializer,
 } from './analysis/artifact-materializer.js';
