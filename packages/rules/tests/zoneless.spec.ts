@@ -6,12 +6,12 @@ import {
   findNodes,
   runDefOnNode,
 } from './helpers.js';
-import { noChangeDetectorRefRule } from '../src/rules/correctness/no-changedetectorref.rule.js';
-import { noDirectiveAccessorRule } from '../src/rules/correctness/no-directive-accessor.rule.js';
-import { noDirectiveWritablePropertyRule } from '../src/rules/correctness/no-directive-writable-property.rule.js';
-import { noProvideZoneChangeDetectionRule } from '../src/rules/correctness/no-providezonechangedetection.rule.js';
-import { noReactiveFormsRule } from '../src/rules/correctness/no-reactive-forms.rule.js';
-import { noZoneJsImportRule } from '../src/rules/correctness/no-zonejs-import.rule.js';
+import { noChangeDetectorRefRule } from '../src/angular/correctness/no-changedetectorref/index.js';
+import { noDirectiveAccessorRule } from '../src/angular/correctness/no-directive-accessor/index.js';
+import { noDirectiveWritablePropertyRule } from '../src/angular/correctness/no-directive-writable-property/index.js';
+import { noProvideZoneChangeDetectionRule } from '../src/angular/correctness/no-providezonechangedetection/index.js';
+import { noReactiveFormsRule } from '../src/angular/correctness/no-reactive-forms/index.js';
+import { noZoneJsImportRule } from '../src/angular/correctness/no-zonejs-import/index.js';
 import { noNgOnInitRule } from '../src/angular/correctness/no-ngoninit/index.js';
 import { noNgOnChangesRule } from '../src/angular/correctness/no-ngonchanges/index.js';
 import { noNgDoCheckRule } from '../src/angular/correctness/no-ngdocheck/index.js';
@@ -39,9 +39,11 @@ const CONFIG_PATH = '/src/app.config.ts';
 const asArray = (r: unknown) => (Array.isArray(r) ? r : r ? [r] : []);
 
 describe('no-changedetectorref', () => {
-  it('has correct name and streamType', () => {
-    expect(noChangeDetectorRefRule.name).toBe('no-changedetectorref');
-    expect(noChangeDetectorRefRule.streamType).toBe('CallExpression');
+  it('has correct id and streamType', () => {
+    expect(noChangeDetectorRefRule.id).toBe('no-changedetectorref');
+    expect(noChangeDetectorRefRule.requirements.streamTypes).toEqual([
+      'CallExpression',
+    ]);
   });
 
   it('flags inject(ChangeDetectorRef)', () => {
@@ -51,7 +53,7 @@ describe('no-changedetectorref', () => {
     const ctx = makeContext(source, COMPONENT_PATH);
     const calls = findCallExpressions(ctx.program, 'inject');
     expect(calls.length).toBe(1);
-    const result = noChangeDetectorRefRule.handle(calls[0], ctx) as any;
+    const result = runDefOnNode(noChangeDetectorRefRule, calls[0], ctx) as any;
     expect(result).not.toBeNull();
     expect(result.ruleName).toBe('no-changedetectorref');
     expect(result.severity).toBe('error');
@@ -61,7 +63,7 @@ describe('no-changedetectorref', () => {
     const source = `class C { private svc = inject(SomeService); }`;
     const ctx = makeContext(source, COMPONENT_PATH);
     const calls = findCallExpressions(ctx.program, 'inject');
-    const result = noChangeDetectorRefRule.handle(calls[0], ctx);
+    const result = runDefOnNode(noChangeDetectorRefRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 
@@ -74,9 +76,11 @@ describe('no-changedetectorref', () => {
 });
 
 describe('no-directive-accessor', () => {
-  it('has correct name and streamType', () => {
-    expect(noDirectiveAccessorRule.name).toBe('no-directive-accessor');
-    expect(noDirectiveAccessorRule.streamType).toBe('AnyAngularClass');
+  it('has correct id and streamType', () => {
+    expect(noDirectiveAccessorRule.id).toBe('no-directive-accessor');
+    expect(noDirectiveAccessorRule.requirements.streamTypes).toEqual([
+      'AnyAngularClass',
+    ]);
   });
 
   it('flags a public getter in a component', () => {
@@ -87,7 +91,7 @@ describe('no-directive-accessor', () => {
       }
     `;
     const { classStreamNode, ctx } = makeAngularClassNode(source, COMPONENT_PATH);
-    const result = noDirectiveAccessorRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(noDirectiveAccessorRule, classStreamNode, ctx);
     const failures = asArray(result);
     expect(failures.length).toBe(1);
     expect((failures[0] as any).message).toContain('count');
@@ -101,7 +105,7 @@ describe('no-directive-accessor', () => {
       }
     `;
     const { classStreamNode, ctx } = makeAngularClassNode(source, DIRECTIVE_PATH);
-    const result = noDirectiveAccessorRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(noDirectiveAccessorRule, classStreamNode, ctx);
     const failures = asArray(result);
     expect(failures.length).toBe(1);
     expect((failures[0] as any).message).toContain('total');
@@ -114,30 +118,36 @@ describe('no-directive-accessor', () => {
       }
     `;
     const { classStreamNode, ctx } = makeAngularClassNode(source, COMPONENT_PATH);
-    const result = noDirectiveAccessorRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(noDirectiveAccessorRule, classStreamNode, ctx);
     expect(result).toBeNull();
   });
 
   it('does NOT fire on a non-component/directive class', () => {
     const source = `class P { get count() { return 1; } }`;
     const { classStreamNode, ctx } = makeAngularClassNode(source, PIPE_PATH);
-    const result = noDirectiveAccessorRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(noDirectiveAccessorRule, classStreamNode, ctx);
     expect(result).toBeNull();
   });
 });
 
 describe('no-directive-writable-property', () => {
-  it('has correct name and streamType', () => {
-    expect(noDirectiveWritablePropertyRule.name).toBe(
+  it('has correct id and streamType', () => {
+    expect(noDirectiveWritablePropertyRule.id).toBe(
       'no-directive-writable-property'
     );
-    expect(noDirectiveWritablePropertyRule.streamType).toBe('AnyAngularClass');
+    expect(noDirectiveWritablePropertyRule.requirements.streamTypes).toEqual([
+      'AnyAngularClass',
+    ]);
   });
 
   it('flags a writable public property', () => {
     const source = `class C { name = 'Elmo'; }`;
     const { classStreamNode, ctx } = makeAngularClassNode(source, COMPONENT_PATH);
-    const result = noDirectiveWritablePropertyRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(
+      noDirectiveWritablePropertyRule,
+      classStreamNode,
+      ctx
+    );
     const failures = asArray(result);
     expect(failures.length).toBe(1);
     expect((failures[0] as any).message).toContain('name');
@@ -146,7 +156,11 @@ describe('no-directive-writable-property', () => {
   it('flags a writable protected property', () => {
     const source = `class C { protected count = 0; }`;
     const { classStreamNode, ctx } = makeAngularClassNode(source, COMPONENT_PATH);
-    const result = noDirectiveWritablePropertyRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(
+      noDirectiveWritablePropertyRule,
+      classStreamNode,
+      ctx
+    );
     const failures = asArray(result);
     expect(failures.length).toBe(1);
   });
@@ -154,14 +168,22 @@ describe('no-directive-writable-property', () => {
   it('does NOT flag a readonly property', () => {
     const source = `class C { readonly name = 'Elmo'; }`;
     const { classStreamNode, ctx } = makeAngularClassNode(source, COMPONENT_PATH);
-    const result = noDirectiveWritablePropertyRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(
+      noDirectiveWritablePropertyRule,
+      classStreamNode,
+      ctx
+    );
     expect(result).toBeNull();
   });
 
   it('does NOT flag a private property', () => {
     const source = `class C { private name = 'Elmo'; }`;
     const { classStreamNode, ctx } = makeAngularClassNode(source, COMPONENT_PATH);
-    const result = noDirectiveWritablePropertyRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(
+      noDirectiveWritablePropertyRule,
+      classStreamNode,
+      ctx
+    );
     expect(result).toBeNull();
   });
 
@@ -171,17 +193,23 @@ describe('no-directive-writable-property', () => {
       source,
       '/src/foo.service.ts'
     );
-    const result = noDirectiveWritablePropertyRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(
+      noDirectiveWritablePropertyRule,
+      classStreamNode,
+      ctx
+    );
     expect(result).toBeNull();
   });
 });
 
 describe('no-providezonechangedetection', () => {
-  it('has correct name and streamType', () => {
-    expect(noProvideZoneChangeDetectionRule.name).toBe(
+  it('has correct id and streamType', () => {
+    expect(noProvideZoneChangeDetectionRule.id).toBe(
       'no-providezonechangedetection'
     );
-    expect(noProvideZoneChangeDetectionRule.streamType).toBe('CallExpression');
+    expect(noProvideZoneChangeDetectionRule.requirements.streamTypes).toEqual([
+      'CallExpression',
+    ]);
   });
 
   it('flags provideZoneChangeDetection() in a config file', () => {
@@ -193,7 +221,11 @@ describe('no-providezonechangedetection', () => {
     const ctx = makeContext(source, CONFIG_PATH);
     const calls = findCallExpressions(ctx.program, 'provideZoneChangeDetection');
     expect(calls.length).toBe(1);
-    const result = noProvideZoneChangeDetectionRule.handle(calls[0], ctx) as any;
+    const result = runDefOnNode(
+      noProvideZoneChangeDetectionRule,
+      calls[0],
+      ctx
+    ) as any;
     expect(result).not.toBeNull();
     expect(result.severity).toBe('error');
   });
@@ -202,15 +234,21 @@ describe('no-providezonechangedetection', () => {
     const source = `const p = provideRouter([]);`;
     const ctx = makeContext(source, CONFIG_PATH);
     const calls = findCallExpressions(ctx.program, 'provideRouter');
-    const result = noProvideZoneChangeDetectionRule.handle(calls[0], ctx);
+    const result = runDefOnNode(
+      noProvideZoneChangeDetectionRule,
+      calls[0],
+      ctx
+    );
     expect(result).toBeNull();
   });
 });
 
 describe('no-reactive-forms', () => {
-  it('has correct name and streamType', () => {
-    expect(noReactiveFormsRule.name).toBe('no-reactive-forms');
-    expect(noReactiveFormsRule.streamType).toBe('NewExpression');
+  it('has correct id and streamType', () => {
+    expect(noReactiveFormsRule.id).toBe('no-reactive-forms');
+    expect(noReactiveFormsRule.requirements.streamTypes).toEqual([
+      'NewExpression',
+    ]);
   });
 
   it('flags new FormControl(...)', () => {
@@ -218,7 +256,7 @@ describe('no-reactive-forms', () => {
     const ctx = makeContext(source, COMPONENT_PATH);
     const news = findNodes(ctx.program, (n: any) => n.type === 'NewExpression');
     expect(news.length).toBe(1);
-    const result = noReactiveFormsRule.handle(news[0], ctx) as any;
+    const result = runDefOnNode(noReactiveFormsRule, news[0], ctx) as any;
     expect(result).not.toBeNull();
     expect(result.message).toContain('FormControl');
   });
@@ -227,7 +265,7 @@ describe('no-reactive-forms', () => {
     const source = `const g = new FormGroup({});`;
     const ctx = makeContext(source, COMPONENT_PATH);
     const news = findNodes(ctx.program, (n: any) => n.type === 'NewExpression');
-    const result = noReactiveFormsRule.handle(news[0], ctx) as any;
+    const result = runDefOnNode(noReactiveFormsRule, news[0], ctx) as any;
     expect(result).not.toBeNull();
     expect(result.message).toContain('FormGroup');
   });
@@ -236,7 +274,7 @@ describe('no-reactive-forms', () => {
     const source = `const a = new FormArray([]);`;
     const ctx = makeContext(source, COMPONENT_PATH);
     const news = findNodes(ctx.program, (n: any) => n.type === 'NewExpression');
-    const result = noReactiveFormsRule.handle(news[0], ctx) as any;
+    const result = runDefOnNode(noReactiveFormsRule, news[0], ctx) as any;
     expect(result).not.toBeNull();
   });
 
@@ -244,7 +282,7 @@ describe('no-reactive-forms', () => {
     const source = `const b = new UntypedFormBuilder();`;
     const ctx = makeContext(source, COMPONENT_PATH);
     const news = findNodes(ctx.program, (n: any) => n.type === 'NewExpression');
-    const result = noReactiveFormsRule.handle(news[0], ctx) as any;
+    const result = runDefOnNode(noReactiveFormsRule, news[0], ctx) as any;
     expect(result).not.toBeNull();
   });
 
@@ -252,15 +290,17 @@ describe('no-reactive-forms', () => {
     const source = `const d = new Date();`;
     const ctx = makeContext(source, COMPONENT_PATH);
     const news = findNodes(ctx.program, (n: any) => n.type === 'NewExpression');
-    const result = noReactiveFormsRule.handle(news[0], ctx);
+    const result = runDefOnNode(noReactiveFormsRule, news[0], ctx);
     expect(result).toBeNull();
   });
 });
 
 describe('no-zonejs-import', () => {
-  it('has correct name and streamType', () => {
-    expect(noZoneJsImportRule.name).toBe('no-zonejs-import');
-    expect(noZoneJsImportRule.streamType).toBe('ImportDeclaration');
+  it('has correct id and streamType', () => {
+    expect(noZoneJsImportRule.id).toBe('no-zonejs-import');
+    expect(noZoneJsImportRule.requirements.streamTypes).toEqual([
+      'ImportDeclaration',
+    ]);
   });
 
   it("flags import 'zone.js'", () => {
@@ -271,7 +311,7 @@ describe('no-zonejs-import', () => {
       (n: any) => n.type === 'ImportDeclaration'
     );
     expect(imports.length).toBe(1);
-    const result = noZoneJsImportRule.handle(imports[0], ctx) as any;
+    const result = runDefOnNode(noZoneJsImportRule, imports[0], ctx) as any;
     expect(result).not.toBeNull();
     expect(result.severity).toBe('error');
   });
@@ -283,7 +323,7 @@ describe('no-zonejs-import', () => {
       ctx.program,
       (n: any) => n.type === 'ImportDeclaration'
     );
-    const result = noZoneJsImportRule.handle(imports[0], ctx) as any;
+    const result = runDefOnNode(noZoneJsImportRule, imports[0], ctx) as any;
     expect(result).not.toBeNull();
   });
 
@@ -294,7 +334,7 @@ describe('no-zonejs-import', () => {
       ctx.program,
       (n: any) => n.type === 'ImportDeclaration'
     );
-    const result = noZoneJsImportRule.handle(imports[0], ctx);
+    const result = runDefOnNode(noZoneJsImportRule, imports[0], ctx);
     expect(result).toBeNull();
   });
 });

@@ -1,14 +1,14 @@
 export const rules = '@ngcompass/rules';
 
 export * from './rules/correctness/signal-no-side-effects-in-computed.rule.js';
-export * from './rules/correctness/signal-effect-must-be-destroy-scoped.rule.js';
+export * from './angular/correctness/signal-effect-must-be-destroy-scoped/index.js';
 export * from './shared/correctness/rxjs-no-nested-subscribe/index.js';
 export * from './rules/correctness/no-ngzone.rule.js';
-export * from './rules/correctness/no-changedetectorref.rule.js';
-export * from './rules/correctness/no-directive-accessor.rule.js';
-export * from './rules/correctness/no-providezonechangedetection.rule.js';
-export * from './rules/correctness/no-reactive-forms.rule.js';
-export * from './rules/correctness/no-zonejs-import.rule.js';
+export * from './angular/correctness/no-changedetectorref/index.js';
+export * from './angular/correctness/no-directive-accessor/index.js';
+export * from './angular/correctness/no-providezonechangedetection/index.js';
+export * from './angular/correctness/no-reactive-forms/index.js';
+export * from './angular/correctness/no-zonejs-import/index.js';
 export * from './angular/correctness/no-ngoninit/index.js';
 export * from './angular/correctness/no-ngonchanges/index.js';
 export * from './angular/correctness/no-ngdocheck/index.js';

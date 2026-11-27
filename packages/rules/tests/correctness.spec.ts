@@ -10,7 +10,7 @@ import {
 } from './helpers.js';
 import { rxjsNoNestedSubscribeRule } from '../src/shared/correctness/rxjs-no-nested-subscribe/index.js';
 import { signalNoSideEffectsInComputedRule } from '../src/rules/correctness/signal-no-side-effects-in-computed.rule.js';
-import { signalEffectDestroyScopedRule } from '../src/rules/correctness/signal-effect-must-be-destroy-scoped.rule.js';
+import { signalEffectDestroyScopedRule } from '../src/angular/correctness/signal-effect-must-be-destroy-scoped/index.js';
 import { componentNoManualDetectChangesRule } from '../src/rules/correctness/component-no-manual-detect-changes.rule.js';
 
 describe('rxjs-no-nested-subscribe', () => {
@@ -236,11 +236,13 @@ const c = computed(() => { someObj.value = 42; return 1; });`;
 });
 
 describe('signal-effect-must-be-destroy-scoped', () => {
-  it('has the correct name and streamType', () => {
-    expect(signalEffectDestroyScopedRule.name).toBe(
+  it('has the correct id and streamType', () => {
+    expect(signalEffectDestroyScopedRule.id).toBe(
       'signal-effect-must-be-destroy-scoped'
     );
-    expect(signalEffectDestroyScopedRule.streamType).toBe('AnyAngularClass');
+    expect(signalEffectDestroyScopedRule.requirements.streamTypes).toEqual([
+      'AnyAngularClass',
+    ]);
   });
 
   it('flags effect() called inside a non-constructor method', () => {
@@ -251,7 +253,8 @@ class AppComponent {
     }
 }`;
     const { classStreamNode, ctx } = makeAngularClassNode(source);
-    const result = signalEffectDestroyScopedRule.handle(
+    const result = runDefOnNode(
+      signalEffectDestroyScopedRule,
       classStreamNode,
       ctx
     ) as any;
@@ -272,7 +275,11 @@ class AppComponent {
 }`;
     const { classStreamNode, ctx } = makeAngularClassNode(source);
 
-    const result = signalEffectDestroyScopedRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(
+      signalEffectDestroyScopedRule,
+      classStreamNode,
+      ctx
+    );
     expect(result).toBeNull();
   });
 
@@ -284,7 +291,11 @@ class AppComponent {
     }
 }`;
     const { classStreamNode, ctx } = makeAngularClassNode(source);
-    const result = signalEffectDestroyScopedRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(
+      signalEffectDestroyScopedRule,
+      classStreamNode,
+      ctx
+    );
     expect(result).toBeNull();
   });
 
@@ -296,7 +307,11 @@ class AppComponent {
     }
 }`;
     const { classStreamNode, ctx } = makeAngularClassNode(source);
-    const result = signalEffectDestroyScopedRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(
+      signalEffectDestroyScopedRule,
+      classStreamNode,
+      ctx
+    );
     expect(result).toBeNull();
   });
 
@@ -307,7 +322,8 @@ class AppComponent {
     ngAfterViewInit() { effect(() => {}); }
 }`;
     const { classStreamNode, ctx } = makeAngularClassNode(source);
-    const result = signalEffectDestroyScopedRule.handle(
+    const result = runDefOnNode(
+      signalEffectDestroyScopedRule,
       classStreamNode,
       ctx
     ) as any;
