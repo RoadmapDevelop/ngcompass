@@ -1,6 +1,6 @@
-import { readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { debug } from '@ngcompass/common';
+import { debug, type FileSystemPort } from '@ngcompass/common';
+import { defaultNodeFileSystemPort } from '@ngcompass/cache';
 import {
   extractStyleUrls,
   extractTemplateUrl,
@@ -16,24 +16,25 @@ export const discoverResources = async (
   needsHtmlAst: boolean,
   needsCssAst: boolean,
   needsSpecAst: boolean,
-  directoryCache?: Map<string, string[]>
+  directoryCache?: Map<string, string[]>,
+  fs: FileSystemPort = defaultNodeFileSystemPort
 ): Promise<TaskInputs> => {
   const dir = path.dirname(tsFilePath);
   const baseName = getBaseName(tsFilePath);
 
-  const files = await listDirectory(dir, directoryCache);
+  const files = await listDirectory(dir, directoryCache, fs);
 
   const typescript: FileInput = buildFileInput(tsFilePath, needsTsAst);
 
   let template = findTemplateFile(dir, baseName, files, needsHtmlAst);
   if (!template) {
-    const extracted = await extractTemplateUrl(tsFilePath, dir);
+    const extracted = await extractTemplateUrl(tsFilePath, dir, undefined, fs);
     if (extracted) template = buildFileInput(extracted, needsHtmlAst);
   }
 
   let styles = findStyleFiles(tsFilePath, dir, baseName, files, needsCssAst);
   if (styles.length === 0 && isComponentFile(tsFilePath)) {
-    const extracted = await extractStyleUrls(tsFilePath, dir);
+    const extracted = await extractStyleUrls(tsFilePath, dir, undefined, fs);
     styles = extracted.map((p) => buildFileInput(p, needsCssAst));
   }
 
@@ -50,10 +51,11 @@ export const discoverResources = async (
 export const resourceExists = async (
   tsFilePath: string,
   resourceType: 'template' | 'style' | 'spec',
-  directoryCache?: Map<string, string[]>
+  directoryCache?: Map<string, string[]>,
+  fs: FileSystemPort = defaultNodeFileSystemPort
 ): Promise<boolean> => {
   const baseName = getBaseName(tsFilePath);
-  const files = await listDirectory(path.dirname(tsFilePath), directoryCache);
+  const files = await listDirectory(path.dirname(tsFilePath), directoryCache, fs);
 
   if (resourceType === 'template') return hasTemplateFile(baseName, files);
   if (resourceType === 'style') {
@@ -65,13 +67,14 @@ export const resourceExists = async (
 
 export const getStyleFiles = async (
   tsFilePath: string,
-  directoryCache?: Map<string, string[]>
+  directoryCache?: Map<string, string[]>,
+  fs: FileSystemPort = defaultNodeFileSystemPort
 ): Promise<ReadonlyArray<string>> => {
   if (!isComponentFile(tsFilePath)) return [];
 
   const dir = path.dirname(tsFilePath);
   const baseName = getBaseName(tsFilePath);
-  const files = await listDirectory(dir, directoryCache);
+  const files = await listDirectory(dir, directoryCache, fs);
 
   return STYLE_EXTENSIONS.flatMap((ext) => {
     const name = styleFileName(baseName, ext);
@@ -81,35 +84,38 @@ export const getStyleFiles = async (
 
 export const getTemplateFile = async (
   tsFilePath: string,
-  directoryCache?: Map<string, string[]>
+  directoryCache?: Map<string, string[]>,
+  fs: FileSystemPort = defaultNodeFileSystemPort
 ): Promise<string | null> => {
   if (!isComponentFile(tsFilePath)) return null;
   const dir = path.dirname(tsFilePath);
   const baseName = getBaseName(tsFilePath);
-  const files = await listDirectory(dir, directoryCache);
+  const files = await listDirectory(dir, directoryCache, fs);
   const name = templateFileName(baseName);
   return files.includes(name) ? path.join(dir, name) : null;
 };
 
 export const getSpecFile = async (
   tsFilePath: string,
-  directoryCache?: Map<string, string[]>
+  directoryCache?: Map<string, string[]>,
+  fs: FileSystemPort = defaultNodeFileSystemPort
 ): Promise<string | null> => {
   const dir = path.dirname(tsFilePath);
   const baseName = getBaseName(tsFilePath);
-  const files = await listDirectory(dir, directoryCache);
+  const files = await listDirectory(dir, directoryCache, fs);
   const name = specFileName(baseName);
   return files.includes(name) ? path.join(dir, name) : null;
 };
 
 const listDirectory = async (
   dir: string,
-  directoryCache?: Map<string, string[]>
+  directoryCache?: Map<string, string[]>,
+  fs: FileSystemPort = defaultNodeFileSystemPort
 ): Promise<string[]> => {
   const cached = directoryCache?.get(dir);
   if (cached) return cached;
   try {
-    const files = await readdir(dir);
+    const files = [...(await fs.readdir(dir))];
     directoryCache?.set(dir, files);
     return files;
   } catch (error) {

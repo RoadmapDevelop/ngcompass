@@ -1,7 +1,7 @@
-import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
-import { debug, type ParserOptions } from '@ngcompass/common';
+import { debug, type FileSystemPort, type ParserOptions } from '@ngcompass/common';
+import { defaultNodeFileSystemPort } from '@ngcompass/cache';
 import { parseTs } from '@ngcompass/ast';
 import type {
   ImportGraphResult,
@@ -40,10 +40,7 @@ export async function buildImportGraphOxc(
     projectFiles.add(normalizePath(path.resolve(options.rootDir, f)));
   }
 
-  const { baseUrl, paths } = loadTsconfigAliases(
-    options.rootDir,
-    options.parserOptions
-  );
+  const { baseUrl, paths } = loadTsconfigAliases(options.rootDir, options.parserOptions);
   const aliases = compileAliases(paths, baseUrl ?? options.rootDir);
   const resolution: ResolutionContext = { projectFiles, aliases, baseUrl };
 
@@ -56,6 +53,7 @@ export async function buildImportGraphOxc(
   for (const file of tsLikeFiles) importGraph.set(file, new Set());
 
   const concurrency = options.concurrency ?? DEFAULT_CONCURRENCY;
+  const fs = options.fs ?? defaultNodeFileSystemPort;
   let cursor = 0;
   let completed = 0;
   const total = tsLikeFiles.length;
@@ -66,7 +64,7 @@ export async function buildImportGraphOxc(
       if (idx >= total) return;
       const file = tsLikeFiles[idx];
 
-      const specifiers = await readAndExtractSpecifiers(file);
+      const specifiers = await readAndExtractSpecifiers(file, fs);
       const edges = importGraph.get(file)!;
       for (const specifier of specifiers) {
         const resolved = resolveSpecifier(specifier, file, resolution);
@@ -102,10 +100,10 @@ export async function buildImportGraphOxc(
   };
 }
 
-async function readAndExtractSpecifiers(file: string): Promise<string[]> {
+async function readAndExtractSpecifiers(file: string, fs: FileSystemPort): Promise<string[]> {
   let content: string;
   try {
-    content = await fs.readFile(file, 'utf8');
+    content = await fs.readFile(file);
   } catch {
     return [];
   }

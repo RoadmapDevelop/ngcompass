@@ -1,4 +1,5 @@
 import * as path from 'node:path';
+import type { FileSystemPort } from '@ngcompass/common';
 import {
   extractStyleUrls,
   extractTemplateUrl,
@@ -8,7 +9,10 @@ import type { ComponentNode } from '../models/index.js';
 export class ComponentDependencyGraph {
   private readonly graph = new Map<string, ComponentNode>();
 
-  async build(files: ReadonlyArray<string>): Promise<void> {
+  async build(
+    files: ReadonlyArray<string>,
+    fs?: FileSystemPort
+  ): Promise<void> {
     this.graph.clear();
     const fileSet = new Set(files);
 
@@ -33,14 +37,16 @@ export class ComponentDependencyGraph {
           dir,
           baseNamePath,
           dirFileSet,
-          fileSet
+          fileSet,
+          fs
         );
         const stylePaths = await resolveStyles(
           comp,
           dir,
           baseNamePath,
           dirFiles,
-          fileSet
+          fileSet,
+          fs
         );
         const specPath = resolveSpec(baseNamePath, dirFileSet);
 
@@ -65,12 +71,13 @@ const resolveTemplate = async (
   dir: string,
   baseNamePath: string,
   dirFileSet: Set<string>,
-  fileSet: Set<string>
+  fileSet: Set<string>,
+  fs?: FileSystemPort
 ): Promise<string | undefined> => {
   const candidates = [`${baseNamePath}.component.html`, `${baseNamePath}.html`];
   const convention = candidates.find((t) => dirFileSet.has(t));
   if (convention) return convention;
-  return extractTemplateUrl(comp, dir, fileSet);
+  return extractTemplateUrl(comp, dir, fileSet, fs);
 };
 
 const resolveStyles = async (
@@ -78,7 +85,8 @@ const resolveStyles = async (
   dir: string,
   baseNamePath: string,
   dirFiles: string[],
-  fileSet: Set<string>
+  fileSet: Set<string>,
+  fs?: FileSystemPort
 ): Promise<string[]> => {
   const conventional = dirFiles.filter((f) => {
     if (!f.startsWith(baseNamePath)) return false;
@@ -92,7 +100,7 @@ const resolveStyles = async (
     return false;
   });
   if (conventional.length > 0) return conventional;
-  return extractStyleUrls(comp, dir, fileSet);
+  return extractStyleUrls(comp, dir, fileSet, fs);
 };
 
 const resolveSpec = (

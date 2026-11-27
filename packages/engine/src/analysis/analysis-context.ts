@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import { LRUCache } from 'lru-cache';
 import {
@@ -7,7 +6,12 @@ import {
   parseHtml,
   parseTs,
 } from '@ngcompass/ast';
-import type { StyleAst, TemplateAst } from '@ngcompass/common';
+import { defaultNodeFileSystemPort } from '@ngcompass/cache';
+import type {
+  FileSystemPort,
+  StyleAst,
+  TemplateAst,
+} from '@ngcompass/common';
 import type { Program } from 'oxc-parser';
 import type { AnalysisContext } from '../models/index.js';
 
@@ -18,7 +22,10 @@ const PROGRAM_CACHE_MAX = 64;
 const TEMPLATE_CACHE_MAX = 64;
 const STYLE_CACHE_MAX = 64;
 
-export function createAnalysisContext(rootDir: string): AnalysisContext {
+export function createAnalysisContext(
+  rootDir: string,
+  fs: FileSystemPort = defaultNodeFileSystemPort
+): AnalysisContext {
   const fileCache = new LRUCache<string, Promise<string>>({
     max: FILE_CACHE_MAX,
   });
@@ -35,7 +42,7 @@ export function createAnalysisContext(rootDir: string): AnalysisContext {
   const readFileCached = (filePath: string): Promise<string> => {
     const cached = fileCache.get(filePath);
     if (cached) return cached;
-    const promise = readFileSafe(rootDir, filePath);
+    const promise = readFileSafe(rootDir, filePath, fs);
     fileCache.set(filePath, promise);
     return promise;
   };
@@ -103,10 +110,11 @@ export function createAnalysisContext(rootDir: string): AnalysisContext {
 
 const readFileSafe = async (
   rootDir: string,
-  filePath: string
+  filePath: string,
+  fs: FileSystemPort
 ): Promise<string> => {
   try {
-    return await readFile(path.resolve(rootDir, filePath), 'utf-8');
+    return await fs.readFile(path.resolve(rootDir, filePath));
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     throw new Error(`Cannot read file: ${filePath}. ${msg}`);

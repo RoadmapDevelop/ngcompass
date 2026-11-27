@@ -1,4 +1,9 @@
-import type { AnalysisResult, ConfigOverride, ResolvedRule } from '@ngcompass/common';
+import type {
+  AnalysisResult,
+  ConfigOverride,
+  FileSystemPort,
+  ResolvedRule,
+} from '@ngcompass/common';
 import type { CacheContext, CacheKeyContext } from '@ngcompass/cache';
 import type { FileInfo } from './file.js';
 import type { ExecutionIndexes } from './execution-index.js';
@@ -53,4 +58,6 @@ export interface ExecutionPlanOptions {
   readonly workerCount?: number;
 
   readonly overrides?: ReadonlyArray<ConfigOverride>;
+
+  readonly fs?: FileSystemPort;
 }

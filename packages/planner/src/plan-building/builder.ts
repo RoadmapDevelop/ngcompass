@@ -1,9 +1,7 @@
-import { readFile } from 'node:fs/promises';
-import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { initHasher } from '@ngcompass/cache';
+import { defaultNodeFileSystemPort, initHasher } from '@ngcompass/cache';
 import {
   AnalysisResult,
   createInfrastructureError,
@@ -14,6 +12,7 @@ import {
   time,
   timeLog,
   type ConfigOverride,
+  type FileSystemPort,
   type ResolvedRule,
   type Result,
 } from '@ngcompass/common';
@@ -154,12 +153,13 @@ const validateBuildInputs = (
 };
 
 const createTaskBuilderContext = (
-  options?: Pick<ExecutionPlanOptions, 'cacheKeyCtx'>
+  options?: Pick<ExecutionPlanOptions, 'cacheKeyCtx' | 'fs'>
 ): TaskBuilderContext => ({
   hashCache: new Map(),
   resourceCache: new Map(),
   directoryCache: new Map(),
   cacheKeyCtx: options?.cacheKeyCtx,
+  fs: options?.fs ?? defaultNodeFileSystemPort,
 });
 
 const warmHashCacheIfPossible = async (
@@ -169,15 +169,8 @@ const warmHashCacheIfPossible = async (
   if (!options.cache) return;
   debug('planner', 'Warming up hash cache from metadata index...');
   const start = performance.now();
-  await warmupHashCache(
-    options.files,
-    options.cache.metas,
-    context.hashCache!
-  );
-  debug(
-    'planner',
-    `Metadata warmup took ${(performance.now() - start).toFixed(2)}ms`
-  );
+  await warmupHashCache(options.files, options.cache.metas, context.hashCache!, context.fs);
+  debug('planner', `Metadata warmup took ${(performance.now() - start).toFixed(2)}ms`);
 };
 
 const prepareComponentGraph = async (
@@ -185,7 +178,7 @@ const prepareComponentGraph = async (
   context: TaskBuilderContext
 ): Promise<void> => {
   const graph = new ComponentDependencyGraph();
-  await graph.build(options.files);
+  await graph.build(options.files, context.fs);
   context.componentGraph = graph;
   context.graphStats = { hits: 0, misses: 0, fallbacks: 0 };
   debug('planner', 'Component dependency graph built');
@@ -199,12 +192,7 @@ const tryLoadPlanFromCache = async (
   if (!options.cache) return null;
 
   const { files, rules } = options;
-  const globalHash = await calculateGlobalHash(
-    files,
-    rules,
-    context.hashCache!,
-    options.cacheKeyCtx
-  );
+  const globalHash = await calculateGlobalHash(files, rules, context.hashCache!, options.cacheKeyCtx, context.fs);
   context.globalHash = globalHash;
 
   if (options.incremental?.forceRerun) return null;
@@ -414,31 +402,21 @@ const buildAllTasks = async (
   workerCount = DEFAULT_WORKER_COUNT,
   overrides?: ReadonlyArray<ConfigOverride>
 ): Promise<ReadonlyArray<Task>> => {
-  await preclassifyLogicFiles(files, fileTypeCache);
+  const fs = context?.fs ?? defaultNodeFileSystemPort;
+  await preclassifyLogicFiles(files, fileTypeCache, fs);
 
   if (files.length >= parallelThreshold) {
-    const tasks = await tryBuildAllTasksParallel(
-      files,
-      rules,
-      fileTypeCache,
-      workerCount,
-      overrides
-    );
+    const tasks = await tryBuildAllTasksParallel(files, rules, fileTypeCache, workerCount, overrides, fs);
     if (tasks) return tasks;
   }
 
-  return buildAllTasksSequential(
-    files,
-    rules,
-    context,
-    fileTypeCache,
-    overrides
-  );
+  return buildAllTasksSequential(files, rules, context, fileTypeCache, overrides);
 };
 
 const preclassifyLogicFiles = async (
   files: ReadonlyArray<string>,
-  fileTypeCache?: Map<string, FileType>
+  fileTypeCache: Map<string, FileType> | undefined,
+  fs: FileSystemPort
 ): Promise<void> => {
   if (!fileTypeCache) return;
 
@@ -459,7 +437,7 @@ const preclassifyLogicFiles = async (
     await Promise.all(
       batch.map(async (filePath) => {
         try {
-          const content = await readFile(filePath, 'utf8');
+          const content = await fs.readFile(filePath);
           fileTypeCache.set(
             filePath,
             ANGULAR_DECORATOR_RE.test(content) ? 'angular-class' : 'logic'
@@ -509,7 +487,8 @@ const tryBuildAllTasksParallel = async (
   rules: ReadonlyMap<string, ResolvedRule>,
   fileTypeCache: Map<string, FileType> | undefined,
   workerCount: number,
-  overrides?: ReadonlyArray<ConfigOverride>
+  overrides: ReadonlyArray<ConfigOverride> | undefined,
+  fs: FileSystemPort
 ): Promise<Task[] | null> => {
   debug(
     'planner',
@@ -517,7 +496,7 @@ const tryBuildAllTasksParallel = async (
   );
 
   try {
-    const workerPath = resolveWorkerPath();
+    const workerPath = await resolveWorkerPath(fs);
     if (!workerPath) {
       debug(
         'planner',
@@ -551,7 +530,7 @@ const tryBuildAllTasksParallel = async (
   }
 };
 
-const resolveWorkerPath = (): string | null => {
+const resolveWorkerPath = async (fs: FileSystemPort): Promise<string | null> => {
   const here = dirname(fileURLToPath(import.meta.url));
   const candidates = [
     join(here, 'worker.js'),
@@ -559,7 +538,10 @@ const resolveWorkerPath = (): string | null => {
     join(here, 'planner', 'worker.js'),
     join(here, 'planner', 'worker.cjs'),
   ];
-  return candidates.find((c) => existsSync(c)) ?? null;
+  for (const candidate of candidates) {
+    if (await fs.exists(candidate)) return candidate;
+  }
+  return null;
 };
 
 const splitIntoChunks = (

@@ -1,7 +1,12 @@
-import * as fs from 'node:fs/promises';
-import { debug, stableSerialize, type ResolvedRule } from '@ngcompass/common';
+import {
+  debug,
+  stableSerialize,
+  type FileSystemPort,
+  type ResolvedRule,
+} from '@ngcompass/common';
 import {
   computeHash,
+  defaultNodeFileSystemPort,
   type CacheKeyContext,
   type MetaCache,
 } from '@ngcompass/cache';
@@ -13,7 +18,8 @@ const HASH_BATCH_SIZE = 500;
 export const warmupHashCache = async (
   filePaths: ReadonlyArray<string>,
   metaCache: MetaCache,
-  hashCache: Map<string, string>
+  hashCache: Map<string, string>,
+  fs: FileSystemPort = defaultNodeFileSystemPort
 ): Promise<void> => {
   for (let i = 0; i < filePaths.length; i += HASH_BATCH_SIZE) {
     const batch = filePaths.slice(i, i + HASH_BATCH_SIZE);
@@ -32,7 +38,7 @@ export const warmupHashCache = async (
             hashCache.set(filePath, cachedMeta.hash);
             return;
           }
-          const hash = await hashFile(filePath);
+          const hash = await hashFile(filePath, undefined, fs);
           hashCache.set(filePath, hash);
           await metaCache.set(filePath, {
             mtime: stats.mtimeMs,
@@ -55,13 +61,14 @@ export const warmupHashCache = async (
 
 export const hashFile = async (
   filePath: string,
-  cache?: Map<string, string>
+  cache?: Map<string, string>,
+  fs: FileSystemPort = defaultNodeFileSystemPort
 ): Promise<string> => {
   const cached = cache?.get(filePath);
   if (cached) return cached;
 
   try {
-    const content = await fs.readFile(filePath, 'utf-8');
+    const content = await fs.readFile(filePath);
     const hash = computeHash(content);
     cache?.set(filePath, hash);
     return hash;
@@ -74,17 +81,21 @@ export const hashFile = async (
 
 export const hashFiles = async (
   filePaths: ReadonlyArray<string>,
-  cache?: Map<string, string>
+  cache?: Map<string, string>,
+  fs: FileSystemPort = defaultNodeFileSystemPort
 ): Promise<string> => {
   if (filePaths.length === 0) return '';
   const entries = await Promise.all(
-    filePaths.map(async (p) => `${p}:${await hashFile(p, cache)}`)
+    filePaths.map(async (p) => `${p}:${await hashFile(p, cache, fs)}`)
   );
   entries.sort();
   return computeHash(entries.join('|'));
 };
 
-export const hashFileStats = async (filePath: string): Promise<string> => {
+export const hashFileStats = async (
+  filePath: string,
+  fs: FileSystemPort = defaultNodeFileSystemPort
+): Promise<string> => {
   try {
     const stats = await fs.stat(filePath);
     return computeHash(`${filePath}::${stats.size}::${stats.mtimeMs}`);
@@ -162,7 +173,8 @@ export const calculateGlobalHash = async (
   files: ReadonlyArray<string>,
   rules: ReadonlyMap<string, ResolvedRule>,
   hashCache: Map<string, string>,
-  ctx?: CacheKeyContext
+  ctx?: CacheKeyContext,
+  fs: FileSystemPort = defaultNodeFileSystemPort
 ): Promise<string> => {
   const fileEntries: string[] = [];
   for (let i = 0; i < files.length; i += HASH_BATCH_SIZE) {
@@ -170,7 +182,7 @@ export const calculateGlobalHash = async (
     const batchEntries = await Promise.all(
       batch.map(
         async (f) =>
-          `${f}:${hashCache.get(f) ?? (await hashFile(f, hashCache))}`
+          `${f}:${hashCache.get(f) ?? (await hashFile(f, hashCache, fs))}`
       )
     );
     fileEntries.push(...batchEntries);

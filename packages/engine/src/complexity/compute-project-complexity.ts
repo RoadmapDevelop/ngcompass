@@ -1,7 +1,7 @@
-import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { debug, Locator } from '@ngcompass/common';
+import { debug, Locator, type FileSystemPort } from '@ngcompass/common';
 import { parseTs } from '@ngcompass/ast';
+import { defaultNodeFileSystemPort } from '@ngcompass/cache';
 import { computeFileComplexity } from './complexity-analyzer.js';
 import type {
   FileComplexity,
@@ -31,11 +31,12 @@ function toRelative(file: string, rootDir: string): string {
 
 async function analyzeFile(
   file: string,
-  rootDir: string
+  rootDir: string,
+  fs: FileSystemPort
 ): Promise<FileComplexity | null> {
   let content: string;
   try {
-    content = await fs.readFile(file, 'utf8');
+    content = await fs.readFile(file);
   } catch (error: unknown) {
     debug('engine', `Complexity skipped unreadable file ${file}: ${String(error)}`);
     return null;
@@ -57,6 +58,7 @@ export async function computeProjectComplexity(
   options: ProjectComplexityOptions
 ): Promise<readonly FileComplexity[]> {
   const start = performance.now();
+  const fs = options.fs ?? defaultNodeFileSystemPort;
 
   const tsLikeFiles: string[] = [];
   for (const file of files) {
@@ -75,7 +77,11 @@ export async function computeProjectComplexity(
       const index = cursor++;
       if (index >= total) return;
 
-      const fileResult = await analyzeFile(tsLikeFiles[index], options.rootDir);
+      const fileResult = await analyzeFile(
+        tsLikeFiles[index],
+        options.rootDir,
+        fs
+      );
       if (fileResult) results.push(fileResult);
 
       completed++;

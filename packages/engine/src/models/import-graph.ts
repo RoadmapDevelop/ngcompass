@@ -1,4 +1,4 @@
-import type { ParserOptions } from '@ngcompass/common';
+import type { FileSystemPort, ParserOptions } from '@ngcompass/common';
 
 export interface ImportGraphResult {
   readonly importGraph: ReadonlyMap<string, ReadonlySet<string>>;
@@ -11,4 +11,5 @@ export interface OxcGraphOptions {
   readonly parserOptions?: ParserOptions;
   readonly concurrency?: number;
   readonly onProgress?: (parsed: number, total: number) => void;
+  readonly fs?: FileSystemPort;
 }

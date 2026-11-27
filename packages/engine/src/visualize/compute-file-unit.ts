@@ -1,7 +1,14 @@
-import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { Err, Locator, Ok, debug, type Result } from '@ngcompass/common';
+import {
+  Err,
+  Locator,
+  Ok,
+  debug,
+  type FileSystemPort,
+  type Result,
+} from '@ngcompass/common';
 import { analyzeTemplate, parseHtml, parseTs } from '@ngcompass/ast';
+import { defaultNodeFileSystemPort } from '@ngcompass/cache';
 import { analyzeFileUnitGraph } from './file-unit-analyzer.js';
 import {
   discoverSpec,
@@ -107,13 +114,14 @@ function buildSpecInput(found: DiscoveredFile): SpecInput | null {
 }
 
 export async function computeFileUnit(
-  inputFile: string
+  inputFile: string,
+  fs: FileSystemPort = defaultNodeFileSystemPort
 ): Promise<Result<FileUnitGraph, VisualizeError>> {
-  const entryFile = await resolveEntryFile(inputFile);
+  const entryFile = await resolveEntryFile(inputFile, fs);
 
   let source: string;
   try {
-    source = await fs.readFile(entryFile, 'utf8');
+    source = await fs.readFile(entryFile);
   } catch (error: unknown) {
     return Err({
       kind: 'EntryUnreadable',
@@ -134,9 +142,9 @@ export async function computeFileUnit(
   }
 
   const [template, styles, spec] = await Promise.all([
-    discoverTemplate(entryFile, source),
-    discoverStyles(entryFile, source),
-    discoverSpec(entryFile),
+    discoverTemplate(entryFile, source, fs),
+    discoverStyles(entryFile, source, fs),
+    discoverSpec(entryFile, fs),
   ]);
 
   return Ok(

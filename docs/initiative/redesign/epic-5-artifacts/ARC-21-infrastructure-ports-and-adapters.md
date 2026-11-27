@@ -5,7 +5,7 @@
 | **Epic** | [Epic 5 — Analysis Artifact Store & Infrastructure Ports](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P1 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-20` |
 
 ## Context & Goal
@@ -14,10 +14,10 @@ Audit finding: `engine`, `planner`, `scanner`, and `reporters` (`code-frame.ts`,
 
 ## Scope & Tasks
 
-- [ ] Define minimal, pragmatic ports at real external boundaries: `FileSystemPort`, `CachePort`, `WorkerPort`, `GitPort`.
-- [ ] Implement production Node/disk/Git adapters and deterministic in-memory test adapters.
-- [ ] Refactor `packages/reporters` (`code-frame.ts`, `html-reporter.ts`, `reporter.ts`, `cache.ts`) so reporters receive prepared source snippets and core cache-summary contracts instead of touching `node:fs` or `@ngcompass/cache`.
-- [ ] Decompose `packages/scanner/src/discovery/scan.ts` (398 LOC) behind `FileSystemPort` & `GitPort` into ≤300-line modules and remove it from the exception manifest.
+- [x] Define minimal, pragmatic ports at real external boundaries: `FileSystemPort`, `CachePort`, `WorkerPort`, `GitPort`.
+- [x] Implement production Node/disk/Git adapters and deterministic in-memory test adapters.
+- [x] Refactor `packages/reporters` (`code-frame.ts`, `html-reporter.ts`, `reporter.ts`, `cache.ts`) so reporters receive prepared source snippets and core cache-summary contracts instead of touching `node:fs` or `@ngcompass/cache`.
+- [x] Decompose `packages/scanner/src/discovery/scan.ts` (398 LOC) behind `FileSystemPort` & `GitPort` into ≤300-line modules and remove it from the exception manifest.
 
 ## Functional Parity Requirements
 
@@ -32,8 +32,8 @@ Audit finding: `engine`, `planner`, `scanner`, and `reporters` (`code-frame.ts`,
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] Reporters have zero `node:fs` and zero `@ngcompass/cache` imports.
-- [ ] Scanner and planner can be unit-tested with in-memory `FileSystemPort`/`GitPort` adapters.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] Reporters have zero `node:fs` and zero `@ngcompass/cache` imports.
+- [x] Scanner and planner can be unit-tested with in-memory `FileSystemPort`/`GitPort` adapters.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 

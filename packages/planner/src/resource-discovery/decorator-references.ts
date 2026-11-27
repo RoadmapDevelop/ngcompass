@@ -1,5 +1,6 @@
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { FileSystemPort } from '@ngcompass/common';
+import { defaultNodeFileSystemPort } from '@ngcompass/cache';
 
 const TEMPLATE_URL_RE = /templateUrl\s*:\s*['"`]([^'"`\n]+)['"`]/;
 const STYLE_URL_RE = /\bstyleUrl(?!s)\s*:\s*['"`]([^'"`\n]+)['"`]/;
@@ -9,10 +10,11 @@ const STYLE_STR_RE = /['"`]([^'"`\n]+\.(?:css|scss|sass|less))['"`]/g;
 export const extractTemplateUrl = async (
   tsPath: string,
   dir: string,
-  fileSet?: Set<string>
+  fileSet?: Set<string>,
+  fs: FileSystemPort = defaultNodeFileSystemPort
 ): Promise<string | undefined> => {
   try {
-    const content = await readFile(tsPath, 'utf-8');
+    const content = await fs.readFile(tsPath);
     const match = TEMPLATE_URL_RE.exec(content);
     if (!match) return undefined;
     const resolved = path.resolve(dir, match[1]);
@@ -26,10 +28,11 @@ export const extractTemplateUrl = async (
 export const extractStyleUrls = async (
   tsPath: string,
   dir: string,
-  fileSet?: Set<string>
+  fileSet?: Set<string>,
+  fs: FileSystemPort = defaultNodeFileSystemPort
 ): Promise<string[]> => {
   try {
-    const content = await readFile(tsPath, 'utf-8');
+    const content = await fs.readFile(tsPath);
     const results: string[] = [];
 
     const singleMatch = STYLE_URL_RE.exec(content);

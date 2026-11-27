@@ -1,6 +1,6 @@
-import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { debug } from '@ngcompass/common';
+import { debug, type FileSystemPort } from '@ngcompass/common';
+import { defaultNodeFileSystemPort } from '@ngcompass/cache';
 import { extractStyleUrls, extractTemplateUrl } from '@ngcompass/planner';
 import type { DiscoveredFile } from '../models/index.js';
 const SPEC_SUFFIX = '.spec';
@@ -11,19 +11,21 @@ const TS_EXTENSIONS: readonly string[] = ['.ts', '.tsx', '.mts', '.cts'];
 const INLINE_TEMPLATE_RE = /\btemplate\s*:\s*`([\s\S]*?)`/;
 const INLINE_STYLES_RE = /\bstyles\s*:\s*\[?\s*`([\s\S]*?)`/;
 
-async function readIfPresent(filePath: string): Promise<string | null> {
+async function readIfPresent(
+  filePath: string,
+  fs: FileSystemPort
+): Promise<string | null> {
   try {
-    return await fs.readFile(filePath, 'utf8');
+    return await fs.readFile(filePath);
   } catch (error: unknown) {
     debug('engine', `Visualize could not read ${filePath}: ${String(error)}`);
     return null;
   }
 }
 
-async function exists(filePath: string): Promise<boolean> {
+async function exists(filePath: string, fs: FileSystemPort): Promise<boolean> {
   try {
-    await fs.access(filePath);
-    return true;
+    return await fs.exists(filePath);
   } catch (error: unknown) {
     debug('engine', `Visualize found no file at ${filePath}: ${String(error)}`);
     return false;
@@ -34,36 +36,45 @@ function stripExtension(filePath: string): string {
   return filePath.slice(0, filePath.length - path.extname(filePath).length);
 }
 
-export async function resolveEntryFile(inputFile: string): Promise<string> {
+export async function resolveEntryFile(
+  inputFile: string,
+  fs: FileSystemPort = defaultNodeFileSystemPort
+): Promise<string> {
   const extension = path.extname(inputFile).toLowerCase();
   const withoutExtension = stripExtension(inputFile);
 
   if (TS_EXTENSIONS.includes(extension)) {
     if (!withoutExtension.endsWith(SPEC_SUFFIX)) return inputFile;
     const anchor = withoutExtension.slice(0, -SPEC_SUFFIX.length) + extension;
-    return (await exists(anchor)) ? anchor : inputFile;
+    return (await exists(anchor, fs)) ? anchor : inputFile;
   }
 
   if (extension === TEMPLATE_EXTENSION || STYLE_EXTENSIONS.includes(extension)) {
     for (const candidate of TS_EXTENSIONS) {
       const anchor = withoutExtension + candidate;
-      if (await exists(anchor)) return anchor;
+      if (await exists(anchor, fs)) return anchor;
     }
   }
 
   return inputFile;
 }
 
-async function fromDeclaredPath(declared: string): Promise<DiscoveredFile> {
-  const content = await readIfPresent(declared);
+async function fromDeclaredPath(
+  declared: string,
+  fs: FileSystemPort
+): Promise<DiscoveredFile> {
+  const content = await readIfPresent(declared, fs);
   if (content === null) {
     return { filePath: declared, status: 'declared-missing', content: null };
   }
   return { filePath: declared, status: 'parsed', content };
 }
 
-async function fromConvention(candidate: string): Promise<DiscoveredFile> {
-  const content = await readIfPresent(candidate);
+async function fromConvention(
+  candidate: string,
+  fs: FileSystemPort
+): Promise<DiscoveredFile> {
+  const content = await readIfPresent(candidate, fs);
   if (content === null) {
     return { filePath: null, status: 'absent', content: null };
   }
@@ -77,28 +88,30 @@ function inlineMatch(source: string, pattern: RegExp): string | undefined {
 
 export async function discoverTemplate(
   entryFile: string,
-  entrySource: string
+  entrySource: string,
+  fs: FileSystemPort = defaultNodeFileSystemPort
 ): Promise<DiscoveredFile> {
   const directory = path.dirname(entryFile);
-  const declared = await extractTemplateUrl(entryFile, directory);
-  if (declared) return fromDeclaredPath(declared);
+  const declared = await extractTemplateUrl(entryFile, directory, undefined, fs);
+  if (declared) return fromDeclaredPath(declared, fs);
 
   const inline = inlineMatch(entrySource, INLINE_TEMPLATE_RE);
   if (inline !== undefined) {
     return { filePath: null, status: 'inline', content: inline };
   }
 
-  return fromConvention(stripExtension(entryFile) + TEMPLATE_EXTENSION);
+  return fromConvention(stripExtension(entryFile) + TEMPLATE_EXTENSION, fs);
 }
 
 export async function discoverStyles(
   entryFile: string,
-  entrySource: string
+  entrySource: string,
+  fs: FileSystemPort = defaultNodeFileSystemPort
 ): Promise<readonly DiscoveredFile[]> {
   const directory = path.dirname(entryFile);
-  const declared = await extractStyleUrls(entryFile, directory);
+  const declared = await extractStyleUrls(entryFile, directory, undefined, fs);
   if (declared.length > 0) {
-    return Promise.all(declared.map(fromDeclaredPath));
+    return Promise.all(declared.map((filePath) => fromDeclaredPath(filePath, fs)));
   }
 
   const inline = inlineMatch(entrySource, INLINE_STYLES_RE);
@@ -108,15 +121,18 @@ export async function discoverStyles(
 
   const base = stripExtension(entryFile);
   for (const extension of STYLE_EXTENSIONS) {
-    const found = await fromConvention(base + extension);
+    const found = await fromConvention(base + extension, fs);
     if (found.status === 'parsed') return [found];
   }
 
   return [];
 }
 
-export async function discoverSpec(entryFile: string): Promise<DiscoveredFile> {
+export async function discoverSpec(
+  entryFile: string,
+  fs: FileSystemPort = defaultNodeFileSystemPort
+): Promise<DiscoveredFile> {
   const extension = path.extname(entryFile);
   const candidate = stripExtension(entryFile) + SPEC_SUFFIX + extension;
-  return fromConvention(candidate);
+  return fromConvention(candidate, fs);
 }

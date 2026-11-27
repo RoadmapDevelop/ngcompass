@@ -207,7 +207,8 @@ const getOrDiscoverResources = async (
     true,
     true,
     true,
-    context?.directoryCache
+    context?.directoryCache,
+    context?.fs
   );
   context?.resourceCache?.set(filePath, discovered);
   return discovered;
@@ -219,7 +220,7 @@ const buildHashedInput = async (
   context?: TaskBuilderContext
 ): Promise<FileInput> => ({
   path: filePath,
-  hash: await hashFile(filePath, context?.hashCache),
+  hash: await hashFile(filePath, context?.hashCache, context?.fs),
   needsAst,
 });
 

@@ -1,3 +1,4 @@
+import type { FileSystemPort } from '@ngcompass/common';
 import type { FunctionKind } from './ast-node.js';
 
 export interface FunctionComplexity {
@@ -15,6 +16,7 @@ export interface ProjectComplexityOptions {
   readonly rootDir: string;
   readonly concurrency?: number;
   readonly onProgress?: (parsed: number, total: number) => void;
+  readonly fs?: FileSystemPort;
 }
 
 export interface FileComplexity {

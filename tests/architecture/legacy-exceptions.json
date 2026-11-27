@@ -76,63 +76,7 @@
       "targetTicket": "ARC-23"
     }
   ],
-  "forbiddenImports": [
-    {
-      "file": "packages/engine/src/analysis/analysis-context.ts",
-      "specifier": "node:fs/promises",
-      "targetTicket": "ARC-21"
-    },
-    {
-      "file": "packages/engine/src/callgraph/compute-file-call-graph.ts",
-      "specifier": "node:fs",
-      "targetTicket": "ARC-21"
-    },
-    {
-      "file": "packages/engine/src/complexity/compute-project-complexity.ts",
-      "specifier": "node:fs",
-      "targetTicket": "ARC-21"
-    },
-    {
-      "file": "packages/engine/src/project-graph/import-graph-oxc.ts",
-      "specifier": "node:fs",
-      "targetTicket": "ARC-21"
-    },
-    {
-      "file": "packages/engine/src/visualize/compute-file-unit.ts",
-      "specifier": "node:fs",
-      "targetTicket": "ARC-21"
-    },
-    {
-      "file": "packages/engine/src/visualize/unit-discovery.ts",
-      "specifier": "node:fs",
-      "targetTicket": "ARC-21"
-    },
-    {
-      "file": "packages/planner/src/plan-building/builder.ts",
-      "specifier": "node:fs",
-      "targetTicket": "ARC-21"
-    },
-    {
-      "file": "packages/planner/src/plan-building/builder.ts",
-      "specifier": "node:fs/promises",
-      "targetTicket": "ARC-21"
-    },
-    {
-      "file": "packages/planner/src/resource-discovery/decorator-references.ts",
-      "specifier": "node:fs/promises",
-      "targetTicket": "ARC-21"
-    },
-    {
-      "file": "packages/planner/src/resource-discovery/resources.ts",
-      "specifier": "node:fs/promises",
-      "targetTicket": "ARC-21"
-    },
-    {
-      "file": "packages/planner/src/task-identity/hashing.ts",
-      "specifier": "node:fs/promises",
-      "targetTicket": "ARC-21"
-    }
-  ],
+  "forbiddenImports": [],
   "legacyCycles": [
     {
       "cycle": "packages/ast/src/models/ts-node.ts -> packages/ast/src/models/template-node.ts -> packages/ast/src/models/ts-node.ts",
