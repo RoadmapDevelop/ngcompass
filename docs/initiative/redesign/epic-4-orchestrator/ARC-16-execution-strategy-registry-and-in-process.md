@@ -5,7 +5,7 @@
 | **Epic** | [Epic 4 — Decompose the Execution Orchestrator](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P1 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-15` |
 
 ## Context & Goal
@@ -14,9 +14,9 @@
 
 ## Scope & Tasks
 
-- [ ] Define `ExecutionStrategy`, `ExecutionPlanSlice`, and `ExecutionStrategyRegistry` contracts.
-- [ ] Extract `InProcessSyntaxStrategy` handling small/single-thread syntax execution using the single-pass engine.
-- [ ] Add focused unit tests for strategy selection and in-process execution.
+- [x] Define `ExecutionStrategy`, `ExecutionPlanSlice`, and `ExecutionStrategyRegistry` contracts.
+- [x] Extract `InProcessSyntaxStrategy` handling small/single-thread syntax execution using the single-pass engine.
+- [x] Add focused unit tests for strategy selection and in-process execution.
 
 ## Functional Parity Requirements
 
@@ -31,8 +31,8 @@
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] `InProcessSyntaxStrategy` passes unit & golden tests.
-- [ ] Zero performance regression on syntax-only runs.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] `InProcessSyntaxStrategy` passes unit & golden tests.
+- [x] Zero performance regression on syntax-only runs.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 
