@@ -4,7 +4,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { HtmlReporter, resolveBrowserLaunch } from '../../src/reporters/html-reporter.js';
+import { HtmlReporter, resolveBrowserLaunch } from '../../src/html/index.js';
 import { createTestOutput } from '../../src/formatting/output.js';
 import {
   createMemoryFileSystemPort,

@@ -1,11 +1,6 @@
 {
   "oversizedFiles": [
     {
-      "file": "packages/reporters/src/reporters/html-reporter.ts",
-      "maxLines": 1948,
-      "targetTicket": "ARC-31"
-    },
-    {
       "file": "packages/reporters/src/reporters/console-reporter.ts",
       "maxLines": 502,
       "targetTicket": "ARC-31"

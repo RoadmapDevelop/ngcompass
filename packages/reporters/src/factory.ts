@@ -6,7 +6,7 @@ import { TextBaselineReporter } from './reporters/baseline.js';
 import { TextCacheReporter } from './reporters/cache.js';
 import { TextConfigReporter } from './reporters/config.js';
 import { ConsoleReporter } from './reporters/console-reporter.js';
-import { HtmlReporter } from './reporters/html-reporter.js';
+import { HtmlReporter } from './html/index.js';
 import { JsonReporter } from './reporters/json-reporter.js';
 import {
   RulesReporter,
