@@ -36,6 +36,16 @@ export * from './execution/single-pass-engine.js';
 
 export * from './context/rule-context-factory.js';
 
+export {
+  createExecutionStrategyRegistry,
+  type ExecutionCapabilityClass,
+  type ExecutionPlanSlice,
+  type ExecutionStrategy,
+  type ExecutionStrategyContext,
+  type ExecutionStrategyRegistry,
+  type ExecutionStrategyResult,
+} from './strategies/index.js';
+
 export * from './execution/orchestrator.js';
 
 export {
