@@ -15,14 +15,6 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
-    },
-    "./execution-worker": {
-      "import": "./dist/execution-worker.js",
-      "require": "./dist/execution-worker.cjs"
-    },
-    "./type-aware-worker": {
-      "import": "./dist/type-aware-worker.js",
-      "require": "./dist/type-aware-worker.cjs"
     }
   },
   "files": [
@@ -42,8 +34,7 @@
   "dependencies": {
     "@ngcompass/common": "workspace:*",
     "@ngcompass/ast": "workspace:*",
-    "@ngcompass/engine": "workspace:*",
-    "@ngcompass/planner": "workspace:*"
+    "@ngcompass/engine": "workspace:*"
   },
   "keywords": [
     "angular",

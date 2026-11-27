@@ -1,4 +1,3 @@
-import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
   debug,
@@ -10,9 +9,12 @@ import {
 } from '@ngcompass/common';
 import { getBuiltinPreset, isBuiltinPreset } from '../presets/index.js';
 
+export type PresetFileReader = (filePath: string) => Promise<string>;
+
 export async function loadPreset(
   reference: PresetReference,
-  configDir: string
+  configDir: string,
+  readPresetFile?: PresetFileReader
 ): Promise<Result<PresetConfig>> {
   debug('loader', `Loading preset: ${reference}`);
 
@@ -25,10 +27,18 @@ export async function loadPreset(
     return Err(new Error(`Built-in preset not found: ${reference}`));
   }
 
+  if (!readPresetFile) {
+    return Err(
+      new Error(
+        `Failed to load file-based preset "${reference}": no PresetFileReader was provided.`
+      )
+    );
+  }
+
   try {
     const presetPath = path.resolve(configDir, reference);
     debug('loader', `Loading preset from file: ${presetPath}`);
-    const content = await readFile(presetPath, 'utf8');
+    const content = await readPresetFile(presetPath);
     const preset = JSON.parse(content) as PresetConfig;
     debug('loader', `Loaded file-based preset: ${reference}`);
     return Ok(preset);
@@ -44,7 +54,8 @@ export async function loadPreset(
 export async function resolveExtendsChain(
   extendsValue: string | ReadonlyArray<string> | undefined,
   configDir: string,
-  inheritancePath: ReadonlyArray<string> = []
+  inheritancePath: ReadonlyArray<string> = [],
+  readPresetFile?: PresetFileReader
 ): Promise<Result<ReadonlyArray<PresetConfig>>> {
   if (!extendsValue) return Ok([]);
 
@@ -59,16 +70,18 @@ export async function resolveExtendsChain(
       return Err(new Error(`Circular extends detected: ${chain}`));
     }
 
-    const presetResult = await loadPreset(reference, configDir);
+    const presetResult = await loadPreset(reference, configDir, readPresetFile);
     if (!presetResult.ok) return presetResult;
 
     const preset = presetResult.data;
 
     if (preset.extends) {
-      const chainResult = await resolveExtendsChain(preset.extends, configDir, [
-        ...inheritancePath,
-        reference,
-      ]);
+      const chainResult = await resolveExtendsChain(
+        preset.extends,
+        configDir,
+        [...inheritancePath, reference],
+        readPresetFile
+      );
       if (!chainResult.ok) return chainResult;
       presets.push(...chainResult.data);
     }

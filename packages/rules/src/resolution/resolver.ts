@@ -13,20 +13,30 @@ import {
 } from '@ngcompass/common';
 import { getRuleMetadata, isKnownRule } from '../registry/rule-registry.js';
 import { decideVersionGate } from './angular-version.js';
-import { resolveExtendsChain } from './loader.js';
+import { resolveExtendsChain, type PresetFileReader } from './loader.js';
 import { applyOverrides, mergeRulesConfigs } from './merger.js';
 import { isRuleEnabled } from './normalize.js';
 
+export interface ResolveRulesOptions {
+  readonly readPresetFile?: PresetFileReader;
+}
+
 export async function resolveRules(
   config: NormalizedAnalyzerConfig,
-  configDir: string
+  configDir: string,
+  options?: ResolveRulesOptions
 ): Promise<Result<RuleResolutionResult>> {
   time('rule-resolution');
   debug('loader', 'Starting rule resolution');
 
   try {
     debug('loader', `Resolving extends: ${JSON.stringify(config.extends)}`);
-    const presetsResult = await resolveExtendsChain(config.extends, configDir);
+    const presetsResult = await resolveExtendsChain(
+      config.extends,
+      configDir,
+      [],
+      options?.readPresetFile
+    );
     if (!presetsResult.ok) {
       timeEnd('rule-resolution');
       return presetsResult;

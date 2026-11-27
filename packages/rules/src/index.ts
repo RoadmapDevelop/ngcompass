@@ -82,7 +82,12 @@ export {
   getRulesByCategory,
   getRulesByDependencyType,
 } from './resolution/resolver.js';
-export { loadPreset, resolveExtendsChain } from './resolution/loader.js';
+export {
+  loadPreset,
+  resolveExtendsChain,
+  type PresetFileReader,
+} from './resolution/loader.js';
+export type { ResolveRulesOptions } from './resolution/resolver.js';
 export {
   normalizeRuleConfig,
   isRuleEnabled,

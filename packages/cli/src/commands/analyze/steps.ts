@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import process from 'node:process';
 import {
   DEFAULT_INCLUDE_PATTERNS,
@@ -153,7 +154,9 @@ export async function resolveRulesStep(
     };
   }
 
-  const rulesResult = await resolveRules(effectiveConfig, process.cwd());
+  const rulesResult = await resolveRules(effectiveConfig, process.cwd(), {
+    readPresetFile: (filePath) => readFile(filePath, 'utf8'),
+  });
 
   if (!rulesResult.ok) {
     reporter.error(
