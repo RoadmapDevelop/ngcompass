@@ -10,12 +10,15 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   createCacheContext,
+  createDiskCachePortAdapter,
+  createMemoryCachePortAdapter,
   createNodeFileSystemPort,
   type CacheContext,
 } from '@ngcompass/cache';
 import {
   CORE_CAPABILITIES,
   createCapabilityRegistry,
+  type CachePort,
   type CapabilityRegistry,
   type FileSystemPort,
   type FrameworkAdapter,
@@ -63,12 +66,15 @@ export interface CreateNgCompassOptions {
   readonly workerPaths?: NgCompassWorkerPaths;
   /** Optional injected FileSystemPort (defaults to Node filesystem adapter). */
   readonly fileSystem?: FileSystemPort;
+  /** Optional persistent CachePort backing AnalysisArtifactStore (defaults to disk/memory adapter). */
+  readonly artifactCache?: CachePort<unknown>;
 }
 
 export interface NgCompassApplication {
   readonly frameworks: readonly FrameworkAdapter<unknown>[];
   readonly capabilities: CapabilityRegistry;
   readonly cache: CacheContext;
+  readonly artifactCache: CachePort<unknown>;
   readonly ruleRegistry: RuleRegistry;
   readonly customRules: readonly RuleDefinition<unknown, unknown>[];
   readonly workerPaths: NgCompassWorkerPaths;
@@ -123,8 +129,24 @@ export function createNgCompass(
     ]);
 
   const cache = options.cache ?? createCacheContext();
+  const cachePath =
+    typeof cache.getCachePath === 'function'
+      ? cache.getCachePath()
+      : '[memory]';
+  const artifactCache: CachePort<unknown> =
+    options.artifactCache ??
+    (cachePath && cachePath !== '[memory]'
+      ? createDiskCachePortAdapter({ path: join(cachePath, 'artifacts') })
+      : createMemoryCachePortAdapter());
   const ruleRegistry = options.ruleRegistry ?? new RuleRegistry();
-  const reporterFactory = options.createReporter ?? getReporter;
+  const fileSystem: FileSystemPort =
+    options.fileSystem ?? createNodeFileSystemPort();
+  const defaultReporterFactory: ReporterFactory = (format, reporterOptions) =>
+    getReporter(format, {
+      fileSystem,
+      ...reporterOptions,
+    });
+  const reporterFactory = options.createReporter ?? defaultReporterFactory;
   const initBuiltinRules =
     options.initializeBuiltinRules ??
     ((registry: RuleRegistry) => {
@@ -133,8 +155,6 @@ export function createNgCompass(
   const customRules = options.customRules ?? [];
   const workerPaths: NgCompassWorkerPaths =
     options.workerPaths ?? resolveDefaultWorkerPaths();
-  const fileSystem: FileSystemPort =
-    options.fileSystem ?? createNodeFileSystemPort();
 
   const frameworksById = new Map<string, FrameworkAdapter<unknown>>(
     frameworks.map((fw) => [fw.id, fw])
@@ -146,6 +166,7 @@ export function createNgCompass(
     frameworks,
     capabilities,
     cache,
+    artifactCache,
     ruleRegistry,
     customRules,
     workerPaths,
@@ -157,10 +178,7 @@ export function createNgCompass(
       format: ReporterFormat,
       reporterOptions?: ReporterFactoryOptions
     ): Reporter {
-      return reporterFactory(format, {
-        fileSystem,
-        ...reporterOptions,
-      });
+      return reporterFactory(format, reporterOptions);
     },
     initializeRules(): void {
       if (rulesInitialized) return;

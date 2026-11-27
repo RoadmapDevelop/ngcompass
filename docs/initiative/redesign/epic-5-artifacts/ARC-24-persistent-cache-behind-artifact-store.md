@@ -5,7 +5,7 @@
 | **Epic** | [Epic 5 — Analysis Artifact Store & Infrastructure Ports](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P1 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-23` |
 
 ## Context & Goal
@@ -14,9 +14,9 @@ The engine should not know whether an artifact or result came from memory, disk,
 
 ## Scope & Tasks
 
-- [ ] Connect `CachedArtifactStore` to `MemoryCache` + persistent `CachePort` (existing disk cache driver).
-- [ ] Standardize cache key computation to include framework adapter ID & version, parser version, project identity/config hash, capability ID, and content/dependency hash.
-- [ ] Preserve multi-level short-circuiting (full analysis hit, plan hit, per-task result hit) and strictly keep baseline filtering post-cache.
+- [x] Connect `CachedArtifactStore` to `MemoryCache` + persistent `CachePort` (existing disk cache driver).
+- [x] Standardize cache key computation to include framework adapter ID & version, parser version, project identity/config hash, capability ID, and content/dependency hash.
+- [x] Preserve multi-level short-circuiting (full analysis hit, plan hit, per-task result hit) and strictly keep baseline filtering post-cache.
 
 ## Functional Parity Requirements
 
@@ -32,8 +32,8 @@ The engine should not know whether an artifact or result came from memory, disk,
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] Warm-run benchmark matches/improves baseline.
-- [ ] Corrupted cache recovery and baseline-after-cache tests pass.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] Warm-run benchmark matches/improves baseline.
+- [x] Corrupted cache recovery and baseline-after-cache tests pass.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 
