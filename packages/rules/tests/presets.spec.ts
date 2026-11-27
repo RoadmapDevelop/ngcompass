@@ -2,18 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { allPreset } from '../src/presets/all.js';
 import { builtinPresets } from '../src/presets/index.js';
 import { strictPreset } from '../src/presets/strict.js';
-import { registerAllBuiltinRules } from '../src/registry/register-all.js';
-import {
-  getGlobalRegistry,
-  resetGlobalRegistry,
-} from '../src/registry/rule-registry.js';
+import { createBuiltinRuleRegistry } from '../src/registry/register-all.js';
 
 describe('builtin presets', () => {
   it('only references registered builtin rules', () => {
-    resetGlobalRegistry();
-    registerAllBuiltinRules();
-
-    const registeredRules = new Set(getGlobalRegistry().getRuleNames());
+    const registry = createBuiltinRuleRegistry();
+    const registeredRules = new Set(registry.getRuleNames());
     const unknownRules: string[] = [];
 
     for (const [presetName, preset] of builtinPresets) {
@@ -28,11 +22,9 @@ describe('builtin presets', () => {
   });
 
   it('keeps the all preset in sync with registered builtin rules', () => {
-    resetGlobalRegistry();
-    registerAllBuiltinRules();
-
+    const registry = createBuiltinRuleRegistry();
     const allPresetRules = new Set(Object.keys(allPreset.rules));
-    const missingFromAll = getGlobalRegistry()
+    const missingFromAll = registry
       .getRuleNames()
       .filter((ruleName) => !allPresetRules.has(ruleName));
 

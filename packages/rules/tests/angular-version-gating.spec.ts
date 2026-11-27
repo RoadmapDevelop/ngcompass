@@ -5,8 +5,8 @@ import type {
 } from '@ngcompass/common';
 import { decideVersionGate } from '../src/resolution/angular-version.js';
 import { resolveRules } from '../src/resolution/resolver.js';
-import { registerAllBuiltinRules } from '../src/registry/register-all.js';
-import { resetGlobalRegistry } from '../src/registry/rule-registry.js';
+import { createBuiltinRuleRegistry } from '../src/registry/register-all.js';
+import type { RuleRegistry } from '../src/registry/rule-registry.js';
 
 const GATED_RULE = 'signal-prefer-model';
 const UNGATED_RULE = 'no-bypass-sanitization';
@@ -74,13 +74,16 @@ describe('decideVersionGate', () => {
 });
 
 describe('resolveRules version gating', () => {
+  let registry: RuleRegistry;
+
   beforeEach(() => {
-    resetGlobalRegistry();
-    registerAllBuiltinRules();
+    registry = createBuiltinRuleRegistry();
   });
 
   it('drops preset rules that require a newer Angular', async () => {
-    const result = await resolveRules(buildConfig('15.0', {}), process.cwd());
+    const result = await resolveRules(buildConfig('15.0', {}), process.cwd(), {
+      registry,
+    });
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -90,7 +93,9 @@ describe('resolveRules version gating', () => {
   });
 
   it('keeps rules without a floor at any Angular version', async () => {
-    const result = await resolveRules(buildConfig('15.0', {}), process.cwd());
+    const result = await resolveRules(buildConfig('15.0', {}), process.cwd(), {
+      registry,
+    });
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -102,7 +107,8 @@ describe('resolveRules version gating', () => {
   it('keeps a floored rule the user named explicitly', async () => {
     const result = await resolveRules(
       buildConfig('15.0', { [GATED_RULE]: 'error' }),
-      process.cwd()
+      process.cwd(),
+      { registry }
     );
 
     expect(result.ok).toBe(true);
@@ -113,7 +119,9 @@ describe('resolveRules version gating', () => {
   });
 
   it('skips nothing when the Angular version is unknown', async () => {
-    const result = await resolveRules(buildConfig(null, {}), process.cwd());
+    const result = await resolveRules(buildConfig(null, {}), process.cwd(), {
+      registry,
+    });
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -123,7 +131,9 @@ describe('resolveRules version gating', () => {
   });
 
   it('skips nothing on a recent Angular version', async () => {
-    const result = await resolveRules(buildConfig('20.0', {}), process.cwd());
+    const result = await resolveRules(buildConfig('20.0', {}), process.cwd(), {
+      registry,
+    });
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
@@ -134,11 +144,13 @@ describe('resolveRules version gating', () => {
   it('drops progressively more rules on older Angular versions', async () => {
     const onFifteen = await resolveRules(
       buildConfig('15.0', {}),
-      process.cwd()
+      process.cwd(),
+      { registry }
     );
     const onSeventeenTwo = await resolveRules(
       buildConfig('17.2', {}),
-      process.cwd()
+      process.cwd(),
+      { registry }
     );
 
     expect(onFifteen.ok && onSeventeenTwo.ok).toBe(true);

@@ -3,7 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { Command } from 'commander';
 import { createCacheContext } from '@ngcompass/cache';
-import { registerAllBuiltinRules } from '@ngcompass/rules';
+import { createBuiltinRuleRegistry } from '@ngcompass/rules';
+import { createNgCompass } from '../../src/application/composition/create-ngcompass.js';
 import { registerAnalyzeCommand } from '../../src/commands/analyze/index.js';
 import { registerBaselineCommand } from '../../src/commands/baseline.js';
 
@@ -47,9 +48,12 @@ describe('baseline end to end', { timeout: 60000 }, () => {
     exitCode = undefined;
     const program = new Command();
     program.exitOverride();
-    const cache = createCacheContext({ strategy: 'memory' });
-    registerAnalyzeCommand(program, cache);
-    registerBaselineCommand(program, cache);
+    const app = createNgCompass({
+      cache: createCacheContext({ strategy: 'memory' }),
+      ruleRegistry: createBuiltinRuleRegistry(),
+    });
+    registerAnalyzeCommand(program, app);
+    registerBaselineCommand(program, app);
     await program.parseAsync(['node', 'ngcompass', ...argv]);
   }
 
@@ -68,10 +72,6 @@ describe('baseline end to end', { timeout: 60000 }, () => {
     const raw = await readFile(path.join(projectDir, BASELINE_PATH), 'utf8');
     return JSON.parse(raw);
   }
-
-  beforeAll(() => {
-    registerAllBuiltinRules();
-  });
 
   beforeEach(async () => {
     originalCwd = process.cwd();
