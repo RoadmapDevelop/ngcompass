@@ -20,8 +20,10 @@ import { noNgAfterContentCheckedRule } from '../src/angular/correctness/no-ngaft
 import { noNgAfterViewInitRule } from '../src/angular/correctness/no-ngafterviewinit/index.js';
 import { noNgAfterViewCheckedRule } from '../src/angular/correctness/no-ngafterviewchecked/index.js';
 import { noNgOnDestroyRule } from '../src/angular/correctness/no-ngondestroy/index.js';
-import { noViewDecoratorRule } from '../src/rules/modern-api/no-view-decorator.rule.js';
-import { noContentDecoratorRule } from '../src/rules/modern-api/no-content-decorator.rule.js';
+import {
+  noContentDecoratorRule,
+  noViewDecoratorRule,
+} from '../src/angular/modernization/index.js';
 import {
   noDetectChangesTestingRule,
   noNgZoneTestingRule,
@@ -419,15 +421,17 @@ for (const { name, hook, rule } of lifecycleRules) {
 }
 
 describe('no-view-decorator', () => {
-  it('has correct name and streamType', () => {
-    expect(noViewDecoratorRule.name).toBe('no-view-decorator');
-    expect(noViewDecoratorRule.streamType).toBe('AnyAngularClass');
+  it('has correct id and streamType', () => {
+    expect(noViewDecoratorRule.id).toBe('no-view-decorator');
+    expect(noViewDecoratorRule.requirements.streamTypes).toEqual([
+      'AnyAngularClass',
+    ]);
   });
 
   it('flags @ViewChild() in a component', () => {
     const source = `class C { @ViewChild(Foo) child!: Foo; }`;
     const { classStreamNode, ctx } = makeAngularClassNode(source, COMPONENT_PATH);
-    const result = noViewDecoratorRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(noViewDecoratorRule, classStreamNode, ctx);
     const failures = asArray(result);
     expect(failures.length).toBe(1);
     expect((failures[0] as any).message).toContain('ViewChild');
@@ -436,7 +440,7 @@ describe('no-view-decorator', () => {
   it('flags @ViewChildren() in a directive', () => {
     const source = `class D { @ViewChildren(Foo) children!: any; }`;
     const { classStreamNode, ctx } = makeAngularClassNode(source, DIRECTIVE_PATH);
-    const result = noViewDecoratorRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(noViewDecoratorRule, classStreamNode, ctx);
     const failures = asArray(result);
     expect(failures.length).toBe(1);
     expect((failures[0] as any).message).toContain('ViewChildren');
@@ -445,21 +449,23 @@ describe('no-view-decorator', () => {
   it('does NOT flag @Input() (different decorator)', () => {
     const source = `class C { @Input() value = ''; }`;
     const { classStreamNode, ctx } = makeAngularClassNode(source, COMPONENT_PATH);
-    const result = noViewDecoratorRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(noViewDecoratorRule, classStreamNode, ctx);
     expect(result).toBeNull();
   });
 });
 
 describe('no-content-decorator', () => {
-  it('has correct name and streamType', () => {
-    expect(noContentDecoratorRule.name).toBe('no-content-decorator');
-    expect(noContentDecoratorRule.streamType).toBe('AnyAngularClass');
+  it('has correct id and streamType', () => {
+    expect(noContentDecoratorRule.id).toBe('no-content-decorator');
+    expect(noContentDecoratorRule.requirements.streamTypes).toEqual([
+      'AnyAngularClass',
+    ]);
   });
 
   it('flags @ContentChild() in a component', () => {
     const source = `class C { @ContentChild(Foo) item!: Foo; }`;
     const { classStreamNode, ctx } = makeAngularClassNode(source, COMPONENT_PATH);
-    const result = noContentDecoratorRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(noContentDecoratorRule, classStreamNode, ctx);
     const failures = asArray(result);
     expect(failures.length).toBe(1);
     expect((failures[0] as any).message).toContain('ContentChild');
@@ -468,7 +474,7 @@ describe('no-content-decorator', () => {
   it('flags @ContentChildren() in a directive', () => {
     const source = `class D { @ContentChildren(Foo) items!: any; }`;
     const { classStreamNode, ctx } = makeAngularClassNode(source, DIRECTIVE_PATH);
-    const result = noContentDecoratorRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(noContentDecoratorRule, classStreamNode, ctx);
     const failures = asArray(result);
     expect(failures.length).toBe(1);
     expect((failures[0] as any).message).toContain('ContentChildren');
@@ -477,7 +483,7 @@ describe('no-content-decorator', () => {
   it('does NOT flag @ViewChild() (different decorator)', () => {
     const source = `class C { @ViewChild(Foo) item!: Foo; }`;
     const { classStreamNode, ctx } = makeAngularClassNode(source, COMPONENT_PATH);
-    const result = noContentDecoratorRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(noContentDecoratorRule, classStreamNode, ctx);
     expect(result).toBeNull();
   });
 });

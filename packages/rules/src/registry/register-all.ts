@@ -1,4 +1,3 @@
-import { registerRuleIntoRegistry } from '../execution/adapter.js';
 import { RuleRegistry } from './rule-registry.js';
 
 import { signalNoSideEffectsInComputedRule } from '../angular/correctness/signal-no-side-effects-in-computed/index.js';
@@ -41,12 +40,14 @@ import {
   toSignalRequireInitialValueRule,
 } from '../angular/reactivity/index.js';
 
-import { preferInjectRule } from '../rules/modern-api/prefer-inject.rule.js';
-import { signalPreferInputSignalRule } from '../rules/modern-api/signal-prefer-input-signal.rule.js';
-import { signalPreferOutputFunctionRule } from '../rules/modern-api/signal-prefer-output-function.rule.js';
-import { signalPreferModelRule } from '../rules/modern-api/signal-prefer-model.rule.js';
-import { noViewDecoratorRule } from '../rules/modern-api/no-view-decorator.rule.js';
-import { noContentDecoratorRule } from '../rules/modern-api/no-content-decorator.rule.js';
+import {
+  noContentDecoratorRule,
+  noViewDecoratorRule,
+  preferInjectRule,
+  signalPreferInputSignalRule,
+  signalPreferModelRule,
+  signalPreferOutputFunctionRule,
+} from '../angular/modernization/index.js';
 
 import {
   templateNoAsyncPipeDuplicationRule,
@@ -62,13 +63,6 @@ import {
 } from '../angular/testing/index.js';
 
 export function registerAllBuiltinRules(registry: RuleRegistry): RuleRegistry {
-  const register = (
-    handler: Parameters<typeof registerRuleIntoRegistry>[1],
-    category: string
-  ): void => {
-    registerRuleIntoRegistry(registry, handler, category);
-  };
-
   registry.registerDefinition(signalNoSideEffectsInComputedRule);
   registry.registerDefinition(signalEffectDestroyScopedRule);
   registry.registerDefinition(rxjsNoNestedSubscribeRule);
@@ -108,12 +102,12 @@ export function registerAllBuiltinRules(registry: RuleRegistry): RuleRegistry {
   registry.registerDefinition(signalPreferComputedRule);
   registry.registerDefinition(signalAvoidUntrackedRule);
 
-  register(preferInjectRule, 'modern-api');
-  register(signalPreferInputSignalRule, 'modern-api');
-  register(signalPreferOutputFunctionRule, 'modern-api');
-  register(signalPreferModelRule, 'modern-api');
-  register(noViewDecoratorRule, 'modern-api');
-  register(noContentDecoratorRule, 'modern-api');
+  registry.registerDefinition(preferInjectRule);
+  registry.registerDefinition(signalPreferInputSignalRule);
+  registry.registerDefinition(signalPreferOutputFunctionRule);
+  registry.registerDefinition(signalPreferModelRule);
+  registry.registerDefinition(noViewDecoratorRule);
+  registry.registerDefinition(noContentDecoratorRule);
 
   registry.registerDefinition(templatePreferControlFlowRule);
   registry.registerDefinition(templateNoAsyncPipeDuplicationRule);

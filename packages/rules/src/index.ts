@@ -32,12 +32,7 @@ export * from './angular/ssr/prefer-after-render-over-after-view-init/index.js';
 
 export * from './angular/reactivity/index.js';
 
-export * from './rules/modern-api/prefer-inject.rule.js';
-export * from './rules/modern-api/signal-prefer-input-signal.rule.js';
-export * from './rules/modern-api/signal-prefer-output-function.rule.js';
-export * from './rules/modern-api/signal-prefer-model.rule.js';
-export * from './rules/modern-api/no-view-decorator.rule.js';
-export * from './rules/modern-api/no-content-decorator.rule.js';
+export * from './angular/modernization/index.js';
 
 export * from './angular/template/index.js';
 
