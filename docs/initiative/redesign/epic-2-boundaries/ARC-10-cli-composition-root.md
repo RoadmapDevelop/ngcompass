@@ -5,7 +5,7 @@
 | **Epic** | [Epic 2 — Dependency Direction & First-Party Angular Adapter](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P0 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-06`, `ARC-08`, `ARC-09` |
 
 ## Context & Goal
@@ -14,9 +14,9 @@ Currently `packages/cli` triggers implicit initialization (`registerAllBuiltinRu
 
 ## Scope & Tasks
 
-- [ ] Create `createNgCompass({ frameworks, registry, reporters, cache, ... })` application factory.
-- [ ] Wire `packages/cli` commands (`analyze`, `rules`, `baseline`, `circular`, `complexity`, `graph`, `visualize`, `config`, `cache`, `init`) through the explicit composition root.
-- [ ] Register `[angularAdapter]` and built-in reporters exclusively at the composition root.
+- [x] Create `createNgCompass({ frameworks, capabilities, createReporter, cache, ... })` application factory.
+- [x] Wire `packages/cli` commands (`analyze`, `rules`, `baseline`, `circular`, `complexity`, `graph`, `visualize`, `config`, `cache`, `init`) through the explicit composition root.
+- [x] Register `[angularAdapter]` and built-in reporters exclusively at the composition root.
 
 ## Functional Parity Requirements
 
@@ -31,8 +31,8 @@ Currently `packages/cli` triggers implicit initialization (`registerAllBuiltinRu
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] Application can be instantiated programmatically in tests with custom adapters, rules, and reporters without touching CLI code.
-- [ ] All CLI contract tests in `ARC-01` pass.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] Application can be instantiated programmatically in tests with custom adapters, rules, and reporters without touching CLI code.
+- [x] All CLI contract tests in `ARC-01` pass.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 
