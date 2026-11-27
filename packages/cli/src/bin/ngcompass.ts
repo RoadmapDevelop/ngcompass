@@ -1,8 +1,13 @@
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { Command } from 'commander';
 import { registerCommands } from '../commands/index.js';
 import { enableDebug, PACKAGE_VERSION } from '@ngcompass/common';
-import { createCacheContext, CacheContext } from '@ngcompass/cache';
-import { registerAllBuiltinRules } from '@ngcompass/rules';
+import type { CacheContext } from '@ngcompass/cache';
+import {
+  createNgCompass,
+  type CreateNgCompassOptions,
+} from '../application/composition/create-ngcompass.js';
 import { restoreCursor, printError } from '../commands/exit.js';
 import { maybeRespawnWithExposeGc } from './gc-respawn.js';
 
@@ -79,7 +84,9 @@ const isBannerSuppressed = (
   return typeof format === 'string' && STDOUT_FORMATS.has(format);
 };
 
-export async function run(): Promise<void> {
+export async function run(
+  compositionOptions: CreateNgCompassOptions = {}
+): Promise<void> {
   maybeRespawnWithExposeGc();
 
   const program = new Command();
@@ -115,7 +122,8 @@ export async function run(): Promise<void> {
       }
     });
 
-  const cache = createCacheContext();
+  const app = createNgCompass(compositionOptions);
+  const { cache } = app;
 
   process.on('SIGINT', () => void gracefulShutdown(cache, SIGINT_EXIT_CODE));
   process.on('SIGTERM', () => void gracefulShutdown(cache, SIGTERM_EXIT_CODE));
@@ -129,9 +137,9 @@ export async function run(): Promise<void> {
   });
 
   try {
-    registerAllBuiltinRules();
+    app.initializeRules();
 
-    registerCommands(program, cache);
+    registerCommands(program, app);
 
     if (!process.argv.slice(2).length) {
       program.outputHelp();
@@ -140,7 +148,7 @@ export async function run(): Promise<void> {
 
     await program.parseAsync(process.argv);
 
-    await cache.flush();
+    await app.dispose();
 
     process.exit(0);
   } catch (err: unknown) {
@@ -149,8 +157,20 @@ export async function run(): Promise<void> {
   }
 }
 
-run().catch((err: unknown) => {
-  printError('[ngcompass] Fatal error', err);
-  restoreCursor();
-  process.exit(1);
-});
+function isDirectCliExecution(): boolean {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    return realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isDirectCliExecution()) {
+  run().catch((err: unknown) => {
+    printError('[ngcompass] Fatal error', err);
+    restoreCursor();
+    process.exit(1);
+  });
+}

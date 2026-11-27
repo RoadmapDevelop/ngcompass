@@ -2,7 +2,11 @@ import process from 'node:process';
 import { Command } from 'commander';
 import pc from 'picocolors';
 import { CacheContext, createRuntimeCache } from '@ngcompass/cache';
-import { getReporter, type ResultSummary } from '@ngcompass/reporters';
+import { type ResultSummary } from '@ngcompass/reporters';
+import {
+  createNgCompass,
+  type NgCompassApplication,
+} from '../../application/composition/create-ngcompass.js';
 import { Spinner } from '../../spinner.js';
 import { exitWithError } from '../exit.js';
 import { resolvePerformanceOptions } from './options.js';
@@ -27,8 +31,11 @@ import { applyBaselineStep } from './baseline.js';
 
 export function registerAnalyzeCommand(
   program: Command,
-  cache: CacheContext
+  target: NgCompassApplication | CacheContext
 ): void {
+  const app =
+    'createReporter' in target ? target : createNgCompass({ cache: target });
+  const { cache } = app;
   program
     .command('analyze')
     .description(
@@ -69,7 +76,7 @@ export function registerAnalyzeCommand(
     )
     .action(async (options: AnalyzeOptions) => {
       const startTime = performance.now();
-      let reporter = getReporter(normalizeReporterFormat(options.format), {
+      let reporter = app.createReporter(normalizeReporterFormat(options.format), {
         compact: !!options.compact,
         outputPath: options.output,
         quiet: !!options.quiet,
@@ -97,7 +104,7 @@ export function registerAnalyzeCommand(
           options.format,
           config.outputFormat
         );
-        reporter = getReporter(reporterFormat, {
+        reporter = app.createReporter(reporterFormat, {
           compact: !!options.compact,
           outputPath: options.output ?? config.outputPath,
           quiet: !!options.quiet,
