@@ -1,16 +1,13 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import {
-  runAnalysis,
-  computeAdaptiveFileBudget,
-} from '../../src/execution/orchestrator.js';
 import type { Task, ExecutionPlanOutput } from '@ngcompass/planner';
 import type { AnalysisResult, RuleResult } from '@ngcompass/common';
 
-vi.mock('../src/rule-context-factory.js', () => ({
-  RuleContextFactory: vi.fn().mockImplementation(() => ({
-    build: vi.fn().mockResolvedValue({}),
-  })),
-}));
+import {
+  createAnalysisCoordinator,
+  runAnalysis,
+} from '../../src/coordinator/index.js';
+import { computeAdaptiveFileBudget } from '../../src/policies/index.js';
+import { createExecutionStrategyRegistry } from '../../src/strategies/index.js';
 
 function makeTask(overrides: Partial<Task> = {}): Task {
   return {
@@ -65,7 +62,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('runAnalysis — precomputed analysis', () => {
+describe('AnalysisCoordinator — precomputed analysis', () => {
   it('returns the precomputed result immediately without executing tasks', async () => {
     const precomputed = makeValidAnalysisResult({
       results: [{ ruleName: 'cached-rule', failures: [] }],
@@ -102,7 +99,7 @@ describe('runAnalysis — precomputed analysis', () => {
   });
 });
 
-describe('runAnalysis — empty plan', () => {
+describe('AnalysisCoordinator — empty plan', () => {
   it('returns Ok with empty results and valid stats for an empty plan', async () => {
     const plan = makeEmptyPlan();
     const result = await runAnalysis(plan, { rootDir: '/fake' });
@@ -116,10 +113,9 @@ describe('runAnalysis — empty plan', () => {
   });
 });
 
-describe('runAnalysis — local execution', () => {
+describe('AnalysisCoordinator — local execution & DI', () => {
   it('executes tasks and returns results', async () => {
     const task = makeTask({ ruleName: 'no-op-rule' });
-
     const plan = makeEmptyPlan({ tasks: [task] });
 
     const result = await runAnalysis(plan, {
@@ -131,6 +127,33 @@ describe('runAnalysis — local execution', () => {
     if (!result.ok) return;
     expect(result.data.results).toHaveLength(1);
     expect(result.data.results[0].ruleName).toBe('no-op-rule');
+  });
+
+  it('dispatches slices through an injected ExecutionStrategyRegistry', async () => {
+    const execute = vi.fn().mockResolvedValue({
+      strategyId: 'custom-syntax',
+      capabilityClass: 'syntax',
+      results: [{ ruleName: 'custom-rule', taskId: 't1', failures: [] }],
+      parseErrors: [],
+      durationMs: 2,
+    });
+    const strategies = createExecutionStrategyRegistry([
+      {
+        id: 'custom-syntax',
+        capabilityClasses: ['syntax'],
+        supports: () => true,
+        execute,
+      },
+    ]);
+
+    const coordinator = createAnalysisCoordinator({ strategies });
+    const plan = makeEmptyPlan({ tasks: [makeTask({ ruleName: 'custom-rule' })] });
+    const result = await coordinator.run(plan, { rootDir: '/fake' });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(result.data.results[0].ruleName).toBe('custom-rule');
   });
 
   it('merges executed results with skipped task cached results', async () => {
@@ -232,7 +255,7 @@ describe('runAnalysis — local execution', () => {
   });
 });
 
-describe('runAnalysis — error handling', () => {
+describe('AnalysisCoordinator — error handling', () => {
   it('returns Err when an unexpected exception occurs in the orchestration', async () => {
     const plan = null as unknown as ExecutionPlanOutput;
 

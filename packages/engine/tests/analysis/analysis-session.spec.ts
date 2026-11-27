@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createAnalysisSession } from '../../src/analysis/analysis-session.js';
-import { runAnalysis } from '../../src/execution/orchestrator.js';
+import { runAnalysis } from '../../src/coordinator/analysis-coordinator.js';
 import type { ExecutionPlanOutput } from '@ngcompass/planner';
 
 describe('AnalysisSession (ARC-15)', () => {

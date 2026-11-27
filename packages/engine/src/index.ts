@@ -37,6 +37,7 @@ export * from './execution/single-pass-engine.js';
 export * from './context/rule-context-factory.js';
 
 export {
+  createDefaultStrategyRegistry,
   createExecutionStrategyRegistry,
   createInProcessSyntaxStrategy,
   createProjectAnalysisStrategy,
@@ -60,6 +61,7 @@ export {
 
 export {
   classifyExecutionError,
+  computeAdaptiveFileBudget,
   createFailureIsolationPolicy,
   createMemoryPolicy,
   createProgressPublisher,
@@ -71,6 +73,7 @@ export {
   DEFAULT_TYPE_AWARE_CHILD_TIMEOUT_MS,
   evaluatePreflightHeapAdvisory,
   executeWithRetry,
+  resolveChildExecArgv,
   withTimeout,
   type AnalysisProgressEvent,
   type ChunkRecoveryContext,
@@ -91,7 +94,24 @@ export {
   type Watchdog,
 } from './policies/index.js';
 
-export * from './execution/orchestrator.js';
+export {
+  createDiagnosticAggregator,
+  isRuleResult,
+  isValidAnalysisResult,
+  persistGlobalAnalysisCache,
+  retrieveSkippedResults,
+  type AggregatedAnalysisOutput,
+  type DiagnosticAggregationInput,
+  type DiagnosticAggregator,
+  type StageTiming,
+} from './aggregation/index.js';
+
+export {
+  createAnalysisCoordinator,
+  runAnalysis,
+  type AnalysisCoordinator,
+  type AnalysisCoordinatorOptions,
+} from './coordinator/index.js';
 
 export {
   buildFileProgress,
