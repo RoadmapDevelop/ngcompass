@@ -1,10 +1,7 @@
-import { PresetConfig } from '@ngcompass/common';
+import type { PresetConfig } from '@ngcompass/common';
+import { buildPresetFromCatalog } from './preset-builder.js';
 
-export const ssrPreset: PresetConfig = {
-  name: 'ngcompass:ssr',
-  description: 'Platform safety rules for Angular SSR / Universal applications',
-  rules: {
-    'no-document-access': 'warn',
-    'prefer-after-render-over-after-view-init': 'warn',
-  },
-};
+export const ssrPreset: PresetConfig = buildPresetFromCatalog(
+  'ssr',
+  'Platform safety rules for Angular SSR / Universal applications'
+);
