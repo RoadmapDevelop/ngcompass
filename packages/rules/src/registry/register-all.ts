@@ -31,13 +31,15 @@ import { templateNoUnsafeBindingsRule } from '../angular/security/template-no-un
 import { noDocumentAccessRule } from '../angular/ssr/no-document-access/index.js';
 import { preferAfterRenderOverAfterViewInitRule } from '../angular/ssr/prefer-after-render-over-after-view-init/index.js';
 
-import { rxjsNoSubscribeInComponentRule } from '../rules/reactivity/rxjs-no-subscribe-in-component.rule.js';
-import { rxjsRequireTakeUntilDestroyedRule } from '../angular/reactivity/rxjs-require-take-until-destroyed/index.js';
-import { rxjsAvoidSubjectRule } from '../rules/reactivity/rxjs-avoid-subject-as-event-bus.rule.js';
-import { rxjsPreferToSignalRule } from '../rules/reactivity/rxjs-prefer-to-signal-for-template-state.rule.js';
-import { toSignalRequireInitialValueRule } from '../rules/reactivity/to-signal-require-initial-value.rule.js';
-import { signalPreferComputedRule } from '../rules/reactivity/signal-prefer-computed-over-sync-effect.rule.js';
-import { signalAvoidUntrackedRule } from '../rules/reactivity/signal-avoid-untracked-overuse.rule.js';
+import {
+  rxjsAvoidSubjectRule,
+  rxjsNoSubscribeInComponentRule,
+  rxjsPreferToSignalRule,
+  rxjsRequireTakeUntilDestroyedRule,
+  signalAvoidUntrackedRule,
+  signalPreferComputedRule,
+  toSignalRequireInitialValueRule,
+} from '../angular/reactivity/index.js';
 
 import { preferInjectRule } from '../rules/modern-api/prefer-inject.rule.js';
 import { signalPreferInputSignalRule } from '../rules/modern-api/signal-prefer-input-signal.rule.js';
@@ -98,13 +100,13 @@ export function registerAllBuiltinRules(registry: RuleRegistry): RuleRegistry {
   registry.registerDefinition(noDocumentAccessRule);
   registry.registerDefinition(preferAfterRenderOverAfterViewInitRule);
 
-  register(rxjsNoSubscribeInComponentRule, 'reactivity');
+  registry.registerDefinition(rxjsNoSubscribeInComponentRule);
   registry.registerDefinition(rxjsRequireTakeUntilDestroyedRule);
-  register(rxjsAvoidSubjectRule, 'reactivity');
-  register(rxjsPreferToSignalRule, 'reactivity');
-  register(toSignalRequireInitialValueRule, 'reactivity');
-  register(signalPreferComputedRule, 'reactivity');
-  register(signalAvoidUntrackedRule, 'reactivity');
+  registry.registerDefinition(rxjsAvoidSubjectRule);
+  registry.registerDefinition(rxjsPreferToSignalRule);
+  registry.registerDefinition(toSignalRequireInitialValueRule);
+  registry.registerDefinition(signalPreferComputedRule);
+  registry.registerDefinition(signalAvoidUntrackedRule);
 
   register(preferInjectRule, 'modern-api');
   register(signalPreferInputSignalRule, 'modern-api');

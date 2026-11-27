@@ -30,13 +30,7 @@ export * from './angular/security/template-no-unsafe-bindings/index.js';
 export * from './angular/ssr/no-document-access/index.js';
 export * from './angular/ssr/prefer-after-render-over-after-view-init/index.js';
 
-export * from './rules/reactivity/rxjs-no-subscribe-in-component.rule.js';
-export * from './angular/reactivity/rxjs-require-take-until-destroyed/index.js';
-export * from './rules/reactivity/rxjs-avoid-subject-as-event-bus.rule.js';
-export * from './rules/reactivity/rxjs-prefer-to-signal-for-template-state.rule.js';
-export * from './rules/reactivity/to-signal-require-initial-value.rule.js';
-export * from './rules/reactivity/signal-prefer-computed-over-sync-effect.rule.js';
-export * from './rules/reactivity/signal-avoid-untracked-overuse.rule.js';
+export * from './angular/reactivity/index.js';
 
 export * from './rules/modern-api/prefer-inject.rule.js';
 export * from './rules/modern-api/signal-prefer-input-signal.rule.js';

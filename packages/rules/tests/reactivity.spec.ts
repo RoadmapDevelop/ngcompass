@@ -1,4 +1,4 @@
-import { afterEach, describe, it, expect } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import {
   makeContext,
   makeAngularClassNode,
@@ -6,22 +6,25 @@ import {
   makeTypeAwareAngularClassFixture,
   findCallExpressions,
   runDefOnNode,
-  type TypeAwareFixture,
 } from './helpers.js';
-import { rxjsNoSubscribeInComponentRule } from '../src/rules/reactivity/rxjs-no-subscribe-in-component.rule.js';
-import { rxjsRequireTakeUntilDestroyedRule } from '../src/angular/reactivity/rxjs-require-take-until-destroyed/index.js';
-import { rxjsAvoidSubjectRule } from '../src/rules/reactivity/rxjs-avoid-subject-as-event-bus.rule.js';
-import { rxjsPreferToSignalRule } from '../src/rules/reactivity/rxjs-prefer-to-signal-for-template-state.rule.js';
-import { signalAvoidUntrackedRule } from '../src/rules/reactivity/signal-avoid-untracked-overuse.rule.js';
-import { signalPreferComputedRule } from '../src/rules/reactivity/signal-prefer-computed-over-sync-effect.rule.js';
-import { toSignalRequireInitialValueRule } from '../src/rules/reactivity/to-signal-require-initial-value.rule.js';
+import {
+  rxjsNoSubscribeInComponentRule,
+  rxjsRequireTakeUntilDestroyedRule,
+  rxjsAvoidSubjectRule,
+  rxjsPreferToSignalRule,
+  signalAvoidUntrackedRule,
+  signalPreferComputedRule,
+  toSignalRequireInitialValueRule,
+} from '../src/angular/reactivity/index.js';
 
 describe('rxjs-no-subscribe-in-component', () => {
-  it('has correct name and streamType', () => {
-    expect(rxjsNoSubscribeInComponentRule.name).toBe(
+  it('has correct id and streamType', () => {
+    expect(rxjsNoSubscribeInComponentRule.id).toBe(
       'rxjs-no-subscribe-in-component'
     );
-    expect(rxjsNoSubscribeInComponentRule.streamType).toBe('CallExpression');
+    expect(rxjsNoSubscribeInComponentRule.requirements.streamTypes).toEqual([
+      'CallExpression',
+    ]);
   });
 
   it('flags a bare .subscribe() call inside an Angular component class', () => {
@@ -37,7 +40,11 @@ describe('rxjs-no-subscribe-in-component', () => {
     try {
       const calls = findCallExpressions(fx.oxcProgram, 'subscribe');
       expect(calls.length).toBeGreaterThan(0);
-      const result = rxjsNoSubscribeInComponentRule.handle(calls[0], fx.ctx);
+      const result = runDefOnNode(
+        rxjsNoSubscribeInComponentRule,
+        calls[0],
+        fx.ctx
+      );
       expect(result).not.toBeNull();
       expect((result as any).ruleName).toBe('rxjs-no-subscribe-in-component');
     } finally {
@@ -50,7 +57,7 @@ describe('rxjs-no-subscribe-in-component', () => {
     const ctx = makeContext(source, '/src/my.service.ts');
     const calls = findCallExpressions(ctx.program, 'subscribe');
     const results = calls.map((c) =>
-      rxjsNoSubscribeInComponentRule.handle(c, ctx)
+      runDefOnNode(rxjsNoSubscribeInComponentRule, c, ctx)
     );
     expect(results.every((r) => r === null)).toBe(true);
   });
@@ -59,7 +66,7 @@ describe('rxjs-no-subscribe-in-component', () => {
     const source = `source$.pipe(take(1)).subscribe(() => {});`;
     const ctx = makeContext(source, '/src/app.component.ts');
     const calls = findCallExpressions(ctx.program, 'subscribe');
-    const result = rxjsNoSubscribeInComponentRule.handle(calls[0], ctx);
+    const result = runDefOnNode(rxjsNoSubscribeInComponentRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 
@@ -67,7 +74,7 @@ describe('rxjs-no-subscribe-in-component', () => {
     const source = `this.http.get('/api/users').subscribe((users) => { this.users = users; });`;
     const ctx = makeContext(source, '/src/app.component.ts');
     const calls = findCallExpressions(ctx.program, 'subscribe');
-    const result = rxjsNoSubscribeInComponentRule.handle(calls[0], ctx);
+    const result = runDefOnNode(rxjsNoSubscribeInComponentRule, calls[0], ctx);
 
     expect(result).toBeNull();
   });
@@ -76,7 +83,7 @@ describe('rxjs-no-subscribe-in-component', () => {
     const source = `source$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {});`;
     const ctx = makeContext(source, '/src/app.component.ts');
     const calls = findCallExpressions(ctx.program, 'subscribe');
-    const result = rxjsNoSubscribeInComponentRule.handle(calls[0], ctx);
+    const result = runDefOnNode(rxjsNoSubscribeInComponentRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 
@@ -88,7 +95,7 @@ class C {
 }`;
     const ctx = makeContext(source, '/src/no-sub-manual-teardown.component.ts');
     const calls = findCallExpressions(ctx.program, 'subscribe');
-    const result = rxjsNoSubscribeInComponentRule.handle(calls[0], ctx);
+    const result = runDefOnNode(rxjsNoSubscribeInComponentRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 });
@@ -133,7 +140,11 @@ describe('rxjs-require-take-until-destroyed', () => {
     const source = `source$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {});`;
     const ctx = makeContext(source, '/src/req-tud-tud-b.component.ts');
     const calls = findCallExpressions(ctx.program, 'subscribe');
-    const result = runDefOnNode(rxjsRequireTakeUntilDestroyedRule, calls[0], ctx);
+    const result = runDefOnNode(
+      rxjsRequireTakeUntilDestroyedRule,
+      calls[0],
+      ctx
+    );
     expect(result).toBeNull();
   });
 
@@ -141,7 +152,11 @@ describe('rxjs-require-take-until-destroyed', () => {
     const source = `source$.pipe(take(1)).subscribe(() => {});`;
     const ctx = makeContext(source, '/src/req-tud-take1-c.component.ts');
     const calls = findCallExpressions(ctx.program, 'subscribe');
-    const result = runDefOnNode(rxjsRequireTakeUntilDestroyedRule, calls[0], ctx);
+    const result = runDefOnNode(
+      rxjsRequireTakeUntilDestroyedRule,
+      calls[0],
+      ctx
+    );
     expect(result).toBeNull();
   });
 
@@ -149,7 +164,11 @@ describe('rxjs-require-take-until-destroyed', () => {
     const source = `this.http.get('/api').subscribe((data) => { this.items = data; });`;
     const ctx = makeContext(source, '/src/req-tud-http-d.component.ts');
     const calls = findCallExpressions(ctx.program, 'subscribe');
-    const result = runDefOnNode(rxjsRequireTakeUntilDestroyedRule, calls[0], ctx);
+    const result = runDefOnNode(
+      rxjsRequireTakeUntilDestroyedRule,
+      calls[0],
+      ctx
+    );
     expect(result).toBeNull();
   });
 
@@ -157,7 +176,11 @@ describe('rxjs-require-take-until-destroyed', () => {
     const source = `obs$.subscribe(() => {});`;
     const ctx = makeContext(source, '/src/req-tud-svc-e.service.ts');
     const calls = findCallExpressions(ctx.program, 'subscribe');
-    const result = runDefOnNode(rxjsRequireTakeUntilDestroyedRule, calls[0], ctx);
+    const result = runDefOnNode(
+      rxjsRequireTakeUntilDestroyedRule,
+      calls[0],
+      ctx
+    );
     expect(result).toBeNull();
   });
 
@@ -170,15 +193,21 @@ class C {
     const ctx = makeContext(source, '/src/req-tud-manual-f.component.ts');
     const calls = findCallExpressions(ctx.program, 'subscribe');
 
-    const result = runDefOnNode(rxjsRequireTakeUntilDestroyedRule, calls[0], ctx);
+    const result = runDefOnNode(
+      rxjsRequireTakeUntilDestroyedRule,
+      calls[0],
+      ctx
+    );
     expect(result).toBeNull();
   });
 });
 
 describe('rxjs-avoid-subject-as-event-bus', () => {
-  it('has correct name and streamType', () => {
-    expect(rxjsAvoidSubjectRule.name).toBe('rxjs-avoid-subject-as-event-bus');
-    expect(rxjsAvoidSubjectRule.streamType).toBe('AnyAngularClass');
+  it('has correct id and streamType', () => {
+    expect(rxjsAvoidSubjectRule.id).toBe('rxjs-avoid-subject-as-event-bus');
+    expect(rxjsAvoidSubjectRule.requirements.streamTypes).toEqual([
+      'AnyAngularClass',
+    ]);
   });
 
   it('flags a private Subject field in a component', () => {
@@ -192,7 +221,8 @@ describe('rxjs-avoid-subject-as-event-bus', () => {
             }
         `);
     try {
-      const result = rxjsAvoidSubjectRule.handle(
+      const result = runDefOnNode(
+        rxjsAvoidSubjectRule,
         fx.classStreamNode,
         fx.ctx
       ) as any;
@@ -215,7 +245,7 @@ class AppComponent {
       source,
       '/src/subj-teardown-b.component.ts'
     );
-    const result = rxjsAvoidSubjectRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(rxjsAvoidSubjectRule, classStreamNode, ctx);
     expect(result).toBeNull();
   });
 
@@ -229,7 +259,7 @@ class AppComponent {
       source,
       '/src/subj-public-c.component.ts'
     );
-    const result = rxjsAvoidSubjectRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(rxjsAvoidSubjectRule, classStreamNode, ctx);
     expect(result).toBeNull();
   });
 
@@ -243,7 +273,7 @@ class UserService {
       source,
       '/src/subj-svc-d.service.ts'
     );
-    const result = rxjsAvoidSubjectRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(rxjsAvoidSubjectRule, classStreamNode, ctx);
     expect(result).toBeNull();
   });
 
@@ -258,7 +288,7 @@ class AppComponent {
       source,
       '/src/subj-complete-e.component.ts'
     );
-    const result = rxjsAvoidSubjectRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(rxjsAvoidSubjectRule, classStreamNode, ctx);
     expect(result).toBeNull();
   });
 
@@ -276,7 +306,7 @@ class AppComponent {
       source,
       '/src/subj-pipe-f.component.ts'
     );
-    const result = rxjsAvoidSubjectRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(rxjsAvoidSubjectRule, classStreamNode, ctx);
     expect(result).toBeNull();
   });
 
@@ -291,17 +321,19 @@ class AppComponent {
       source,
       '/src/subj-onchanges-g.component.ts'
     );
-    const result = rxjsAvoidSubjectRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(rxjsAvoidSubjectRule, classStreamNode, ctx);
     expect(result).toBeNull();
   });
 });
 
 describe('rxjs-prefer-to-signal-for-template-state', () => {
-  it('has correct name and streamType', () => {
-    expect(rxjsPreferToSignalRule.name).toBe(
+  it('has correct id and streamType', () => {
+    expect(rxjsPreferToSignalRule.id).toBe(
       'rxjs-prefer-toSignal-for-template-state'
     );
-    expect(rxjsPreferToSignalRule.streamType).toBe('AnyAngularClass');
+    expect(rxjsPreferToSignalRule.requirements.streamTypes).toEqual([
+      'AnyAngularClass',
+    ]);
   });
 
   it('returns null when templateReferences is undefined (cannot resolve template)', () => {
@@ -315,7 +347,7 @@ class AppComponent {
       { type: 'Component' }
     );
 
-    const result = rxjsPreferToSignalRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(rxjsPreferToSignalRule, classStreamNode, ctx);
     expect(result).toBeNull();
   });
 
@@ -329,7 +361,7 @@ class LoggingService {
       '/src/signal-svc-b.service.ts',
       { type: 'Injectable' }
     );
-    const result = rxjsPreferToSignalRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(rxjsPreferToSignalRule, classStreamNode, ctx);
     expect(result).toBeNull();
   });
 
@@ -347,7 +379,11 @@ class AppComponent {
     (ctx as any).crossRef = {
       templateReferences: new Set(['users$', 'users']),
     };
-    const result = rxjsPreferToSignalRule.handle(classStreamNode, ctx) as any;
+    const result = runDefOnNode(
+      rxjsPreferToSignalRule,
+      classStreamNode,
+      ctx
+    ) as any;
 
     if (result !== null) {
       const failures = Array.isArray(result) ? result : [result];
@@ -371,17 +407,17 @@ class AppComponent {
     (ctx as any).crossRef = {
       templateReferences: new Set(['title', 'isLoading']),
     };
-    const result = rxjsPreferToSignalRule.handle(classStreamNode, ctx);
+    const result = runDefOnNode(rxjsPreferToSignalRule, classStreamNode, ctx);
     expect(result).toBeNull();
   });
 });
 
 describe('signal-avoid-untracked-overuse', () => {
-  it('has correct name and streamType', () => {
-    expect(signalAvoidUntrackedRule.name).toBe(
-      'signal-avoid-untracked-overuse'
-    );
-    expect(signalAvoidUntrackedRule.streamType).toBe('CallExpression');
+  it('has correct id and streamType', () => {
+    expect(signalAvoidUntrackedRule.id).toBe('signal-avoid-untracked-overuse');
+    expect(signalAvoidUntrackedRule.requirements.streamTypes).toEqual([
+      'CallExpression',
+    ]);
   });
 
   it('flags an untracked() call outside a render hook', () => {
@@ -389,7 +425,7 @@ describe('signal-avoid-untracked-overuse', () => {
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'untracked');
     expect(calls.length).toBeGreaterThan(0);
-    const result = signalAvoidUntrackedRule.handle(calls[0], ctx);
+    const result = runDefOnNode(signalAvoidUntrackedRule, calls[0], ctx);
     expect(result).not.toBeNull();
     expect((result as any).ruleName).toBe('signal-avoid-untracked-overuse');
     expect((result as any).severity).toBe('warn');
@@ -399,7 +435,7 @@ describe('signal-avoid-untracked-overuse', () => {
     const source = `afterNextRender(() => { const val = untracked(() => mySignal()); });`;
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'untracked');
-    const result = signalAvoidUntrackedRule.handle(calls[0], ctx);
+    const result = runDefOnNode(signalAvoidUntrackedRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 
@@ -407,7 +443,7 @@ describe('signal-avoid-untracked-overuse', () => {
     const source = `afterRender(() => { const y = untracked(() => this.count()); });`;
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'untracked');
-    const result = signalAvoidUntrackedRule.handle(calls[0], ctx);
+    const result = runDefOnNode(signalAvoidUntrackedRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 
@@ -415,17 +451,21 @@ describe('signal-avoid-untracked-overuse', () => {
     const source = `untrackedHelper(() => {});`;
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'untrackedHelper');
-    const results = calls.map((c) => signalAvoidUntrackedRule.handle(c, ctx));
+    const results = calls.map((c) =>
+      runDefOnNode(signalAvoidUntrackedRule, c, ctx)
+    );
     expect(results.every((r) => r === null)).toBe(true);
   });
 });
 
 describe('signal-prefer-computed-over-sync-effect', () => {
-  it('has correct name and streamType', () => {
-    expect(signalPreferComputedRule.name).toBe(
+  it('has correct id and streamType', () => {
+    expect(signalPreferComputedRule.id).toBe(
       'signal-prefer-computed-over-sync-effect'
     );
-    expect(signalPreferComputedRule.streamType).toBe('CallExpression');
+    expect(signalPreferComputedRule.requirements.streamTypes).toEqual([
+      'CallExpression',
+    ]);
   });
 
   it('flags effect() that reads a Signal and writes a WritableSignal (bare identifier form)', () => {
@@ -438,7 +478,7 @@ describe('signal-prefer-computed-over-sync-effect', () => {
     try {
       const calls = findCallExpressions(fx.oxcProgram, 'effect');
       expect(calls.length).toBeGreaterThan(0);
-      const result = signalPreferComputedRule.handle(calls[0], fx.ctx);
+      const result = runDefOnNode(signalPreferComputedRule, calls[0], fx.ctx);
       expect(result).not.toBeNull();
       expect((result as any).ruleName).toBe(
         'signal-prefer-computed-over-sync-effect'
@@ -458,7 +498,7 @@ describe('signal-prefer-computed-over-sync-effect', () => {
         `);
     try {
       const calls = findCallExpressions(fx.oxcProgram, 'effect');
-      const result = signalPreferComputedRule.handle(calls[0], fx.ctx);
+      const result = runDefOnNode(signalPreferComputedRule, calls[0], fx.ctx);
       expect(result).toBeNull();
     } finally {
       fx.dispose();
@@ -469,7 +509,9 @@ describe('signal-prefer-computed-over-sync-effect', () => {
     const source = `run(() => { derived.set(count()); });`;
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'run');
-    const results = calls.map((c) => signalPreferComputedRule.handle(c, ctx));
+    const results = calls.map((c) =>
+      runDefOnNode(signalPreferComputedRule, c, ctx)
+    );
     expect(results.every((r) => r === null)).toBe(true);
   });
 
@@ -477,7 +519,7 @@ describe('signal-prefer-computed-over-sync-effect', () => {
     const source = `effect(async () => { await fetchData(); derived.set(count()); });`;
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'effect');
-    const result = signalPreferComputedRule.handle(calls[0], ctx);
+    const result = runDefOnNode(signalPreferComputedRule, calls[0], ctx);
 
     expect(result).toBeNull();
   });
@@ -486,17 +528,19 @@ describe('signal-prefer-computed-over-sync-effect', () => {
     const source = `effect(() => { console.log(count()); });`;
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'effect');
-    const result = signalPreferComputedRule.handle(calls[0], ctx);
+    const result = runDefOnNode(signalPreferComputedRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 });
 
 describe('to-signal-require-initial-value', () => {
-  it('has correct name and streamType', () => {
-    expect(toSignalRequireInitialValueRule.name).toBe(
+  it('has correct id and streamType', () => {
+    expect(toSignalRequireInitialValueRule.id).toBe(
       'toSignal-require-initialValue'
     );
-    expect(toSignalRequireInitialValueRule.streamType).toBe('CallExpression');
+    expect(toSignalRequireInitialValueRule.requirements.streamTypes).toEqual([
+      'CallExpression',
+    ]);
   });
 
   it('flags toSignal() called without initialValue', () => {
@@ -504,7 +548,7 @@ describe('to-signal-require-initial-value', () => {
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'toSignal');
     expect(calls.length).toBeGreaterThan(0);
-    const result = toSignalRequireInitialValueRule.handle(calls[0], ctx);
+    const result = runDefOnNode(toSignalRequireInitialValueRule, calls[0], ctx);
     expect(result).not.toBeNull();
     expect((result as any).ruleName).toBe('toSignal-require-initialValue');
   });
@@ -514,7 +558,7 @@ describe('to-signal-require-initial-value', () => {
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'toSignal');
     expect(calls.length).toBeGreaterThan(0);
-    const result = toSignalRequireInitialValueRule.handle(calls[0], ctx);
+    const result = runDefOnNode(toSignalRequireInitialValueRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 
@@ -523,7 +567,7 @@ describe('to-signal-require-initial-value', () => {
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'toSignal');
     expect(calls.length).toBeGreaterThan(0);
-    const result = toSignalRequireInitialValueRule.handle(calls[0], ctx);
+    const result = runDefOnNode(toSignalRequireInitialValueRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 
@@ -532,7 +576,7 @@ describe('to-signal-require-initial-value', () => {
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'someFunction');
     const results = calls.map((c) =>
-      toSignalRequireInitialValueRule.handle(c, ctx)
+      runDefOnNode(toSignalRequireInitialValueRule, c, ctx)
     );
     expect(results.every((r) => r === null)).toBe(true);
   });
@@ -541,7 +585,7 @@ describe('to-signal-require-initial-value', () => {
     const source = `const sig = toSignal(obs$, { manualCleanup: true });`;
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'toSignal');
-    const result = toSignalRequireInitialValueRule.handle(calls[0], ctx);
+    const result = runDefOnNode(toSignalRequireInitialValueRule, calls[0], ctx);
     expect(result).not.toBeNull();
   });
 });
