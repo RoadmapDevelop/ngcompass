@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const PACKAGES_DIR = path.resolve(__dirname, '..', 'packages');
+const ROOT = path.resolve(__dirname, '..');
 
 const c = {
   reset: '\x1b[0m',
@@ -16,59 +16,35 @@ const c = {
   dim: '\x1b[2m',
 };
 
-function readPkg(p) {
-  return JSON.parse(fs.readFileSync(p, 'utf8').replace(/^﻿/, ''));
+function readRootPkg() {
+  const pkgPath = path.join(ROOT, 'package.json');
+  return JSON.parse(fs.readFileSync(pkgPath, 'utf8').replace(/^\uFEFF/, ''));
 }
 
-function getPublishablePackages() {
-  return fs
-    .readdirSync(PACKAGES_DIR)
-    .map((name) => path.join(PACKAGES_DIR, name, 'package.json'))
-    .filter((p) => fs.existsSync(p))
-    .map(readPkg)
-    .filter((pkg) => pkg.private !== true && pkg.name && pkg.version);
-}
+const pkg = readRootPkg();
 
-const packages = getPublishablePackages();
-
-if (packages.length === 0) {
-  console.error(`${c.red}No publishable packages found.${c.reset}`);
+if (pkg.private === true || !pkg.name || !pkg.version) {
+  console.error(`${c.red}Root package.json is not publishable.${c.reset}`);
   process.exit(1);
 }
 
-console.log(
-  `${c.cyan}Promoting ${packages.length} packages to "latest" dist-tag...${c.reset}\n`
-);
+const spec = `${pkg.name}@${pkg.version}`;
+console.log(`${c.cyan}Promoting ${spec} to "latest" dist-tag...${c.reset}\n`);
+process.stdout.write(`  ${c.dim}→${c.reset} npm dist-tag add ${spec} latest ... `);
 
-let failed = 0;
-for (const pkg of packages) {
-  const spec = `${pkg.name}@${pkg.version}`;
-  process.stdout.write(
-    `  ${c.dim}→${c.reset} npm dist-tag add ${spec} latest ... `
-  );
-  try {
-    execSync(`npm dist-tag add ${spec} latest`, {
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    console.log(`${c.green}ok${c.reset}`);
-  } catch (err) {
-    failed++;
-    console.log(`${c.red}FAILED${c.reset}`);
-    console.error(
-      `${c.dim}    ${err.stderr?.toString().trim() || err.message}${c.reset}`
-    );
-  }
-}
-
-console.log('');
-if (failed === 0) {
+try {
+  execSync(`npm dist-tag add ${spec} latest`, {
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  console.log(`${c.green}ok${c.reset}\n`);
   console.log(
-    `${c.green}All ${packages.length} packages now point "latest" at their current version.${c.reset}`
+    `${c.green}${pkg.name} now points "latest" at ${pkg.version}.${c.reset}`
   );
   process.exit(0);
-} else {
+} catch (err) {
+  console.log(`${c.red}FAILED${c.reset}`);
   console.error(
-    `${c.red}${failed} package(s) failed to promote. See errors above.${c.reset}`
+    `${c.dim}    ${err.stderr?.toString().trim() || err.message}${c.reset}`
   );
   process.exit(1);
 }
