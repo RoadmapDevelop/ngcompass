@@ -1,5 +1,4 @@
 import {
-  createInfrastructureError,
   debug,
   type InfrastructureErrorCollector,
   type RuleResult,
@@ -15,6 +14,7 @@ import type {
   AnalysisFileProgress,
   RuleExecutor,
 } from '../models/index.js';
+import { createFailureIsolationPolicy } from '../policies/index.js';
 import type {
   ExecutionPlanSlice,
   ExecutionStrategy,
@@ -59,6 +59,7 @@ export async function executeLocalFileBatches(
     `Grouped ${tasks.length} tasks into ${tasksByFile.size} file batches`
   );
 
+  const isolation = createFailureIsolationPolicy({ errorCollector });
   const limit = pLimit(Math.max(1, concurrency));
   const results = await Promise.all(
     Array.from(tasksByFile.values()).map((fileTasks) =>
@@ -90,7 +91,6 @@ export async function executeLocalFileBatches(
           }
           return batchResults;
         } catch (e) {
-          const msg = e instanceof Error ? e.message : String(e);
           context.evict(filePath);
           onDelta?.(fileTasks.length);
           if (filePath) {
@@ -104,14 +104,7 @@ export async function executeLocalFileBatches(
               )
             );
           }
-          errorCollector?.record(
-            createInfrastructureError('IOError', {
-              filePath,
-              cause: `Batch execution failed: ${msg}`,
-              phase: 'engine',
-              recoverable: true,
-            })
-          );
+          isolation.recordBatchFailure(filePath, e);
           return [];
         }
       })

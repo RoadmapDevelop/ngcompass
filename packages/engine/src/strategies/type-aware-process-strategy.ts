@@ -1,15 +1,15 @@
-import { relative } from 'node:path';
-import v8 from 'node:v8';
-
-import {
-  createInfrastructureError,
-  debug,
-  type RuleResult,
-} from '@ngcompass/common';
+import { debug, type RuleResult } from '@ngcompass/common';
 import { groupTasksByFile } from '@ngcompass/planner';
 
-import { requestGarbageCollectionUnderPressure } from '../analysis/runtime-memory.js';
 import type { AnalysisFileProgress, AnalysisOptions } from '../models/index.js';
+import {
+  createFailureIsolationPolicy,
+  createMemoryPolicy,
+  createRetryPolicy,
+  type FailureIsolationPolicy,
+  type MemoryPolicy,
+  type RetryPolicy,
+} from '../policies/index.js';
 import type {
   ExecutionPlanSlice,
   ExecutionStrategy,
@@ -37,19 +37,19 @@ export {
 } from './type-aware-chunking.js';
 
 const DEFAULT_TYPE_AWARE_CHUNK_SIZE = Number.MAX_SAFE_INTEGER;
-const PARENT_GC_PRESSURE_RATIO = 0.8;
-const PREFLIGHT_ADVISORY_HEAP_GB = 4;
-const PREFLIGHT_ADVISORY_FILE_COUNT = 600;
 
 export interface TypeAwareProcessStrategyOptions {
   readonly chunkSize?: number;
   readonly childFactory?: TypeAwareChildFactory;
   readonly childTimeoutMs?: number;
+  readonly memoryPolicy?: MemoryPolicy;
+  readonly retryPolicy?: RetryPolicy;
+  readonly failureIsolationPolicy?: FailureIsolationPolicy;
 }
 
 /**
  * Executes type-aware (TypeScript Program / TypeChecker) task slices in isolated
- * child processes with chunking, poison-file quarantine, memory guards, and in-process fallback.
+ * child processes using dedicated MemoryPolicy, RetryPolicy, and FailureIsolationPolicy.
  */
 export class TypeAwareProcessStrategy implements ExecutionStrategy {
   readonly id = 'type-aware-process';
@@ -59,6 +59,9 @@ export class TypeAwareProcessStrategy implements ExecutionStrategy {
   private readonly chunkSize: number;
   private readonly childFactory?: TypeAwareChildFactory;
   private readonly childTimeoutMs?: number;
+  private readonly memoryPolicy: MemoryPolicy;
+  private readonly retryPolicy: RetryPolicy;
+  private readonly failureIsolationPolicy?: FailureIsolationPolicy;
 
   constructor(options: TypeAwareProcessStrategyOptions = {}) {
     this.chunkSize = Math.max(
@@ -67,6 +70,9 @@ export class TypeAwareProcessStrategy implements ExecutionStrategy {
     );
     this.childFactory = options.childFactory;
     this.childTimeoutMs = options.childTimeoutMs;
+    this.memoryPolicy = options.memoryPolicy ?? createMemoryPolicy();
+    this.retryPolicy = options.retryPolicy ?? createRetryPolicy();
+    this.failureIsolationPolicy = options.failureIsolationPolicy;
   }
 
   supports(
@@ -90,7 +96,10 @@ export class TypeAwareProcessStrategy implements ExecutionStrategy {
     }
 
     const tasksByFile = groupTasksByFile(slice.tasks);
-    emitTypeAwarePreflightNotice(tasksByFile.size, context.options.onNotice);
+    const advisory = this.memoryPolicy.evaluatePreflightAdvisory(
+      tasksByFile.size
+    );
+    if (advisory) context.options.onNotice?.(advisory);
 
     const programRootFiles =
       slice.programRootFiles ?? getTypeScriptRootFiles(slice.tasks);
@@ -115,6 +124,13 @@ export class TypeAwareProcessStrategy implements ExecutionStrategy {
         : context.options.files && context.options.files.length > 0
           ? context.options.files
           : undefined;
+    const isolation =
+      this.failureIsolationPolicy ??
+      createFailureIsolationPolicy({
+        errorCollector: context.options.errorCollector,
+        onFileSkipped: context.options.onFileSkipped,
+        onNotice: context.options.onNotice,
+      });
 
     const fileEntries = Array.from(tasksByFile.entries());
     const allResults: RuleResult[] = [];
@@ -141,6 +157,7 @@ export class TypeAwareProcessStrategy implements ExecutionStrategy {
         fileConcurrency,
         context.options,
         context.session.signal,
+        isolation,
         context.onFileProgress
       );
       allResults.push(...chunkResults);
@@ -157,6 +174,7 @@ export class TypeAwareProcessStrategy implements ExecutionStrategy {
     fileConcurrency: number,
     options: AnalysisOptions,
     signal: AbortSignal,
+    isolation: FailureIsolationPolicy,
     onFileProgress?: (event: AnalysisFileProgress) => void
   ): Promise<RuleResult[]> {
     const collected: RuleResult[] = [];
@@ -185,33 +203,40 @@ export class TypeAwareProcessStrategy implements ExecutionStrategy {
           childTimeoutMs: this.childTimeoutMs,
         });
         collected.push(...results);
-        requestGarbageCollectionUnderPressure(PARENT_GC_PRESSURE_RATIO);
+        this.memoryPolicy.checkPressureAndCollect();
         return collected;
       } catch (error) {
         const failure =
           error instanceof TypeAwareChildFailure ? error : undefined;
-        if (failure?.reason === 'aborted' || signal.aborted) {
-          throw error;
-        }
         if (failure) {
           collected.push(...failure.partialResults);
           for (const file of failure.completedFiles) excluded.add(file);
         }
 
         const remaining = filterChunkToRemainingFiles(chunk, excluded);
-        if (!remaining) return collected;
+        const decision = this.retryPolicy.decideChunkRecovery({
+          aborted: failure?.reason === 'aborted' || signal.aborted,
+          fileConcurrency,
+          madeProgress: failure ? failure.completedFiles.size > 0 : false,
+          remainingFiles: remaining?.files ?? [],
+        });
 
-        const madeProgress = failure ? failure.completedFiles.size > 0 : false;
-        if (fileConcurrency === 1 || !madeProgress) {
-          const poisonFile = remaining.files[0];
-          excluded.add(poisonFile);
-          reportTypeAwareQuarantine(poisonFile, rootDir, error, options);
+        if (decision.kind === 'abort') throw error;
+        if (decision.kind === 'done' || !remaining) return collected;
+
+        if (decision.kind === 'quarantine-first') {
+          excluded.add(decision.filePath);
+          isolation.recordQuarantinedFile({
+            filePath: decision.filePath,
+            rootDir,
+            reason: failure?.reason ?? 'crash',
+          });
           pending = filterChunkToRemainingFiles(chunk, excluded);
         } else {
           pending = remaining;
         }
 
-        requestGarbageCollectionUnderPressure(PARENT_GC_PRESSURE_RATIO);
+        this.memoryPolicy.checkPressureAndCollect();
       }
     }
 
@@ -238,43 +263,3 @@ export function createTypeAwareProcessStrategy(
 ): ExecutionStrategy {
   return new TypeAwareProcessStrategy(options);
 }
-
-const reportTypeAwareQuarantine = (
-  filePath: string,
-  rootDir: string,
-  error: unknown,
-  options: AnalysisOptions
-): void => {
-  const reason =
-    error instanceof TypeAwareChildFailure ? error.reason : 'crash';
-  const cause =
-    reason === 'timeout' ? 'type-check timed out' : 'type-check failed';
-  const relativePath = relative(rootDir, filePath) || filePath;
-  const message = `Skipped ${relativePath} (${cause})`;
-  options.onFileSkipped?.(filePath);
-  options.onNotice?.(message);
-  options.errorCollector?.record(
-    createInfrastructureError('WorkerCrash', {
-      filePath,
-      cause: message,
-      phase: 'engine',
-      recoverable: true,
-    })
-  );
-};
-
-const emitTypeAwarePreflightNotice = (
-  typeAwareFileCount: number,
-  onNotice: ((message: string) => void) | undefined
-): void => {
-  if (!onNotice) return;
-  const heapLimitGb = v8.getHeapStatistics().heap_size_limit / 1024 ** 3;
-  if (heapLimitGb >= PREFLIGHT_ADVISORY_HEAP_GB) return;
-  if (typeAwareFileCount < PREFLIGHT_ADVISORY_FILE_COUNT) return;
-  const heap = heapLimitGb.toFixed(1);
-  const count = typeAwareFileCount.toLocaleString();
-  onNotice(
-    `Large type-aware workload: ${count} files on a ${heap} GB heap built into a single TypeScript program. ` +
-      `If analysis runs out of memory, raise it with NODE_OPTIONS=--max-old-space-size=8192 or run with --skip-type-check.`
-  );
-};

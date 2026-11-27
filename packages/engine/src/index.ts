@@ -58,6 +58,39 @@ export {
   type WorkerSyntaxStrategyOptions,
 } from './strategies/index.js';
 
+export {
+  classifyExecutionError,
+  createFailureIsolationPolicy,
+  createMemoryPolicy,
+  createProgressPublisher,
+  createRetryPolicy,
+  createTimeoutPolicy,
+  createWatchdog,
+  decideChunkRecovery,
+  DEFAULT_PARENT_GC_PRESSURE_RATIO,
+  DEFAULT_TYPE_AWARE_CHILD_TIMEOUT_MS,
+  evaluatePreflightHeapAdvisory,
+  executeWithRetry,
+  withTimeout,
+  type AnalysisProgressEvent,
+  type ChunkRecoveryContext,
+  type ChunkRecoveryDecision,
+  type ExecutionErrorCategory,
+  type FailureIsolationPolicy,
+  type FailureIsolationPolicyOptions,
+  type MemoryPolicy,
+  type MemoryPolicyOptions,
+  type ProgressEventListener,
+  type ProgressPublisher,
+  type ProgressPublisherOptions,
+  type QuarantineReportInput,
+  type RetryExecutionOptions,
+  type RetryPolicy,
+  type TimeoutPolicy,
+  type TimeoutPolicyOptions,
+  type Watchdog,
+} from './policies/index.js';
+
 export * from './execution/orchestrator.js';
 
 export {
@@ -101,8 +134,6 @@ export {
   requestGarbageCollectionUnderPressure,
   getHeapPressureRatio,
 } from './analysis/runtime-memory.js';
-
-export * from './spinner.js';
 
 export * from './execution/worker-pool.js';
 

@@ -6,14 +6,13 @@ import type { Task } from '@ngcompass/planner';
 import { isAnalysisFileProgress } from '../analysis/progress.js';
 import { createTypeAwareAnalysisContext } from '../context/type-aware-context.js';
 import type { AnalysisFileProgress, AnalysisOptions } from '../models/index.js';
+import { createMemoryPolicy, createTimeoutPolicy } from '../policies/index.js';
 import { executeLocalFileBatches } from './in-process-syntax-strategy.js';
 import {
-  computeAdaptiveFileBudget,
   hasIpcKind,
   isTypeAwareChildError,
   isTypeAwareFileResult,
   isTypeAwareFileStart,
-  resolveChildExecArgv,
   TypeAwareChildFailure,
   type TypeAwareChildFailureReason,
 } from './type-aware-ipc.js';
@@ -24,8 +23,6 @@ export {
   TypeAwareChildFailure,
   type TypeAwareChildFailureReason,
 } from './type-aware-ipc.js';
-
-const TYPE_AWARE_CHILD_TIMEOUT_MS = 10 * 60 * 1000;
 
 export interface TypeAwareChildProcessLike {
   readonly stdout?: { on(event: 'data', listener: (data: unknown) => void): unknown } | null;
@@ -114,10 +111,12 @@ export async function executeTypeAwareChunkInChildProcess(
     return executeTypeAwareInProcess(params);
   }
 
-  const execArgv = resolveChildExecArgv(
-    process.execArgv,
-    process.env.NODE_OPTIONS
-  );
+  const memoryPolicy = createMemoryPolicy();
+  const timeoutPolicy = createTimeoutPolicy({
+    explicitFileTimeoutMs: params.options.typeAwarePerFileTimeoutMs,
+    childBuildTimeoutMs: params.childTimeoutMs,
+  });
+  const execArgv = memoryPolicy.resolveChildExecArgv();
   const spawnChild: TypeAwareChildFactory =
     params.childFactory ??
     ((path, cwd, argv) =>
@@ -129,8 +128,8 @@ export async function executeTypeAwareChunkInChildProcess(
 
   return new Promise<RuleResult[]>((resolve, reject) => {
     const child = spawnChild(workerPath, params.rootDir, execArgv);
+    const watchdog = timeoutPolicy.createWatchdog();
     let settled = false;
-    let watchdog: ReturnType<typeof setTimeout> | undefined;
     let inFlightFile: string | undefined;
     let observedFiles = 0;
     let maxObservedMs = 0;
@@ -138,14 +137,10 @@ export async function executeTypeAwareChunkInChildProcess(
     const completedFiles = new Set<string>();
 
     const nextFileBudgetMs = (): number =>
-      computeAdaptiveFileBudget(
-        params.options.typeAwarePerFileTimeoutMs,
-        observedFiles,
-        maxObservedMs
-      );
+      timeoutPolicy.computeFileBudgetMs(observedFiles, maxObservedMs);
 
     const cleanup = (): void => {
-      clearTimeout(watchdog);
+      watchdog.disarm();
       params.signal?.removeEventListener('abort', onAbort);
       child.removeAllListeners();
     };
@@ -186,20 +181,16 @@ export async function executeTypeAwareChunkInChildProcess(
     params.signal?.addEventListener('abort', onAbort, { once: true });
 
     const armWatchdog = (budgetMs: number, phase: string): void => {
-      clearTimeout(watchdog);
-      watchdog = setTimeout(() => {
+      watchdog.arm(budgetMs, () => {
         const where = inFlightFile ? ` while analyzing "${inFlightFile}"` : '';
         failFast(
           `Type-aware ${phase} exceeded ${budgetMs / 1000}s${where}`,
           'timeout'
         );
-      }, budgetMs);
+      });
     };
 
-    armWatchdog(
-      params.childTimeoutMs ?? TYPE_AWARE_CHILD_TIMEOUT_MS,
-      'program build'
-    );
+    armWatchdog(timeoutPolicy.childBuildTimeoutMs, 'program build');
 
     child.stdout?.on('data', (data) =>
       debug('engine', `[type-aware-child] ${String(data).trim()}`)
