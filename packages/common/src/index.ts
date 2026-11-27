@@ -2,6 +2,7 @@ export * from './constants.js';
 export * from './capabilities/index.js';
 export * from './diagnostics/index.js';
 export * from './frameworks/index.js';
+export * from './ports/index.js';
 export * from './rules/index.js';
 export * from './models/index.js';
 export * from './errors.js';
