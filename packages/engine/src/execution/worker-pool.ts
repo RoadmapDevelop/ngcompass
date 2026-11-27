@@ -1,26 +1,193 @@
-import { existsSync } from 'node:fs';
 import os from 'node:os';
 
 import {
-  AnalysisResult,
+  type AnalysisResult,
   createInfrastructureError,
   debug,
   Ok,
-  Result,
-  RuleResult,
-  WorkerTaskError,
+  type Result,
+  type RuleResult,
   type WorkerMessageResult,
+  type WorkerTaskError,
 } from '@ngcompass/common';
-import { groupTasksByFile, type Task } from '@ngcompass/planner';
-import pLimit from 'p-limit';
+import type { Task } from '@ngcompass/planner';
 
 import { createAnalysisContext } from '../analysis/analysis-context.js';
 import { calculateStats } from '../analysis/analysis-stats.js';
+import { isWorkerFileProgress } from '../analysis/progress.js';
 import { MIN_WORKER_COUNT, WORKER_TIMEOUT_MS } from '../constants.js';
-import { buildFileProgress, isWorkerFileProgress } from '../analysis/progress.js';
-import type { AnalysisFileProgress } from '../models/index.js';
-import type { RuleExecutor } from './rule-executor.js';
-import { executeBatchedTasks } from './runner.js';
+import type { AnalysisFileProgress, RuleExecutor } from '../models/index.js';
+import { executeLocalFileBatches } from '../strategies/in-process-syntax-strategy.js';
+import {
+  distributeTasks,
+  type WorkerFactory,
+  type WorkerLike,
+  type WorkerPoolOptions,
+  type WorkerPoolRunOptions,
+} from './worker-task-distribution.js';
+
+export * from './worker-task-distribution.js';
+
+/**
+ * Standalone worker-thread pool managing deterministic chunk distribution,
+ * timeout isolation, AbortSignal cancellation, and explicit listener cleanup.
+ */
+export class WorkerPool {
+  private readonly activeWorkers = new Set<WorkerLike>();
+  private readonly workerCount: number;
+  private readonly timeoutMs: number;
+  private readonly workerPath: string;
+  private readonly workerFactory?: WorkerFactory;
+
+  constructor(options: WorkerPoolOptions) {
+    this.workerPath = options.workerPath;
+    this.workerCount = Math.max(
+      1,
+      options.maxWorkers ?? Math.max(MIN_WORKER_COUNT, os.cpus().length)
+    );
+    this.timeoutMs = options.timeoutMs ?? WORKER_TIMEOUT_MS;
+    this.workerFactory = options.workerFactory;
+  }
+
+  async execute(options: WorkerPoolRunOptions): Promise<RuleResult[]> {
+    const { rootDir, tasks, signal, onFileProgress } = options;
+    if (tasks.length === 0) return [];
+    if (signal?.aborted) {
+      throw signal.reason ?? new Error('Worker pool execution aborted');
+    }
+
+    const factory = await this.resolveWorkerFactory();
+    const chunks = distributeTasks(tasks, this.workerCount).filter(
+      (chunk) => chunk.length > 0
+    );
+
+    let completedWorkers = 0;
+    const markWorkerComplete = (): void => {
+      completedWorkers++;
+      debug('workers', `Worker progress: ${completedWorkers}/${chunks.length} complete`);
+    };
+
+    try {
+      const chunkResults = await Promise.all(
+        chunks.map((chunk) =>
+          this.runChunk(factory, rootDir, chunk, markWorkerComplete, signal, onFileProgress)
+        )
+      );
+      return chunkResults.flat();
+    } catch (error) {
+      await this.dispose();
+      throw error;
+    }
+  }
+
+  async dispose(): Promise<void> {
+    const workers = Array.from(this.activeWorkers);
+    this.activeWorkers.clear();
+    await Promise.allSettled(
+      workers.map((worker) => {
+        worker.removeAllListeners();
+        return worker.terminate();
+      })
+    );
+  }
+
+  private async resolveWorkerFactory(): Promise<WorkerFactory> {
+    if (this.workerFactory) return this.workerFactory;
+    const { Worker } = await import('node:worker_threads');
+    return (workerPath, workerData) =>
+      new Worker(workerPath, { workerData }) as unknown as WorkerLike;
+  }
+
+  private runChunk(
+    factory: WorkerFactory,
+    rootDir: string,
+    chunk: Task[],
+    markWorkerComplete: () => void,
+    signal?: AbortSignal,
+    onFileProgress?: (event: AnalysisFileProgress) => void
+  ): Promise<RuleResult[]> {
+    return new Promise<RuleResult[]>((resolve, reject) => {
+      let settled = false;
+      const worker = factory(this.workerPath, { rootDir, tasks: chunk });
+      this.activeWorkers.add(worker);
+
+      const cleanup = (): void => {
+        clearTimeout(timeoutId);
+        signal?.removeEventListener('abort', onAbort);
+        worker.removeAllListeners();
+        this.activeWorkers.delete(worker);
+      };
+
+      const fail = (error: Error, terminateWorker: boolean): void => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        markWorkerComplete();
+        if (terminateWorker) void worker.terminate();
+        reject(error);
+      };
+
+      const onAbort = (): void => {
+        const reason = signal?.reason;
+        const err =
+          reason instanceof Error
+            ? reason
+            : new Error(reason ? String(reason) : 'Worker execution aborted');
+        fail(err, true);
+      };
+
+      if (signal?.aborted) {
+        onAbort();
+        return;
+      }
+      signal?.addEventListener('abort', onAbort, { once: true });
+
+      const timeoutId = setTimeout(() => {
+        fail(
+          new Error(`Worker timed out after ${this.timeoutMs / 1000}s`),
+          true
+        );
+      }, this.timeoutMs);
+
+      worker.on('message', (msg: WorkerMessageResult) => {
+        if (isWorkerFileProgress(msg)) {
+          onFileProgress?.(msg);
+          return;
+        }
+        if (settled) return;
+        settled = true;
+        cleanup();
+        if (msg.errors && msg.errors.length > 0) {
+          msg.errors.forEach((e: WorkerTaskError) => {
+            debug('workers', `Worker failed task ${e.task.taskId}: ${e.error}`);
+          });
+        }
+        markWorkerComplete();
+        resolve(msg.results);
+      });
+
+      worker.on('error', (err) => {
+        fail(err instanceof Error ? err : new Error(String(err)), false);
+      });
+
+      worker.on('exit', (code) => {
+        if (settled || code === 0) return;
+        const infraErr = createInfrastructureError('WorkerCrash', {
+          cause: `Worker exited with code ${code}`,
+          phase: 'engine',
+          recoverable: true,
+          details: { exitCode: code },
+        });
+        debug('workers', `Worker crashed: ${infraErr.cause}`);
+        fail(new Error(infraErr.cause), false);
+      });
+    });
+  }
+}
+
+export function createWorkerPool(options: WorkerPoolOptions): WorkerPool {
+  return new WorkerPool(options);
+}
 
 export async function runAnalysisParallel(
   tasks: ReadonlyArray<Task>,
@@ -30,153 +197,32 @@ export async function runAnalysisParallel(
   concurrency?: number,
   onFileProgress?: (event: AnalysisFileProgress) => void,
   injectedWorkerPath?: string,
-  ruleExecutor?: RuleExecutor
+  ruleExecutor?: RuleExecutor,
+  signal?: AbortSignal
 ): Promise<Result<AnalysisResult>> {
-  const { Worker } = await import('node:worker_threads');
-
   const workerCount =
     maxWorkers ?? Math.max(MIN_WORKER_COUNT, os.cpus().length);
-  const workerPath = resolveInjectedWorkerPath(injectedWorkerPath);
 
-  if (!workerPath) {
-    debug(
-      'workers',
-      'Execution worker not found, falling back to local execution.'
-    );
+  if (!injectedWorkerPath) {
+    debug('workers', 'Execution worker not found, falling back to local execution.');
     return runLocalFallback(
-      tasks,
-      rootDir,
-      startTime,
-      concurrency ?? workerCount,
-      onFileProgress,
-      ruleExecutor
+      tasks, rootDir, startTime, concurrency ?? workerCount, onFileProgress, ruleExecutor, signal
     );
   }
 
-  const chunks = distributeTasks(tasks, workerCount);
-  const workers: InstanceType<typeof Worker>[] = [];
-
-  let completedWorkers = 0;
-  const markWorkerComplete = (): void => {
-    completedWorkers++;
-    debug(
-      'workers',
-      `Worker progress: ${completedWorkers}/${workerCount} complete`
-    );
-  };
-
-  const promises = chunks.map((chunk) =>
-    runWorkerChunk(
-      Worker,
-      workerPath,
-      rootDir,
-      chunk,
-      workers,
-      markWorkerComplete,
-      onFileProgress
-    )
-  );
-
-  let chunkResults: RuleResult[][];
+  const pool = createWorkerPool({ workerPath: injectedWorkerPath, maxWorkers: workerCount });
   try {
-    chunkResults = await Promise.all(promises);
-  } catch (e) {
-    await Promise.allSettled(workers.map((w) => w.terminate()));
-    debug(
-      'workers',
-      `Worker execution failed, retrying locally with one file batch at a time: ${formatError(e)}`
-    );
-    return runLocalFallback(
-      tasks,
-      rootDir,
-      startTime,
-      1,
-      onFileProgress,
-      ruleExecutor
-    );
+    const successful = await pool.execute({ rootDir, tasks, signal, onFileProgress });
+    return Ok({ results: successful, parseErrors: [], stats: calculateStats(successful, startTime) });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    debug('workers', `Worker execution failed, retrying locally with one file batch at a time: ${message}`);
+    return runLocalFallback(tasks, rootDir, startTime, 1, onFileProgress, ruleExecutor, signal);
+  } finally {
+    await pool.dispose();
   }
-
-  const successful = chunkResults.flat();
-
-  return Ok({
-    results: successful,
-    parseErrors: [],
-    stats: calculateStats(successful, startTime),
-  });
 }
-
-type WorkerCtor = typeof import('node:worker_threads').Worker;
-
-const runWorkerChunk = (
-  Worker: WorkerCtor,
-  workerPath: string,
-  rootDir: string,
-  chunk: Task[],
-  workers: InstanceType<WorkerCtor>[],
-  markWorkerComplete: () => void,
-  onFileProgress?: (event: AnalysisFileProgress) => void
-): Promise<RuleResult[]> =>
-  new Promise<RuleResult[]>((resolve, reject) => {
-    let settled = false;
-
-    const worker = new Worker(workerPath, {
-      workerData: { rootDir, tasks: chunk },
-    });
-    workers.push(worker);
-
-    const settle = (): void => {
-      clearTimeout(timeoutId);
-      worker.removeAllListeners();
-    };
-
-    const timeoutId = setTimeout(() => {
-      if (settled) return;
-      settled = true;
-      settle();
-      markWorkerComplete();
-      void worker.terminate();
-      reject(new Error(`Worker timed out after ${WORKER_TIMEOUT_MS / 1000}s`));
-    }, WORKER_TIMEOUT_MS);
-
-    worker.on('message', (msg: WorkerMessageResult) => {
-      if (isWorkerFileProgress(msg)) {
-        onFileProgress?.(msg);
-        return;
-      }
-      if (settled) return;
-      settled = true;
-      settle();
-      if (msg.errors && msg.errors.length > 0) {
-        msg.errors.forEach((e: WorkerTaskError) => {
-          debug('workers', `Worker failed task ${e.task.taskId}: ${e.error}`);
-        });
-      }
-      markWorkerComplete();
-      resolve(msg.results);
-    });
-
-    worker.on('error', (err) => {
-      if (settled) return;
-      settled = true;
-      settle();
-      markWorkerComplete();
-      reject(err instanceof Error ? err : new Error(String(err)));
-    });
-
-    worker.on('exit', (code) => {
-      if (settled || code === 0) return;
-      settled = true;
-      settle();
-      const infraErr = createInfrastructureError('WorkerCrash', {
-        cause: `Worker exited with code ${code}`,
-        phase: 'engine',
-        recoverable: true,
-        details: { exitCode: code },
-      });
-      debug('workers', `Worker crashed: ${infraErr.cause}`);
-      reject(new Error(infraErr.cause));
-    });
-  });
 
 const runLocalFallback = async (
   tasks: ReadonlyArray<Task>,
@@ -184,83 +230,26 @@ const runLocalFallback = async (
   startTime: number,
   concurrency: number,
   onFileProgress?: (event: AnalysisFileProgress) => void,
-  ruleExecutor?: RuleExecutor
+  ruleExecutor?: RuleExecutor,
+  signal?: AbortSignal
 ): Promise<Result<AnalysisResult>> => {
   const context = createAnalysisContext(rootDir);
-  const limit = pLimit(concurrency);
-  const tasksByFile = groupTasksByFile(tasks);
-
-  const results = await Promise.all(
-    Array.from(tasksByFile.values()).map((fileTasks) =>
-      limit(async () => {
-        const filePath = fileTasks[0]?.filePath;
-        const fileStart = performance.now();
-        const batchResults = await executeBatchedTasks(
-          fileTasks,
-          context,
-          undefined,
-          ruleExecutor
-        );
-        if (filePath) {
-          context.evict(filePath);
-          onFileProgress?.(
-            buildFileProgress(
-              filePath,
-              fileTasks.length,
-              batchResults,
-              performance.now() - fileStart
-            )
-          );
-        }
-        return batchResults;
-      })
-    )
-  );
-
-  const successful = results.flat();
-  return Ok({
-    results: successful,
-    parseErrors: [],
-    stats: calculateStats(successful, startTime),
-  });
-};
-
-const resolveInjectedWorkerPath = (
-  workerPath?: string
-): string | null => {
-  if (workerPath && existsSync(workerPath)) {
-    return workerPath;
+  try {
+    const successful = await executeLocalFileBatches({
+      tasks,
+      context,
+      concurrency,
+      typeAware: false,
+      ruleExecutor,
+      signal,
+      onFileProgress,
+    });
+    return Ok({
+      results: successful,
+      parseErrors: [],
+      stats: calculateStats(successful, startTime),
+    });
+  } finally {
+    context.dispose();
   }
-  return null;
-};
-
-function formatError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-const distributeTasks = (
-  tasks: ReadonlyArray<Task>,
-  workerCount: number
-): Task[][] => {
-  const tasksByFile = groupTasksByFile(tasks);
-  const sortedFiles = Array.from(tasksByFile.values()).sort(
-    (a, b) => b.length - a.length
-  );
-
-  const buckets: Task[][] = Array.from({ length: workerCount }, () => []);
-  const bucketLoads = new Array(workerCount).fill(0);
-
-  for (const fileTasks of sortedFiles) {
-    let minLoadIndex = 0;
-    let minLoad = bucketLoads[0];
-    for (let i = 1; i < workerCount; i++) {
-      if (bucketLoads[i] < minLoad) {
-        minLoad = bucketLoads[i];
-        minLoadIndex = i;
-      }
-    }
-    buckets[minLoadIndex].push(...fileTasks);
-    bucketLoads[minLoadIndex] += fileTasks.length;
-  }
-  return buckets;
 };

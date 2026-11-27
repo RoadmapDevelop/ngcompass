@@ -108,11 +108,6 @@
       "targetTicket": "ARC-21"
     },
     {
-      "file": "packages/engine/src/execution/worker-pool.ts",
-      "specifier": "node:fs",
-      "targetTicket": "ARC-21"
-    },
-    {
       "file": "packages/engine/src/project-graph/import-graph-oxc.ts",
       "specifier": "node:fs",
       "targetTicket": "ARC-21"
