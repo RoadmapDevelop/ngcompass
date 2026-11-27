@@ -31,7 +31,7 @@ export * from './rules/ssr/no-document-access.rule.js';
 export * from './rules/ssr/prefer-after-render-over-after-view-init.rule.js';
 
 export * from './rules/reactivity/rxjs-no-subscribe-in-component.rule.js';
-export * from './rules/reactivity/rxjs-require-take-until-destroyed.rule.js';
+export * from './angular/reactivity/rxjs-require-take-until-destroyed/index.js';
 export * from './rules/reactivity/rxjs-avoid-subject-as-event-bus.rule.js';
 export * from './rules/reactivity/rxjs-prefer-to-signal-for-template-state.rule.js';
 export * from './rules/reactivity/to-signal-require-initial-value.rule.js';
@@ -45,11 +45,11 @@ export * from './rules/modern-api/signal-prefer-model.rule.js';
 export * from './rules/modern-api/no-view-decorator.rule.js';
 export * from './rules/modern-api/no-content-decorator.rule.js';
 
-export * from './rules/template/template-prefer-control-flow.rule.js';
+export * from './angular/template/template-prefer-control-flow/index.js';
 export * from './rules/template/template-no-async-pipe-duplication.rule.js';
 export * from './rules/template/template-no-async-pipe.rule.js';
 
-export * from './rules/testing/spec-no-focused-test.rule.js';
+export * from './shared/testing/spec-no-focused-test/index.js';
 export * from './rules/testing/no-detectchanges-testing.rule.js';
 export * from './rules/testing/no-ngzone-testing.rule.js';
 export * from './rules/testing/no-zonejs-testing-functions.rule.js';

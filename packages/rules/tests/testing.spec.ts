@@ -1,14 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { makeContext, findCallExpressions } from './helpers.js';
-import { specNoFocusedTestRule } from '../src/rules/testing/spec-no-focused-test.rule.js';
+import { makeContext, findCallExpressions, runDefOnNode } from './helpers.js';
+import { specNoFocusedTestRule } from '../src/shared/testing/spec-no-focused-test/index.js';
 
 const SPEC_PATH = '/src/app.spec.ts';
 const NON_SPEC_PATH = '/src/app.ts';
 
 describe('spec-no-focused-test', () => {
-  it('has correct name and streamType', () => {
-    expect(specNoFocusedTestRule.name).toBe('spec-no-focused-test');
-    expect(specNoFocusedTestRule.streamType).toBe('CallExpression');
+  it('has correct id and streamType', () => {
+    expect(specNoFocusedTestRule.id).toBe('spec-no-focused-test');
+    expect(specNoFocusedTestRule.requirements.streamTypes).toEqual([
+      'CallExpression',
+    ]);
   });
 
   it('flags fdescribe() in a .spec.ts file', () => {
@@ -16,7 +18,7 @@ describe('spec-no-focused-test', () => {
     const ctx = makeContext(source, SPEC_PATH);
     const calls = findCallExpressions(ctx.program, 'fdescribe');
     expect(calls.length).toBeGreaterThan(0);
-    const result = specNoFocusedTestRule.handle(calls[0], ctx);
+    const result = runDefOnNode(specNoFocusedTestRule, calls[0], ctx);
     expect(result).not.toBeNull();
     expect((result as any).ruleName).toBe('spec-no-focused-test');
     expect((result as any).severity).toBe('error');
@@ -28,7 +30,7 @@ describe('spec-no-focused-test', () => {
     const ctx = makeContext(source, SPEC_PATH);
     const calls = findCallExpressions(ctx.program, 'fit');
     expect(calls.length).toBeGreaterThan(0);
-    const result = specNoFocusedTestRule.handle(calls[0], ctx);
+    const result = runDefOnNode(specNoFocusedTestRule, calls[0], ctx);
     expect(result).not.toBeNull();
     expect((result as any).message).toContain('fit');
   });
@@ -38,7 +40,7 @@ describe('spec-no-focused-test', () => {
     const ctx = makeContext(source, SPEC_PATH);
     const calls = findCallExpressions(ctx.program, 'only');
     expect(calls.length).toBeGreaterThan(0);
-    const result = specNoFocusedTestRule.handle(calls[0], ctx);
+    const result = runDefOnNode(specNoFocusedTestRule, calls[0], ctx);
     expect(result).not.toBeNull();
     expect((result as any).message).toContain('describe.only');
   });
@@ -47,7 +49,7 @@ describe('spec-no-focused-test', () => {
     const source = `it.only('focused it', () => {});`;
     const ctx = makeContext(source, SPEC_PATH);
     const calls = findCallExpressions(ctx.program, 'only');
-    const result = specNoFocusedTestRule.handle(calls[0], ctx);
+    const result = runDefOnNode(specNoFocusedTestRule, calls[0], ctx);
     expect(result).not.toBeNull();
     expect((result as any).message).toContain('it.only');
   });
@@ -56,7 +58,7 @@ describe('spec-no-focused-test', () => {
     const source = `test.only('focused test', () => {});`;
     const ctx = makeContext(source, SPEC_PATH);
     const calls = findCallExpressions(ctx.program, 'only');
-    const result = specNoFocusedTestRule.handle(calls[0], ctx);
+    const result = runDefOnNode(specNoFocusedTestRule, calls[0], ctx);
     expect(result).not.toBeNull();
   });
 
@@ -64,7 +66,9 @@ describe('spec-no-focused-test', () => {
     const source = `describe('normal suite', () => { it('a test', () => {}); });`;
     const ctx = makeContext(source, SPEC_PATH);
     const calls = findCallExpressions(ctx.program, 'describe');
-    const results = calls.map((c) => specNoFocusedTestRule.handle(c, ctx));
+    const results = calls.map((c) =>
+      runDefOnNode(specNoFocusedTestRule, c, ctx)
+    );
     expect(results.every((r) => r === null)).toBe(true);
   });
 
@@ -72,16 +76,19 @@ describe('spec-no-focused-test', () => {
     const source = `it('regular test', () => {});`;
     const ctx = makeContext(source, SPEC_PATH);
     const calls = findCallExpressions(ctx.program, 'it');
-    const results = calls.map((c) => specNoFocusedTestRule.handle(c, ctx));
+    const results = calls.map((c) =>
+      runDefOnNode(specNoFocusedTestRule, c, ctx)
+    );
     expect(results.every((r) => r === null)).toBe(true);
   });
 
   it('does NOT flag fdescribe() in a non-spec file', () => {
     const source = `fdescribe('suite', () => {});`;
-
     const ctx = makeContext(source, NON_SPEC_PATH);
     const calls = findCallExpressions(ctx.program, 'fdescribe');
-    const results = calls.map((c) => specNoFocusedTestRule.handle(c, ctx));
+    const results = calls.map((c) =>
+      runDefOnNode(specNoFocusedTestRule, c, ctx)
+    );
     expect(results.every((r) => r === null)).toBe(true);
   });
 
@@ -89,7 +96,7 @@ describe('spec-no-focused-test', () => {
     const source = `fdescribe('suite', () => {});`;
     const ctx = makeContext(source, '/src/app.test.ts');
     const calls = findCallExpressions(ctx.program, 'fdescribe');
-    const result = specNoFocusedTestRule.handle(calls[0], ctx);
+    const result = runDefOnNode(specNoFocusedTestRule, calls[0], ctx);
     expect(result).not.toBeNull();
   });
 
@@ -97,7 +104,7 @@ describe('spec-no-focused-test', () => {
     const source = `fdescribe('suite', () => {});`;
     const ctx = makeContext(source, SPEC_PATH);
     const calls = findCallExpressions(ctx.program, 'fdescribe');
-    const result = specNoFocusedTestRule.handle(calls[0], ctx) as any;
+    const result = runDefOnNode(specNoFocusedTestRule, calls[0], ctx) as any;
     expect(result.line).toBeGreaterThanOrEqual(1);
     expect(result.column).toBeGreaterThanOrEqual(0);
   });
@@ -107,7 +114,7 @@ describe('spec-no-focused-test', () => {
     const ctx = makeContext(source, SPEC_PATH);
     const calls = findCallExpressions(ctx.program, 'xit');
     expect(calls.length).toBeGreaterThan(0);
-    const result = specNoFocusedTestRule.handle(calls[0], ctx);
+    const result = runDefOnNode(specNoFocusedTestRule, calls[0], ctx);
     expect(result).not.toBeNull();
     expect((result as any).message).toContain('xit');
   });
@@ -116,7 +123,7 @@ describe('spec-no-focused-test', () => {
     const source = `xdescribe('skipped suite', () => {});`;
     const ctx = makeContext(source, SPEC_PATH);
     const calls = findCallExpressions(ctx.program, 'xdescribe');
-    const result = specNoFocusedTestRule.handle(calls[0], ctx);
+    const result = runDefOnNode(specNoFocusedTestRule, calls[0], ctx);
     expect(result).not.toBeNull();
     expect((result as any).message).toContain('xdescribe');
   });
@@ -125,7 +132,7 @@ describe('spec-no-focused-test', () => {
     const source = `xtest('skipped test', () => {});`;
     const ctx = makeContext(source, SPEC_PATH);
     const calls = findCallExpressions(ctx.program, 'xtest');
-    const result = specNoFocusedTestRule.handle(calls[0], ctx);
+    const result = runDefOnNode(specNoFocusedTestRule, calls[0], ctx);
     expect(result).not.toBeNull();
     expect((result as any).message).toContain('xtest');
   });
@@ -134,7 +141,7 @@ describe('spec-no-focused-test', () => {
     const source = `xit('skipped', () => {});`;
     const ctx = makeContext(source, SPEC_PATH);
     const calls = findCallExpressions(ctx.program, 'xit');
-    const result = specNoFocusedTestRule.handle(calls[0], ctx) as any;
+    const result = runDefOnNode(specNoFocusedTestRule, calls[0], ctx) as any;
     expect(result.message).toContain('disables');
     expect(result.message).not.toContain('focused');
   });
@@ -144,7 +151,7 @@ describe('spec-no-focused-test', () => {
     const ctx = makeContext(source, SPEC_PATH);
     const calls = findCallExpressions(ctx.program, 'pending');
     expect(calls.length).toBeGreaterThan(0);
-    const result = specNoFocusedTestRule.handle(calls[0], ctx);
+    const result = runDefOnNode(specNoFocusedTestRule, calls[0], ctx);
     expect(result).not.toBeNull();
     expect((result as any).message).toContain('pending');
   });
@@ -153,7 +160,7 @@ describe('spec-no-focused-test', () => {
     const source = `pending();`;
     const ctx = makeContext(source, NON_SPEC_PATH);
     const calls = findCallExpressions(ctx.program, 'pending');
-    const result = specNoFocusedTestRule.handle(calls[0], ctx);
+    const result = runDefOnNode(specNoFocusedTestRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 });

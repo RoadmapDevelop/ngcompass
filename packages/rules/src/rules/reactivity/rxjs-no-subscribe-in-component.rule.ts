@@ -3,9 +3,11 @@ import { CallExpression } from '@ngcompass/ast';
 import { createCallExpressionRule } from '@ngcompass/engine';
 import { RECOMMENDATIONS, CODE_EXAMPLES } from '../../recommendations';
 import {
+  ensureRuleSourceFile,
   findObservableSourceCall,
   getNodeStart,
   getStaticPropertyName,
+  hasManualTeardownInSourceFile,
   hasTeardownInReceiverChain,
   isAngularComponentOrDirectiveFile,
   isLikelyHttpObservable,
@@ -14,7 +16,6 @@ import {
   unwrapNode,
 } from '../../rule-utils';
 import type { AstNode } from '../../models/index.js';
-import { hasManualTeardownInNgOnDestroy } from './rxjs-require-take-until-destroyed.rule.js';
 
 const manualTeardownCache = new WeakMap<RuleContext, boolean>();
 
@@ -22,7 +23,7 @@ function hasManualTeardown(context: RuleContext): boolean {
   const cached = manualTeardownCache.get(context);
   if (cached !== undefined) return cached;
 
-  const result = hasManualTeardownInNgOnDestroy(context);
+  const result = hasManualTeardownInSourceFile(ensureRuleSourceFile(context));
   manualTeardownCache.set(context, result);
   return result;
 }

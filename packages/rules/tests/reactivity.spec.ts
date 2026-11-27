@@ -5,10 +5,11 @@ import {
   makeTypeAwareContext,
   makeTypeAwareAngularClassFixture,
   findCallExpressions,
+  runDefOnNode,
   type TypeAwareFixture,
 } from './helpers.js';
 import { rxjsNoSubscribeInComponentRule } from '../src/rules/reactivity/rxjs-no-subscribe-in-component.rule.js';
-import { rxjsRequireTakeUntilDestroyedRule } from '../src/rules/reactivity/rxjs-require-take-until-destroyed.rule.js';
+import { rxjsRequireTakeUntilDestroyedRule } from '../src/angular/reactivity/rxjs-require-take-until-destroyed/index.js';
 import { rxjsAvoidSubjectRule } from '../src/rules/reactivity/rxjs-avoid-subject-as-event-bus.rule.js';
 import { rxjsPreferToSignalRule } from '../src/rules/reactivity/rxjs-prefer-to-signal-for-template-state.rule.js';
 import { signalAvoidUntrackedRule } from '../src/rules/reactivity/signal-avoid-untracked-overuse.rule.js';
@@ -93,11 +94,13 @@ class C {
 });
 
 describe('rxjs-require-take-until-destroyed', () => {
-  it('has correct name and streamType', () => {
-    expect(rxjsRequireTakeUntilDestroyedRule.name).toBe(
+  it('has correct id and streamType', () => {
+    expect(rxjsRequireTakeUntilDestroyedRule.id).toBe(
       'rxjs-require-takeUntilDestroyed'
     );
-    expect(rxjsRequireTakeUntilDestroyedRule.streamType).toBe('CallExpression');
+    expect(rxjsRequireTakeUntilDestroyedRule.requirements.streamTypes).toEqual([
+      'CallExpression',
+    ]);
   });
 
   it('flags a bare subscribe() in a component without teardown', () => {
@@ -113,7 +116,11 @@ describe('rxjs-require-take-until-destroyed', () => {
     try {
       const calls = findCallExpressions(fx.oxcProgram, 'subscribe');
       expect(calls.length).toBeGreaterThan(0);
-      const result = rxjsRequireTakeUntilDestroyedRule.handle(calls[0], fx.ctx);
+      const result = runDefOnNode(
+        rxjsRequireTakeUntilDestroyedRule,
+        calls[0],
+        fx.ctx
+      );
       expect(result).not.toBeNull();
       expect((result as any).ruleName).toBe('rxjs-require-takeUntilDestroyed');
       expect((result as any).severity).toBe('error');
@@ -126,7 +133,7 @@ describe('rxjs-require-take-until-destroyed', () => {
     const source = `source$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {});`;
     const ctx = makeContext(source, '/src/req-tud-tud-b.component.ts');
     const calls = findCallExpressions(ctx.program, 'subscribe');
-    const result = rxjsRequireTakeUntilDestroyedRule.handle(calls[0], ctx);
+    const result = runDefOnNode(rxjsRequireTakeUntilDestroyedRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 
@@ -134,7 +141,7 @@ describe('rxjs-require-take-until-destroyed', () => {
     const source = `source$.pipe(take(1)).subscribe(() => {});`;
     const ctx = makeContext(source, '/src/req-tud-take1-c.component.ts');
     const calls = findCallExpressions(ctx.program, 'subscribe');
-    const result = rxjsRequireTakeUntilDestroyedRule.handle(calls[0], ctx);
+    const result = runDefOnNode(rxjsRequireTakeUntilDestroyedRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 
@@ -142,7 +149,7 @@ describe('rxjs-require-take-until-destroyed', () => {
     const source = `this.http.get('/api').subscribe((data) => { this.items = data; });`;
     const ctx = makeContext(source, '/src/req-tud-http-d.component.ts');
     const calls = findCallExpressions(ctx.program, 'subscribe');
-    const result = rxjsRequireTakeUntilDestroyedRule.handle(calls[0], ctx);
+    const result = runDefOnNode(rxjsRequireTakeUntilDestroyedRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 
@@ -150,7 +157,7 @@ describe('rxjs-require-take-until-destroyed', () => {
     const source = `obs$.subscribe(() => {});`;
     const ctx = makeContext(source, '/src/req-tud-svc-e.service.ts');
     const calls = findCallExpressions(ctx.program, 'subscribe');
-    const result = rxjsRequireTakeUntilDestroyedRule.handle(calls[0], ctx);
+    const result = runDefOnNode(rxjsRequireTakeUntilDestroyedRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 
@@ -163,7 +170,7 @@ class C {
     const ctx = makeContext(source, '/src/req-tud-manual-f.component.ts');
     const calls = findCallExpressions(ctx.program, 'subscribe');
 
-    const result = rxjsRequireTakeUntilDestroyedRule.handle(calls[0], ctx);
+    const result = runDefOnNode(rxjsRequireTakeUntilDestroyedRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 });

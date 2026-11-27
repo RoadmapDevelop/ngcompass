@@ -32,7 +32,7 @@ import { noDocumentAccessRule } from '../rules/ssr/no-document-access.rule.js';
 import { preferAfterRenderOverAfterViewInitRule } from '../rules/ssr/prefer-after-render-over-after-view-init.rule.js';
 
 import { rxjsNoSubscribeInComponentRule } from '../rules/reactivity/rxjs-no-subscribe-in-component.rule.js';
-import { rxjsRequireTakeUntilDestroyedRule } from '../rules/reactivity/rxjs-require-take-until-destroyed.rule.js';
+import { rxjsRequireTakeUntilDestroyedRule } from '../angular/reactivity/rxjs-require-take-until-destroyed/index.js';
 import { rxjsAvoidSubjectRule } from '../rules/reactivity/rxjs-avoid-subject-as-event-bus.rule.js';
 import { rxjsPreferToSignalRule } from '../rules/reactivity/rxjs-prefer-to-signal-for-template-state.rule.js';
 import { toSignalRequireInitialValueRule } from '../rules/reactivity/to-signal-require-initial-value.rule.js';
@@ -46,11 +46,11 @@ import { signalPreferModelRule } from '../rules/modern-api/signal-prefer-model.r
 import { noViewDecoratorRule } from '../rules/modern-api/no-view-decorator.rule.js';
 import { noContentDecoratorRule } from '../rules/modern-api/no-content-decorator.rule.js';
 
-import { templatePreferControlFlowRule } from '../rules/template/template-prefer-control-flow.rule.js';
+import { templatePreferControlFlowRule } from '../angular/template/template-prefer-control-flow/index.js';
 import { templateNoAsyncPipeDuplicationRule } from '../rules/template/template-no-async-pipe-duplication.rule.js';
 import { templateNoAsyncPipeRule } from '../rules/template/template-no-async-pipe.rule.js';
 
-import { specNoFocusedTestRule } from '../rules/testing/spec-no-focused-test.rule.js';
+import { specNoFocusedTestRule } from '../shared/testing/spec-no-focused-test/index.js';
 import { noDetectChangesTestingRule } from '../rules/testing/no-detectchanges-testing.rule.js';
 import { noNgZoneTestingRule } from '../rules/testing/no-ngzone-testing.rule.js';
 import { noZoneJsTestingFunctionsRule } from '../rules/testing/no-zonejs-testing-functions.rule.js';
@@ -95,7 +95,7 @@ export function registerAllBuiltinRules(registry: RuleRegistry): RuleRegistry {
   register(preferAfterRenderOverAfterViewInitRule, 'ssr');
 
   register(rxjsNoSubscribeInComponentRule, 'reactivity');
-  register(rxjsRequireTakeUntilDestroyedRule, 'reactivity');
+  registry.registerDefinition(rxjsRequireTakeUntilDestroyedRule);
   register(rxjsAvoidSubjectRule, 'reactivity');
   register(rxjsPreferToSignalRule, 'reactivity');
   register(toSignalRequireInitialValueRule, 'reactivity');
@@ -109,11 +109,11 @@ export function registerAllBuiltinRules(registry: RuleRegistry): RuleRegistry {
   register(noViewDecoratorRule, 'modern-api');
   register(noContentDecoratorRule, 'modern-api');
 
-  register(templatePreferControlFlowRule, 'template');
+  registry.registerDefinition(templatePreferControlFlowRule);
   register(templateNoAsyncPipeDuplicationRule, 'template');
   register(templateNoAsyncPipeRule, 'template');
 
-  register(specNoFocusedTestRule, 'testing');
+  registry.registerDefinition(specNoFocusedTestRule);
   register(noDetectChangesTestingRule, 'testing');
   register(noNgZoneTestingRule, 'testing');
   register(noZoneJsTestingFunctionsRule, 'testing');

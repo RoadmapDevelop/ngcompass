@@ -1,15 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { templatePreferControlFlowRule } from '../src/rules/template/template-prefer-control-flow.rule.js';
+import { templatePreferControlFlowRule } from '../src/angular/template/template-prefer-control-flow/index.js';
 import { templateNoAsyncPipeDuplicationRule } from '../src/rules/template/template-no-async-pipe-duplication.rule.js';
 import { templateNoAsyncPipeRule } from '../src/rules/template/template-no-async-pipe.rule.js';
-import { makeContext } from './helpers.js';
+import { makeContext, runDefOnNode } from './helpers.js';
 
 describe('template-prefer-control-flow', () => {
-  it('has correct name and streamType', () => {
-    expect(templatePreferControlFlowRule.name).toBe(
+  it('has correct id and streamType', () => {
+    expect(templatePreferControlFlowRule.id).toBe(
       'template-prefer-control-flow'
     );
-    expect(templatePreferControlFlowRule.streamType).toBe('TemplateAttribute');
+    expect(templatePreferControlFlowRule.requirements.streamTypes).toEqual([
+      'TemplateAttribute',
+    ]);
   });
 
   it('flags *ngIf attribute', () => {
@@ -18,11 +20,11 @@ describe('template-prefer-control-flow', () => {
       name: '*ngIf',
       sourceSpan: { start: 0, end: 5 },
     } as any;
-    const result = templatePreferControlFlowRule.handle(fakeNode, ctx);
+    const result = runDefOnNode(templatePreferControlFlowRule, fakeNode, ctx);
     expect(result).not.toBeNull();
     expect((result as any).ruleName).toBe('template-prefer-control-flow');
     expect((result as any).message).toContain('@if');
-    expect((result as any).severity).toBe('error');
+    expect((result as any).severity).toBe('warn');
   });
 
   it('flags *ngFor attribute', () => {
@@ -31,7 +33,7 @@ describe('template-prefer-control-flow', () => {
       name: '*ngFor',
       sourceSpan: { start: 0, end: 6 },
     } as any;
-    const result = templatePreferControlFlowRule.handle(fakeNode, ctx);
+    const result = runDefOnNode(templatePreferControlFlowRule, fakeNode, ctx);
     expect(result).not.toBeNull();
     expect((result as any).message).toContain('@for');
   });
@@ -42,7 +44,7 @@ describe('template-prefer-control-flow', () => {
       name: '*ngSwitch',
       sourceSpan: { start: 0, end: 9 },
     } as any;
-    const result = templatePreferControlFlowRule.handle(fakeNode, ctx);
+    const result = runDefOnNode(templatePreferControlFlowRule, fakeNode, ctx);
     expect(result).not.toBeNull();
     expect((result as any).message).toContain('@switch');
   });
@@ -53,7 +55,7 @@ describe('template-prefer-control-flow', () => {
       name: '[ngSwitch]',
       sourceSpan: { start: 0, end: 9 },
     } as any;
-    const result = templatePreferControlFlowRule.handle(fakeNode, ctx);
+    const result = runDefOnNode(templatePreferControlFlowRule, fakeNode, ctx);
     expect(result).not.toBeNull();
   });
 
@@ -63,28 +65,32 @@ describe('template-prefer-control-flow', () => {
       name: '*ngSwitchCase',
       sourceSpan: { start: 0, end: 12 },
     } as any;
-    const result = templatePreferControlFlowRule.handle(fakeNode, ctx);
+    const result = runDefOnNode(templatePreferControlFlowRule, fakeNode, ctx);
     expect(result).not.toBeNull();
   });
 
   it('does NOT flag a modern @if element', () => {
     const ctx = makeContext('', '/src/app.component.ts');
     const fakeNode = { name: 'class', sourceSpan: { start: 0, end: 5 } } as any;
-    const result = templatePreferControlFlowRule.handle(fakeNode, ctx);
+    const result = runDefOnNode(templatePreferControlFlowRule, fakeNode, ctx);
     expect(result).toBeNull();
   });
 
   it('does NOT flag arbitrary non-directive attributes', () => {
     const ctx = makeContext('', '/src/app.component.ts');
     const fakeNode = { name: 'id', sourceSpan: { start: 0, end: 2 } } as any;
-    const result = templatePreferControlFlowRule.handle(fakeNode, ctx);
+    const result = runDefOnNode(templatePreferControlFlowRule, fakeNode, ctx);
     expect(result).toBeNull();
   });
 
   it('contains a fix recommendation', () => {
     const ctx = makeContext('', '/src/app.component.ts');
     const fakeNode = { name: '*ngIf', sourceSpan: { start: 0, end: 5 } } as any;
-    const result = templatePreferControlFlowRule.handle(fakeNode, ctx) as any;
+    const result = runDefOnNode(
+      templatePreferControlFlowRule,
+      fakeNode,
+      ctx
+    ) as any;
     expect(result?.fix).toBeDefined();
   });
 });

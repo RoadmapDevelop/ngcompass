@@ -2,11 +2,52 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import ts from 'typescript';
-import { Locator } from '@ngcompass/common';
+import {
+  Locator,
+  diagnosticToRuleFailure,
+  runRuleDefinitionOnNodes,
+  type RuleContext,
+  type RuleDefinition,
+  type RuleFailure,
+} from '@ngcompass/common';
 import { parseTs } from '@ngcompass/ast';
-import { createAngularTypeIndex } from '@ngcompass/engine';
-import type { RuleContext } from '@ngcompass/common';
+import {
+  buildArtifactsFromRuleContext,
+  createAngularTypeIndex,
+} from '@ngcompass/engine';
 import type { Program } from 'oxc-parser';
+
+export function runDefOnNode<TOptions, TNode>(
+  definition: RuleDefinition<TOptions, TNode>,
+  node: TNode,
+  context: RuleContext
+): RuleFailure | RuleFailure[] | null {
+  const artifacts = buildArtifactsFromRuleContext(context);
+  const diagnostics = runRuleDefinitionOnNodes(definition, {
+    filePath: context.filePath,
+    options: (context.options ?? definition.defaultOptions ?? {}) as TOptions,
+    artifacts,
+    nodes: [node],
+  });
+  if (diagnostics.length === 0) return null;
+  const failures = diagnostics.map(diagnosticToRuleFailure);
+  return failures.length === 1 ? failures[0]! : failures;
+}
+
+export function runDefOnNodes<TOptions, TNode>(
+  definition: RuleDefinition<TOptions, TNode>,
+  nodes: readonly TNode[],
+  context: RuleContext
+): RuleFailure[] {
+  const artifacts = buildArtifactsFromRuleContext(context);
+  const diagnostics = runRuleDefinitionOnNodes(definition, {
+    filePath: context.filePath,
+    options: (context.options ?? definition.defaultOptions ?? {}) as TOptions,
+    artifacts,
+    nodes,
+  });
+  return diagnostics.map(diagnosticToRuleFailure);
+}
 
 export function makeContext(
   source: string,

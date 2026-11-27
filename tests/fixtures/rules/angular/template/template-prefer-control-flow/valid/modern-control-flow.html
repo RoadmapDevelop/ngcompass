@@ -1,0 +1,5 @@
+@if (isReady()) {
+  @for (item of items(); track item.id) {
+    <div>{{ item.name }}</div>
+  }
+}

@@ -208,3 +208,42 @@ export function isAngularComponentOrDirectiveFile(
     context.angularTypes
   );
 }
+
+export function hasManualTeardownInSourceFile(
+  sourceFile: ts.SourceFile | undefined
+): boolean {
+  if (!sourceFile) return false;
+
+  for (const statement of sourceFile.statements) {
+    if (!ts.isClassDeclaration(statement)) continue;
+    for (const member of statement.members) {
+      if (!ts.isMethodDeclaration(member)) continue;
+      if (
+        !member.name ||
+        !ts.isIdentifier(member.name) ||
+        member.name.text !== 'ngOnDestroy'
+      ) {
+        continue;
+      }
+      if (!member.body) continue;
+
+      let found = false;
+      const visit = (node: ts.Node): void => {
+        if (found) return;
+        if (
+          ts.isCallExpression(node) &&
+          ts.isPropertyAccessExpression(node.expression) &&
+          node.expression.name.text === 'unsubscribe' &&
+          node.arguments.length === 0
+        ) {
+          found = true;
+          return;
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(member.body);
+      if (found) return true;
+    }
+  }
+  return false;
+}
