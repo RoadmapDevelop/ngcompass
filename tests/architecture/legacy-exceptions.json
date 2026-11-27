@@ -1,11 +1,6 @@
 {
   "oversizedFiles": [],
-  "grabBagFiles": [
-    {
-      "file": "packages/common/src/ast/utils.ts",
-      "targetTicket": "ARC-32"
-    }
-  ],
+  "grabBagFiles": [],
   "forbiddenImports": [],
   "legacyCycles": []
 }

@@ -8,7 +8,7 @@ export * from './rules/index.js';
 export * from './models/index.js';
 export * from './errors.js';
 export * from './result.js';
-export * from './ast/utils.js';
+export * from './ast/source-location-map.js';
 export * from './logger.js';
 export * from './utils/stable-serialize.js';
 export * from './utils/locator.js';
