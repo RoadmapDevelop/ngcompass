@@ -23,3 +23,15 @@ export {
   WorkerSyntaxStrategy,
   type WorkerSyntaxStrategyOptions,
 } from './worker-syntax-strategy.js';
+
+export {
+  computeAdaptiveFileBudget,
+  executeTypeAwareChunkInChildProcess,
+  executeTypeAwareInProcess,
+  resolveChildExecArgv,
+  TypeAwareChildFailure,
+  type TypeAwareChildChunkParams,
+  type TypeAwareChildFactory,
+  type TypeAwareChildFailureReason,
+  type TypeAwareChildProcessLike,
+} from './type-aware-child-runner.js';
