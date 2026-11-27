@@ -6,3 +6,8 @@ export type BatchRuleExecutorFn = (
 ) => ReadonlyArray<RuleResult>;
 
 export type RuleCheckerFn = (ruleName: string) => boolean;
+
+export interface RuleExecutor {
+  readonly executeBatch: BatchRuleExecutorFn;
+  readonly hasRule: RuleCheckerFn;
+}

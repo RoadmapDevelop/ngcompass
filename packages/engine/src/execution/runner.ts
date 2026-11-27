@@ -18,6 +18,7 @@ import type { ExecutionContext } from '../models/index.js';
 import {
   getConfiguredChecker,
   getConfiguredExecutor,
+  type RuleExecutor,
 } from './rule-executor.js';
 
 interface TaskBatch {
@@ -30,9 +31,15 @@ interface TaskBatch {
 export async function executeBatchedTasks(
   tasks: ReadonlyArray<Task>,
   context: ExecutionContext,
-  errorCollector?: InfrastructureErrorCollector
+  errorCollector?: InfrastructureErrorCollector,
+  ruleExecutor?: RuleExecutor
 ): Promise<RuleResult[]> {
   if (tasks.length === 0) return [];
+
+  const activeExecutor: RuleExecutor = ruleExecutor ?? {
+    executeBatch: getConfiguredExecutor(),
+    hasRule: getConfiguredChecker(),
+  };
 
   const filePath = tasks[0].filePath;
   const factory = new RuleContextFactory(context);
@@ -40,7 +47,7 @@ export async function executeBatchedTasks(
   const results: RuleResult[] = [];
 
   for (const task of tasks) {
-    if (!getConfiguredChecker()(task.ruleName)) {
+    if (!activeExecutor.hasRule(task.ruleName)) {
       debug(
         'engine',
         `Skipping task ${task.taskId}: Rule "${task.ruleName}" not registered in engine.`
@@ -78,7 +85,8 @@ export async function executeBatchedTasks(
       tasks,
       filePath,
       factory,
-      errorCollector
+      errorCollector,
+      activeExecutor
     );
     results.push(...batchResults);
   }
@@ -122,7 +130,8 @@ const runBatch = async (
   tasks: ReadonlyArray<Task>,
   filePath: string,
   factory: RuleContextFactory,
-  errorCollector: InfrastructureErrorCollector | undefined
+  errorCollector: InfrastructureErrorCollector | undefined,
+  ruleExecutor: RuleExecutor
 ): Promise<RuleResult[]> => {
   try {
     const batchTaskIdSet = new Set(batch.taskIds);
@@ -135,7 +144,10 @@ const runBatch = async (
       batch.options,
       needsTemplate
     );
-    const batchResults = getConfiguredExecutor()(batch.ruleNames, ruleContext);
+    const batchResults = ruleExecutor.executeBatch(
+      batch.ruleNames,
+      ruleContext
+    );
 
     return mapBatchResults(batch, batchResults);
   } catch (e) {

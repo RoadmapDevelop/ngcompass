@@ -4,6 +4,7 @@ import type {
   ParserOptions,
 } from '@ngcompass/common';
 import type { AnalysisFileProgress } from './progress.js';
+import type { RuleExecutor } from './rule-executor.js';
 
 export interface AnalysisOptions {
   readonly rootDir: string;
@@ -33,6 +34,9 @@ export interface AnalysisOptions {
 
   /** Injected child-process entrypoint path for isolated type-aware execution. */
   readonly typeAwareWorkerPath?: string;
+
+  /** Explicit per-run RuleExecutor instance (eliminates global mutable executor state). */
+  readonly ruleExecutor?: RuleExecutor;
 
   readonly onProgress?: (completed: number, total: number) => void;
 

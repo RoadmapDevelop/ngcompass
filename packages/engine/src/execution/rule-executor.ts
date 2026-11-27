@@ -1,12 +1,21 @@
 import type {
   BatchRuleExecutorFn,
   RuleCheckerFn,
+  RuleExecutor,
 } from '../models/index.js';
+
+export type { RuleExecutor } from '../models/index.js';
+
+export function createRuleExecutor(
+  executeBatch: BatchRuleExecutorFn,
+  hasRule: RuleCheckerFn
+): RuleExecutor {
+  return Object.freeze({ executeBatch, hasRule });
+}
 
 const _unConfiguredMsg =
   '[ngcompass] Rule executor not configured. ' +
-  'Call configureRuleExecutor(executeBatchedNewEngineRules, isNewEngineRule) ' +
-  'before running analysis.';
+  'Pass a RuleExecutor created via createRuleExecutor() to execution APIs.';
 
 let _executor: BatchRuleExecutorFn = () => {
   throw new Error(_unConfiguredMsg);

@@ -58,7 +58,11 @@ export { createAngularTypeIndex } from './context/angular-type-index.js';
 
 export { executeBatchedTasks } from './execution/runner.js';
 
-export { configureRuleExecutor } from './execution/rule-executor.js';
+export {
+  configureRuleExecutor,
+  createRuleExecutor,
+  type RuleExecutor,
+} from './execution/rule-executor.js';
 
 export * from './analysis/analysis-stats.js';
 

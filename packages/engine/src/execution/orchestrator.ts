@@ -32,6 +32,7 @@ import type {
   AnalysisFileProgress,
   AnalysisOptions,
 } from '../models/index.js';
+import type { RuleExecutor } from './rule-executor.js';
 import { executeBatchedTasks } from './runner.js';
 import {
   createTypeAwareAnalysisContext,
@@ -168,7 +169,8 @@ export async function runAnalysis(
           effectiveMaxWorkers,
           undefined,
           options.onFileProgress,
-          options.executionWorkerPath
+          options.executionWorkerPath,
+          options.ruleExecutor
         );
         if (result.ok) {
           executedResults = result.data.results as RuleResult[];
@@ -192,7 +194,8 @@ export async function runAnalysis(
           true,
           undefined,
           notifyProgress,
-          options.onFileProgress
+          options.onFileProgress,
+          options.ruleExecutor
         );
       }
     }
@@ -294,7 +297,8 @@ const executeTasksLocally = async (
   buildProjectContext = true,
   programRootFiles?: ReadonlyArray<string>,
   onDelta?: (delta: number) => void,
-  onFileProgress?: (event: AnalysisFileProgress) => void
+  onFileProgress?: (event: AnalysisFileProgress) => void,
+  ruleExecutor?: RuleExecutor
 ): Promise<RuleResult[]> => {
   const context = useTypeAwareContext
     ? createTypeAwareAnalysisContext(rootDir, files ?? [], parserOptions, {
@@ -327,7 +331,12 @@ const executeTasksLocally = async (
         const filePath = fileTasks[0]?.filePath;
         const fileStart = performance.now();
         try {
-          const batchResults = await executeBatchedTasks(fileTasks, context);
+          const batchResults = await executeBatchedTasks(
+            fileTasks,
+            context,
+            errorCollector,
+            ruleExecutor
+          );
           context.evict(filePath);
           onDelta?.(fileTasks.length);
           if (filePath) {
@@ -700,7 +709,8 @@ const executeTypeAwareChunkInChildProcess = async (
       buildProjectContext,
       programRootFiles,
       undefined,
-      onFileProgress
+      onFileProgress,
+      options.ruleExecutor
     );
   }
 

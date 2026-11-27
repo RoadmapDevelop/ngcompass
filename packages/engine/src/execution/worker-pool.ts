@@ -19,6 +19,7 @@ import { calculateStats } from '../analysis/analysis-stats.js';
 import { MIN_WORKER_COUNT, WORKER_TIMEOUT_MS } from '../constants.js';
 import { buildFileProgress, isWorkerFileProgress } from '../analysis/progress.js';
 import type { AnalysisFileProgress } from '../models/index.js';
+import type { RuleExecutor } from './rule-executor.js';
 import { executeBatchedTasks } from './runner.js';
 
 export async function runAnalysisParallel(
@@ -28,7 +29,8 @@ export async function runAnalysisParallel(
   maxWorkers?: number,
   concurrency?: number,
   onFileProgress?: (event: AnalysisFileProgress) => void,
-  injectedWorkerPath?: string
+  injectedWorkerPath?: string,
+  ruleExecutor?: RuleExecutor
 ): Promise<Result<AnalysisResult>> {
   const { Worker } = await import('node:worker_threads');
 
@@ -46,7 +48,8 @@ export async function runAnalysisParallel(
       rootDir,
       startTime,
       concurrency ?? workerCount,
-      onFileProgress
+      onFileProgress,
+      ruleExecutor
     );
   }
 
@@ -83,7 +86,14 @@ export async function runAnalysisParallel(
       'workers',
       `Worker execution failed, retrying locally with one file batch at a time: ${formatError(e)}`
     );
-    return runLocalFallback(tasks, rootDir, startTime, 1, onFileProgress);
+    return runLocalFallback(
+      tasks,
+      rootDir,
+      startTime,
+      1,
+      onFileProgress,
+      ruleExecutor
+    );
   }
 
   const successful = chunkResults.flat();
@@ -173,7 +183,8 @@ const runLocalFallback = async (
   rootDir: string,
   startTime: number,
   concurrency: number,
-  onFileProgress?: (event: AnalysisFileProgress) => void
+  onFileProgress?: (event: AnalysisFileProgress) => void,
+  ruleExecutor?: RuleExecutor
 ): Promise<Result<AnalysisResult>> => {
   const context = createAnalysisContext(rootDir);
   const limit = pLimit(concurrency);
@@ -184,7 +195,12 @@ const runLocalFallback = async (
       limit(async () => {
         const filePath = fileTasks[0]?.filePath;
         const fileStart = performance.now();
-        const batchResults = await executeBatchedTasks(fileTasks, context);
+        const batchResults = await executeBatchedTasks(
+          fileTasks,
+          context,
+          undefined,
+          ruleExecutor
+        );
         if (filePath) {
           context.evict(filePath);
           onFileProgress?.(
