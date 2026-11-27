@@ -1,6 +1,6 @@
 /**
  * @fileoverview Shared production source scanner and TypeScript AST import extractor
- * for ARC-03 structure and architecture CI gates.
+ * for ARC-03 / ARC-33 single-package structure and architecture CI gates.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -28,12 +28,6 @@ export interface SourceFileRecord {
   readonly packageName: string;
   readonly physicalLines: number;
   readonly imports: readonly ImportReference[];
-}
-
-export interface WorkspacePackageManifest {
-  readonly dirName: string;
-  readonly packageName: string;
-  readonly workspaceDependencies: readonly string[];
 }
 
 export interface OversizedFileException {
@@ -69,35 +63,29 @@ export function toPosixPath(value: string): string {
   return value.split(path.sep).join('/');
 }
 
-function getSourceRoots(): ReadonlyArray<{
-  readonly packageName: string;
-  readonly srcDir: string;
-}> {
-  const roots: { packageName: string; srcDir: string }[] = [];
-
-  const packagesDir = path.join(REPO_ROOT, 'packages');
-  if (existsSync(packagesDir)) {
-    for (const entry of readdirSync(packagesDir, { withFileTypes: true })) {
-      if (!entry.isDirectory() || EXCLUDED_DIRS.has(entry.name)) continue;
-      const srcDir = path.join(packagesDir, entry.name, 'src');
-      if (existsSync(srcDir)) {
-        roots.push({ packageName: entry.name, srcDir });
-      }
-    }
+/**
+ * Resolves the canonical single-package module name for a repo-relative `src/` path.
+ * - `src/frameworks/<adapter>/...` -> `frameworks/<adapter>`
+ * - `src/<module>/...` -> `<module>`
+ * - `src/<file>.ts` -> `root`
+ */
+export function resolveModuleName(relativePath: string): string {
+  const normalized = toPosixPath(relativePath);
+  if (!normalized.startsWith('src/')) return 'unknown';
+  const segments = normalized.slice('src/'.length).split('/');
+  if (segments.length <= 1) return 'root';
+  if (segments[0] === 'frameworks' && segments.length >= 3) {
+    return `frameworks/${segments[1]}`;
   }
+  return segments[0] ?? 'root';
+}
 
-  const rootSrc = path.join(REPO_ROOT, 'src');
-  if (existsSync(rootSrc)) {
-    for (const entry of readdirSync(rootSrc, { withFileTypes: true })) {
-      if (!entry.isDirectory() || EXCLUDED_DIRS.has(entry.name)) continue;
-      roots.push({
-        packageName: entry.name,
-        srcDir: path.join(rootSrc, entry.name),
-      });
-    }
-  }
-
-  return roots.sort((a, b) => a.packageName.localeCompare(b.packageName));
+/**
+ * Returns the canonical public barrel path for a given module name.
+ */
+export function getModuleEntryPoint(moduleName: string): string {
+  if (moduleName === 'root') return 'src/index.ts';
+  return `src/${moduleName}/index.ts`;
 }
 
 function extractImportsFromSource(
@@ -165,85 +153,50 @@ function walkDirectory(
 }
 
 /**
- * Collects all handwritten production TypeScript files across packages/<pkg>/src and root src/.
+ * Collects all handwritten production TypeScript files under root `src/`.
  */
 export function collectProductionSourceFiles(): readonly SourceFileRecord[] {
   const files: SourceFileRecord[] = [];
+  const rootSrc = path.join(REPO_ROOT, 'src');
+  if (!existsSync(rootSrc)) return files;
 
-  for (const { packageName, srcDir } of getSourceRoots()) {
-    walkDirectory(srcDir, (fullPath, fileName) => {
-      if (!fileName.endsWith('.ts') || fileName.endsWith('.d.ts')) return;
-      const content = readFileSync(fullPath, 'utf8');
-      const relativePath = toPosixPath(path.relative(REPO_ROOT, fullPath));
-      files.push({
-        absolutePath: fullPath,
-        relativePath,
-        fileName,
-        packageName,
-        physicalLines: content.split(/\r?\n/).length,
-        imports: extractImportsFromSource(fullPath, content),
-      });
+  walkDirectory(rootSrc, (fullPath, fileName) => {
+    if (!fileName.endsWith('.ts') || fileName.endsWith('.d.ts')) return;
+    const content = readFileSync(fullPath, 'utf8');
+    const relativePath = toPosixPath(path.relative(REPO_ROOT, fullPath));
+    files.push({
+      absolutePath: fullPath,
+      relativePath,
+      fileName,
+      packageName: resolveModuleName(relativePath),
+      physicalLines: content.split(/\r?\n/).length,
+      imports: extractImportsFromSource(fullPath, content),
     });
-  }
+  });
 
   return files.sort((a, b) => a.relativePath.localeCompare(b.relativePath));
 }
 
 /**
- * Collects all directory paths inside production source roots for structural checks.
+ * Collects all directory paths inside production `src/` for structural checks.
  */
 export function collectProductionDirectories(): readonly string[] {
   const dirs: string[] = [];
-  for (const { srcDir } of getSourceRoots()) {
-    walkDirectory(
-      srcDir,
-      () => undefined,
-      (fullPath) => {
-        dirs.push(toPosixPath(path.relative(REPO_ROOT, fullPath)));
-      }
-    );
-  }
+  const rootSrc = path.join(REPO_ROOT, 'src');
+  if (!existsSync(rootSrc)) return dirs;
+
+  walkDirectory(
+    rootSrc,
+    () => undefined,
+    (fullPath) => {
+      dirs.push(toPosixPath(path.relative(REPO_ROOT, fullPath)));
+    }
+  );
   return dirs.sort();
 }
 
 /**
- * Reads workspace package manifests under packages/<pkg>/package.json.
- */
-export function loadWorkspacePackageManifests(): readonly WorkspacePackageManifest[] {
-  const packagesDir = path.join(REPO_ROOT, 'packages');
-  if (!existsSync(packagesDir)) return [];
-
-  const manifests: WorkspacePackageManifest[] = [];
-  for (const entry of readdirSync(packagesDir, { withFileTypes: true })) {
-    if (!entry.isDirectory() || EXCLUDED_DIRS.has(entry.name)) continue;
-    const pkgJsonPath = path.join(packagesDir, entry.name, 'package.json');
-    if (!existsSync(pkgJsonPath)) continue;
-
-    const raw = JSON.parse(readFileSync(pkgJsonPath, 'utf8')) as {
-      name?: string;
-      dependencies?: Record<string, string>;
-      peerDependencies?: Record<string, string>;
-    };
-    const deps = new Set<string>();
-    for (const group of [raw.dependencies, raw.peerDependencies]) {
-      if (!group) continue;
-      for (const dep of Object.keys(group)) {
-        if (dep.startsWith('@ngcompass/')) deps.add(dep);
-      }
-    }
-
-    manifests.push({
-      dirName: entry.name,
-      packageName: raw.name ?? `@ngcompass/${entry.name}`,
-      workspaceDependencies: [...deps].sort(),
-    });
-  }
-
-  return manifests.sort((a, b) => a.dirName.localeCompare(b.dirName));
-}
-
-/**
- * Loads the shrinking legacy exception manifest for ARC-03 checks.
+ * Loads the legacy exception manifest for ARC-03 checks (target: all arrays empty).
  */
 export function loadLegacyExceptions(): LegacyExceptionsManifest {
   const raw = readFileSync(LEGACY_EXCEPTIONS_PATH, 'utf8');

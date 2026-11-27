@@ -1,6 +1,6 @@
 /**
- * @fileoverview Allowed Dependency Matrix rules for ARC-03 boundary enforcement,
- * derived from docs/initiative/redesign/folder-structure.md §4.
+ * @fileoverview Single-package Allowed Dependency Matrix rules for ARC-03 / ARC-33
+ * boundary enforcement, derived from docs/initiative/redesign/folder-structure.md §4.
  */
 
 export const FS_SPECIFIERS: ReadonlySet<string> = new Set([
@@ -10,150 +10,127 @@ export const FS_SPECIFIERS: ReadonlySet<string> = new Set([
   'node:fs/promises',
 ]);
 
-export interface PackageBoundaryRule {
-  readonly forbiddenPackages: ReadonlySet<string>;
+export interface ModuleBoundaryRule {
+  readonly allowedModules: ReadonlySet<string>;
   readonly forbidFs: boolean;
   readonly forbidAngular: boolean;
+  readonly forbidConsole?: boolean;
 }
 
-export const PACKAGE_BOUNDARY_RULES: Readonly<
-  Record<string, PackageBoundaryRule>
+export const MODULE_BOUNDARY_RULES: Readonly<
+  Record<string, ModuleBoundaryRule>
 > = {
-  common: {
-    forbiddenPackages: new Set([
-      '@ngcompass/ast',
-      '@ngcompass/baseline',
-      '@ngcompass/cache',
-      '@ngcompass/cli',
-      '@ngcompass/config',
-      '@ngcompass/engine',
-      '@ngcompass/planner',
-      '@ngcompass/reporters',
-      '@ngcompass/rules',
-      '@ngcompass/scanner',
-    ]),
-    forbidFs: true,
-    forbidAngular: true,
-  },
   core: {
-    forbiddenPackages: new Set(['@ngcompass/']),
+    allowedModules: new Set(),
     forbidFs: true,
     forbidAngular: true,
   },
-  ast: {
-    forbiddenPackages: new Set([
-      '@ngcompass/baseline',
-      '@ngcompass/cache',
-      '@ngcompass/cli',
-      '@ngcompass/config',
-      '@ngcompass/engine',
-      '@ngcompass/planner',
-      '@ngcompass/reporters',
-      '@ngcompass/rules',
-      '@ngcompass/scanner',
-    ]),
-    forbidFs: false,
-    forbidAngular: false,
-  },
-  scanner: {
-    forbiddenPackages: new Set([
-      '@ngcompass/cli',
-      '@ngcompass/engine',
-      '@ngcompass/planner',
-      '@ngcompass/reporters',
-      '@ngcompass/rules',
-    ]),
-    forbidFs: false,
+  languages: {
+    allowedModules: new Set(['core']),
+    forbidFs: true,
     forbidAngular: true,
   },
-  cache: {
-    forbiddenPackages: new Set([
-      '@ngcompass/cli',
-      '@ngcompass/engine',
-      '@ngcompass/planner',
-      '@ngcompass/reporters',
-      '@ngcompass/rules',
-    ]),
-    forbidFs: false,
-    forbidAngular: true,
-  },
-  baseline: {
-    forbiddenPackages: new Set([
-      '@ngcompass/cache',
-      '@ngcompass/cli',
-      '@ngcompass/engine',
-      '@ngcompass/planner',
-      '@ngcompass/reporters',
-      '@ngcompass/rules',
-    ]),
-    forbidFs: false,
-    forbidAngular: true,
-  },
-  config: {
-    forbiddenPackages: new Set([
-      '@ngcompass/cli',
-      '@ngcompass/engine',
-      '@ngcompass/planner',
-      '@ngcompass/reporters',
-    ]),
-    forbidFs: false,
-    forbidAngular: true,
-  },
-  planner: {
-    forbiddenPackages: new Set([
-      '@ngcompass/cli',
-      '@ngcompass/engine',
-      '@ngcompass/reporters',
-      '@ngcompass/rules',
-    ]),
+  'frameworks/angular': {
+    allowedModules: new Set(['core', 'languages']),
     forbidFs: true,
     forbidAngular: false,
   },
-  engine: {
-    forbiddenPackages: new Set([
-      '@ngcompass/cli',
-      '@ngcompass/reporters',
-      '@ngcompass/rules',
-    ]),
+  analysis: {
+    allowedModules: new Set(['core', 'languages']),
     forbidFs: true,
-    forbidAngular: false,
+    forbidAngular: true,
   },
   rules: {
-    forbiddenPackages: new Set([
-      '@ngcompass/baseline',
-      '@ngcompass/cache',
-      '@ngcompass/cli',
-      '@ngcompass/config',
-      '@ngcompass/engine',
-      '@ngcompass/planner',
-      '@ngcompass/reporters',
-      '@ngcompass/scanner',
+    allowedModules: new Set(['core', 'languages', 'frameworks/angular']),
+    forbidFs: true,
+    forbidAngular: false,
+    forbidConsole: true,
+  },
+  infrastructure: {
+    allowedModules: new Set(['core', 'analysis']),
+    forbidFs: false,
+    forbidAngular: true,
+  },
+  reporters: {
+    allowedModules: new Set(['core']),
+    forbidFs: true,
+    forbidAngular: true,
+  },
+  integrations: {
+    allowedModules: new Set(['core']),
+    forbidFs: true,
+    forbidAngular: true,
+  },
+  application: {
+    allowedModules: new Set([
+      'core',
+      'analysis',
+      'languages',
+      'frameworks/angular',
+      'rules',
+      'infrastructure',
+      'reporters',
+      'integrations',
+    ]),
+    forbidFs: false,
+    forbidAngular: false,
+  },
+  cli: {
+    allowedModules: new Set([
+      'application',
+      'core',
+      'reporters',
+      'infrastructure',
+    ]),
+    forbidFs: false,
+    forbidAngular: true,
+  },
+  testing: {
+    allowedModules: new Set([
+      'core',
+      'analysis',
+      'languages',
+      'frameworks/angular',
+      'application',
     ]),
     forbidFs: true,
     forbidAngular: false,
   },
-  reporters: {
-    forbiddenPackages: new Set([
-      '@ngcompass/cache',
-      '@ngcompass/cli',
-      '@ngcompass/engine',
-      '@ngcompass/planner',
-      '@ngcompass/rules',
-      '@ngcompass/scanner',
+  root: {
+    allowedModules: new Set([
+      'core',
+      'analysis',
+      'languages',
+      'frameworks/angular',
+      'rules',
+      'infrastructure',
+      'reporters',
+      'integrations',
+      'application',
+      'cli',
+      'testing',
     ]),
     forbidFs: true,
     forbidAngular: true,
   },
 };
 
-export function isForbiddenSpecifier(
-  rule: PackageBoundaryRule,
+export function isForbiddenExternalSpecifier(
+  rule: ModuleBoundaryRule,
   specifier: string
 ): boolean {
+  if (specifier.startsWith('@ngcompass/')) return true;
   if (rule.forbidFs && FS_SPECIFIERS.has(specifier)) return true;
   if (rule.forbidAngular && specifier.startsWith('@angular/')) return true;
-  for (const pkg of rule.forbiddenPackages) {
-    if (specifier === pkg || specifier.startsWith(`${pkg}/`)) return true;
-  }
   return false;
+}
+
+export function isAllowedModuleDependency(
+  fromModule: string,
+  toModule: string
+): boolean {
+  if (fromModule === toModule) return true;
+  const rule = MODULE_BOUNDARY_RULES[fromModule];
+  if (!rule) return false;
+  return rule.allowedModules.has(toModule);
 }

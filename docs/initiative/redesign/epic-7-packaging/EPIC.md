@@ -24,7 +24,7 @@ Users install one `ngcompass` npm package with one coordinated version, all inte
 | --- | --- | :---: | :---: | --- | :---: |
 | [`ARC-31`](./ARC-31-decompose-remaining-oversized-reporters-and-cli.md) | Decompose remaining >300-line reporter and CLI files | `M` | P1 | `ARC-30` | Done |
 | [`ARC-32`](./ARC-32-scaffold-unified-ngcompass-package-layout.md) | Scaffold unified ngcompass package structure and subpath exports | `M` | P1 | `ARC-31` | Done |
-| [`ARC-33`](./ARC-33-migrate-internal-modules-and-enforce-boundaries.md) | Move internal modules & tests into single package and enforce deep-import rules | `L` | P1 | `ARC-32` | Todo |
+| [`ARC-33`](./ARC-33-migrate-internal-modules-and-enforce-boundaries.md) | Move internal modules & tests into single package and enforce deep-import rules | `L` | P1 | `ARC-32` | Done |
 | [`ARC-34`](./ARC-34-unify-build-and-single-version-release-pipeline.md) | Unify build, smoke validation, and single-version npm release pipeline | `M` | P1 | `ARC-33` | Todo |
 
 ## Epic Verification Checklist

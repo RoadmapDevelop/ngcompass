@@ -1,20 +1,24 @@
 /**
- * @fileoverview Automated dependency-cycle and forbidden-import CI gates for ARC-03.
+ * @fileoverview Automated dependency-cycle, module-boundary, and deep-import CI gates
+ * for ARC-03 / ARC-33 single-package modular monolith enforcement.
  *
- * Enforces the Allowed Dependency Matrix in docs/initiative/redesign/folder-structure.md
- * with an explicit shrinking allowlist in legacy-exceptions.json for known pre-redesign leaks.
+ * Enforces the Allowed Dependency Matrix in docs/initiative/redesign/folder-structure.md §4.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import {
-  PACKAGE_BOUNDARY_RULES,
-  isForbiddenSpecifier,
+  MODULE_BOUNDARY_RULES,
+  isAllowedModuleDependency,
+  isForbiddenExternalSpecifier,
 } from './boundary-matrix.js';
 import {
+  REPO_ROOT,
   collectProductionSourceFiles,
+  getModuleEntryPoint,
   loadLegacyExceptions,
-  loadWorkspacePackageManifests,
+  resolveModuleName,
   toPosixPath,
   type SourceFileRecord,
 } from './source-scanner.js';
@@ -67,22 +71,32 @@ function resolveRelativeImport(
   return candidates.find((candidate) => knownFiles.has(candidate));
 }
 
-describe('ARC-03 Dependency & Boundary Gates', () => {
+describe('ARC-03 / ARC-33 Single-Package Dependency & Boundary Gates', () => {
   const sourceFiles = collectProductionSourceFiles();
-  const manifests = loadWorkspacePackageManifests();
+  const knownFiles = new Set(sourceFiles.map((f) => f.relativePath));
   const exceptions = loadLegacyExceptions();
 
-  it('has zero circular dependencies across workspace packages', () => {
-    const graph = new Map<string, readonly string[]>(
-      manifests.map((m) => [m.packageName, m.workspaceDependencies])
-    );
-    expect(findCycles(graph)).toEqual([]);
+  it('has retired the legacy packages/ workspace directory', () => {
+    expect(existsSync(path.join(REPO_ROOT, 'packages'))).toBe(false);
+    expect(existsSync(path.join(REPO_ROOT, 'pnpm-workspace.yaml'))).toBe(false);
   });
 
-  it('blocks new circular TypeScript imports within packages and shrinks legacy cycles', () => {
-    const knownFiles = new Set(sourceFiles.map((f) => f.relativePath));
-    const graph = new Map<string, string[]>();
+  it('maintains zero legacy exceptions across all architecture guardrails', () => {
+    expect(exceptions.oversizedFiles).toEqual([]);
+    expect(exceptions.grabBagFiles).toEqual([]);
+    expect(exceptions.forbiddenImports).toEqual([]);
+    expect(exceptions.legacyCycles).toEqual([]);
+  });
 
+  it('maps every production src/ file to a declared boundary module', () => {
+    const undeclared = sourceFiles
+      .filter((file) => !(file.packageName in MODULE_BOUNDARY_RULES))
+      .map((file) => `${file.relativePath} -> "${file.packageName}"`);
+    expect(undeclared).toEqual([]);
+  });
+
+  it('has zero circular TypeScript imports across src/', () => {
+    const graph = new Map<string, string[]>();
     for (const file of sourceFiles) {
       const targets: string[] = [];
       for (const ref of file.imports) {
@@ -92,38 +106,46 @@ describe('ARC-03 Dependency & Boundary Gates', () => {
       graph.set(file.relativePath, targets);
     }
 
-    const allowedCycles = new Set(exceptions.legacyCycles.map((e) => e.cycle));
-    const found = findCycles(graph);
-    const foundSet = new Set(found);
-    const violations: string[] = [];
-
-    for (const cycle of found) {
-      if (!allowedCycles.has(cycle)) {
-        violations.push(`New circular import detected: ${cycle}`);
-      }
-    }
-    for (const entry of exceptions.legacyCycles) {
-      if (!foundSet.has(entry.cycle)) {
-        violations.push(
-          `Stale legacyCycles entry "${entry.cycle}"; remove it from legacy-exceptions.json (${entry.targetTicket}).`
-        );
-      }
-    }
-
-    expect(violations).toEqual([]);
+    expect(findCycles(graph)).toEqual([]);
   });
 
-  it('forbids cross-package deep imports into internal src/ or dist/ paths', () => {
+  it('has zero circular dependencies across top-level src/ modules', () => {
+    const moduleEdges = new Map<string, Set<string>>();
+    for (const file of sourceFiles) {
+      let edges = moduleEdges.get(file.packageName);
+      if (!edges) {
+        edges = new Set<string>();
+        moduleEdges.set(file.packageName, edges);
+      }
+      for (const ref of file.imports) {
+        const resolved = resolveRelativeImport(file, ref.specifier, knownFiles);
+        if (!resolved) continue;
+        const targetModule = resolveModuleName(resolved);
+        if (targetModule !== file.packageName) {
+          edges.add(targetModule);
+        }
+      }
+    }
+
+    const graph = new Map<string, readonly string[]>(
+      [...moduleEdges.entries()].map(([mod, deps]) => [mod, [...deps].sort()])
+    );
+    expect(findCycles(graph)).toEqual([]);
+  });
+
+  it('forbids cross-module deep imports (must import target module public index.ts)', () => {
     const violations: string[] = [];
     for (const file of sourceFiles) {
       for (const ref of file.imports) {
-        if (
-          /^@ngcompass\/[^/]+\/(src|dist)\//.test(ref.specifier) ||
-          (ref.specifier.startsWith('..') &&
-            ref.specifier.includes('/packages/'))
-        ) {
+        const resolved = resolveRelativeImport(file, ref.specifier, knownFiles);
+        if (!resolved) continue;
+        const targetModule = resolveModuleName(resolved);
+        if (targetModule === file.packageName) continue;
+
+        const expectedEntry = getModuleEntryPoint(targetModule);
+        if (resolved !== expectedEntry) {
           violations.push(
-            `${file.relativePath} deep-imports "${ref.specifier}"; import only package public entry points.`
+            `${file.relativePath} (${file.packageName}) deep-imports "${ref.specifier}" -> ${resolved}; import "${expectedEntry}" instead.`
           );
         }
       }
@@ -131,52 +153,83 @@ describe('ARC-03 Dependency & Boundary Gates', () => {
     expect(violations).toEqual([]);
   });
 
-  it('enforces the Allowed Dependency Matrix and keeps legacy boundary leaks shrinking', () => {
-    const allowlist = new Map(
-      exceptions.forbiddenImports.map((entry) => [
-        `${entry.file}|${entry.specifier}`,
-        entry,
-      ])
-    );
-    const matchedAllowlist = new Set<string>();
+  it('enforces the Allowed Dependency Matrix for internal modules and external specifiers', () => {
     const violations: string[] = [];
 
     for (const file of sourceFiles) {
-      const rule = PACKAGE_BOUNDARY_RULES[file.packageName];
+      const rule = MODULE_BOUNDARY_RULES[file.packageName];
       if (!rule) continue;
 
       for (const ref of file.imports) {
-        if (!isForbiddenSpecifier(rule, ref.specifier)) continue;
-        const key = `${file.relativePath}|${ref.specifier}`;
-        if (allowlist.has(key)) {
-          matchedAllowlist.add(key);
-        } else {
+        const resolved = resolveRelativeImport(file, ref.specifier, knownFiles);
+        if (resolved) {
+          const targetModule = resolveModuleName(resolved);
+          if (!isAllowedModuleDependency(file.packageName, targetModule)) {
+            violations.push(
+              `${file.relativePath} (${file.packageName}) imports forbidden module "${targetModule}" via "${ref.specifier}".`
+            );
+          }
+          continue;
+        }
+
+        if (isForbiddenExternalSpecifier(rule, ref.specifier)) {
           violations.push(
-            `${file.relativePath} (${file.packageName}) has forbidden import "${ref.specifier}".`
+            `${file.relativePath} (${file.packageName}) has forbidden external import "${ref.specifier}".`
           );
         }
-      }
-    }
-
-    for (const [key, entry] of allowlist) {
-      if (!matchedAllowlist.has(key)) {
-        violations.push(
-          `Stale forbiddenImports entry (${entry.file} -> ${entry.specifier}); remove it from legacy-exceptions.json (${entry.targetTicket}).`
-        );
       }
     }
 
     expect(violations).toEqual([]);
   });
 
-  it('permanently bans static or dynamic @ngcompass/rules string references inside engine (ARC-11)', () => {
+  it('forbids direct console.* usage inside src/rules/', () => {
     const violations: string[] = [];
     for (const file of sourceFiles) {
-      if (file.packageName !== 'engine') continue;
+      const rule = MODULE_BOUNDARY_RULES[file.packageName];
+      if (!rule?.forbidConsole) continue;
       const content = readFileSync(file.absolutePath, 'utf8');
-      if (content.includes('@ngcompass/rules')) {
+      const sourceFile = ts.createSourceFile(
+        file.absolutePath,
+        content,
+        ts.ScriptTarget.Latest,
+        true
+      );
+      let hasConsoleCall = false;
+      const visit = (node: ts.Node): void => {
+        if (hasConsoleCall) return;
+        if (
+          ts.isCallExpression(node) &&
+          ts.isPropertyAccessExpression(node.expression) &&
+          ts.isIdentifier(node.expression.expression) &&
+          node.expression.expression.text === 'console'
+        ) {
+          hasConsoleCall = true;
+          return;
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(sourceFile);
+      if (hasConsoleCall) {
         violations.push(
-          `${file.relativePath} references "@ngcompass/rules"; engine must stay decoupled from built-in rules.`
+          `${file.relativePath} calls console.*; rules must be pure and report via context.report().`
+        );
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it('permanently bans @ngcompass/rules or Angular framework references inside src/analysis/', () => {
+    const violations: string[] = [];
+    for (const file of sourceFiles) {
+      if (file.packageName !== 'analysis') continue;
+      const content = readFileSync(file.absolutePath, 'utf8');
+      if (
+        content.includes('@ngcompass/rules') ||
+        content.includes('frameworks/angular')
+      ) {
+        violations.push(
+          `${file.relativePath} references rules or frameworks/angular; analysis must remain framework-neutral.`
         );
       }
     }
