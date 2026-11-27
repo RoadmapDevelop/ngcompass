@@ -178,12 +178,15 @@ export { analyzeFileUnitGraph } from './visualize/file-unit-analyzer.js';
 
 
 export {
+  ARTIFACT_CACHE_SCHEMA_VERSION,
+  buildVersionedArtifactCacheKey,
   createAnalysisArtifactStore,
   createArtifactDependencyTracker,
   createArtifactMetricsCollector,
   buildArtifactKey,
   normalizeArtifactSubject,
   deriveArtifactContentHash,
+  type ArtifactCacheKeyInputs,
   type CreateAnalysisArtifactStoreOptions,
   type ArtifactDependencyTracker,
   type ArtifactMetricsCollector,

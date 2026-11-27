@@ -151,6 +151,14 @@ export const calculateTaskId = (
   if (ctx) {
     parts.push(ctx.toolVersion);
     parts.push(ctx.ruleRegistryHash);
+    if (ctx.parserVersion) parts.push(`parser:${ctx.parserVersion}`);
+    if (ctx.frameworkAdapterId) parts.push(`adapter:${ctx.frameworkAdapterId}`);
+    if (ctx.frameworkAdapterVersion) {
+      parts.push(`adapterVersion:${ctx.frameworkAdapterVersion}`);
+    }
+    if (ctx.projectConfigHash) {
+      parts.push(`projectConfig:${ctx.projectConfigHash}`);
+    }
   }
   parts.push(ruleName);
   parts.push(inputs.typescript.path);
@@ -198,6 +206,14 @@ export const calculateGlobalHash = async (
     parts.push(`parser:${ctx.parserVersion}`);
     parts.push(`registry:${ctx.ruleRegistryHash}`);
     parts.push(`platform:${ctx.platform}`);
+    if (ctx.frameworkAdapterId) parts.push(`adapter:${ctx.frameworkAdapterId}`);
+    if (ctx.frameworkAdapterVersion) {
+      parts.push(`adapterVersion:${ctx.frameworkAdapterVersion}`);
+    }
+    if (ctx.projectId) parts.push(`project:${ctx.projectId}`);
+    if (ctx.projectConfigHash) {
+      parts.push(`projectConfig:${ctx.projectConfigHash}`);
+    }
   }
 
   return computeHash(parts.join('||'));

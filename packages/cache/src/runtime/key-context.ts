@@ -5,7 +5,7 @@ import {
   stableSerialize,
 } from '@ngcompass/common';
 import { computeHash } from '../hashing.js';
-import type { CacheKeyContext } from '../models/index.js';
+import type { CacheKeyContext, CacheKeyContextOptions } from '../models/index.js';
 
 const resolveParserVersion = (): string => {
   try {
@@ -18,7 +18,8 @@ const resolveParserVersion = (): string => {
 };
 
 export const buildCacheKeyContext = (
-  ruleNames: ReadonlyArray<string>
+  ruleNames: ReadonlyArray<string>,
+  options: CacheKeyContextOptions = {}
 ): CacheKeyContext => {
   const sortedNames = [...ruleNames].sort();
   const ruleRegistryHash = computeHash(stableSerialize(sortedNames));
@@ -27,16 +28,42 @@ export const buildCacheKeyContext = (
     toolVersion: PACKAGE_VERSION,
     schemaVersion: CACHE_VERSION,
     ruleRegistryHash,
-    parserVersion: resolveParserVersion(),
+    parserVersion: options.parserVersion ?? resolveParserVersion(),
     platform: process.platform,
+    ...(options.frameworkAdapterId !== undefined
+      ? { frameworkAdapterId: options.frameworkAdapterId }
+      : {}),
+    ...(options.frameworkAdapterVersion !== undefined
+      ? { frameworkAdapterVersion: options.frameworkAdapterVersion }
+      : {}),
+    ...(options.projectId !== undefined
+      ? { projectId: options.projectId }
+      : {}),
+    ...(options.projectConfigHash !== undefined
+      ? { projectConfigHash: options.projectConfigHash }
+      : {}),
   });
 };
 
-export const serializeCacheKeyContext = (ctx: CacheKeyContext): string =>
-  [
+export const serializeCacheKeyContext = (ctx: CacheKeyContext): string => {
+  const base = [
     ctx.toolVersion,
     ctx.schemaVersion,
     ctx.parserVersion,
     ctx.ruleRegistryHash,
     ctx.platform,
-  ].join('::');
+  ];
+  if (ctx.frameworkAdapterId !== undefined) {
+    base.push(`adapter:${ctx.frameworkAdapterId}`);
+  }
+  if (ctx.frameworkAdapterVersion !== undefined) {
+    base.push(`adapterVersion:${ctx.frameworkAdapterVersion}`);
+  }
+  if (ctx.projectId !== undefined) {
+    base.push(`project:${ctx.projectId}`);
+  }
+  if (ctx.projectConfigHash !== undefined) {
+    base.push(`config:${ctx.projectConfigHash}`);
+  }
+  return base.join('::');
+};
