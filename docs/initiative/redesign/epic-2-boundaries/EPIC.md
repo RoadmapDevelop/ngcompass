@@ -1,7 +1,7 @@
 # Epic 2 — Dependency Direction & First-Party Angular Adapter
 
 - **Phase:** Phase 2
-- **Status:** In Progress
+- **Status:** Done
 - **Estimated Effort:** 5–7 dev-days (2–3 days AI-assisted)
 - **Parent Initiative:** [NgCompass Architecture Redesign](../README.md)
 - **Standards:** [GUIDELINES.md](../../../../GUIDELINES.md) · [architecture-redesign.md](../../architecture-redesign.md)
@@ -26,13 +26,13 @@ The analysis kernel executes a supplied test rule through a fake `FrameworkAdapt
 | [`ARC-09`](./ARC-09-extract-angular-template-and-semantic-providers.md) | Extract Angular template AST and type-checker providers behind angularAdapter | `M` | P0 | `ARC-08` | Done |
 | [`ARC-10`](./ARC-10-cli-composition-root.md) | Build explicit CLI composition root (createNgCompass) | `M` | P0 | `ARC-06`, `ARC-08`, `ARC-09` | Done |
 | [`ARC-11`](./ARC-11-decouple-engine-and-rules-workers.md) | Sever engine-to-rules runtime worker coupling and move workers out of rules | `M` | P0 | `ARC-10` | Done |
-| [`ARC-12`](./ARC-12-fake-framework-adapter-architecture-test.md) | End-to-end fake FrameworkAdapter architecture test | `S` | P0 | `ARC-11` | Todo |
+| [`ARC-12`](./ARC-12-fake-framework-adapter-architecture-test.md) | End-to-end fake FrameworkAdapter architecture test | `S` | P0 | `ARC-11` | Done |
 
 ## Epic Verification Checklist
 
-- [ ] All child tickets merged and passing `pnpm build`, `pnpm typecheck`, and `pnpm test`.
-- [ ] Golden functional parity suite (`ARC-01`) passes with zero unintended diagnostic, CLI, JSON, SARIF, or exit-code diffs.
-- [ ] Performance & memory benchmarks (`ARC-02`) show no unapproved regressions.
-- [ ] Architecture & 300-line structure checks (`ARC-03`) pass.
-- [ ] Epic Exit Criterion verified.
+- [x] All child tickets merged and passing `pnpm build`, `pnpm typecheck`, and `pnpm test`.
+- [x] Golden functional parity suite (`ARC-01`) passes with zero unintended diagnostic, CLI, JSON, SARIF, or exit-code diffs.
+- [x] Performance & memory benchmarks (`ARC-02`) show no unapproved regressions.
+- [x] Architecture & 300-line structure checks (`ARC-03`) pass.
+- [x] Epic Exit Criterion verified.
 
