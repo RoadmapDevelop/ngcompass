@@ -135,7 +135,10 @@ export function getReporter(
     case 'html':
     case 'ui':
       return new CompoundReporter(
-        new HtmlReporter(options?.outputPath, undefined, true),
+        new HtmlReporter(options?.outputPath, undefined, true, {
+          sourceReader: options?.sourceReader,
+          fileSystem: options?.fileSystem,
+        }),
         options
       );
     default: {

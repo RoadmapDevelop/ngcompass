@@ -1,6 +1,6 @@
-import fs from 'node:fs';
 import pc from 'picocolors';
 import { codeFrameColumns } from '@babel/code-frame';
+import type { FileSystemPort } from '@ngcompass/common';
 import type { SourceReader } from '../models/index.js';
 
 const CONTEXT_LINES = 2;
@@ -8,19 +8,49 @@ const FRAME_PADDING = '  ';
 
 const sourceCache = new Map<string, string[]>();
 
-export function readSourceLines(filePath: string): string[] {
+export function createCachedSourceReader(
+  readTextSync: (filePath: string) => string | undefined
+): SourceReader {
+  const localCache = new Map<string, string[]>();
+  return {
+    readLines(filePath: string): string[] {
+      const cached = localCache.get(filePath);
+      if (cached !== undefined) return cached;
+      try {
+        const content = readTextSync(filePath);
+        const lines = content !== undefined ? content.split(/\r?\n/) : [];
+        localCache.set(filePath, lines);
+        return lines;
+      } catch {
+        localCache.set(filePath, []);
+        return [];
+      }
+    },
+  };
+}
+
+export function createFileSystemSourceReader(
+  fsPort: FileSystemPort
+): SourceReader {
+  if (!fsPort.readFileSync) return defaultSourceReader;
+  return createCachedSourceReader((filePath) => fsPort.readFileSync!(filePath));
+}
+
+export function createMapSourceReader(
+  sources: ReadonlyMap<string, string>
+): SourceReader {
+  return createCachedSourceReader((filePath) => sources.get(filePath));
+}
+
+export function readSourceLines(
+  filePath: string,
+  reader: SourceReader = defaultSourceReader
+): string[] {
   const cached = sourceCache.get(filePath);
   if (cached !== undefined) return cached;
-
-  try {
-    const content = fs.readFileSync(filePath, 'utf8');
-    const lines = content.split('\n');
-    sourceCache.set(filePath, lines);
-    return lines;
-  } catch {
-    sourceCache.set(filePath, []);
-    return [];
-  }
+  const lines = reader.readLines(filePath);
+  sourceCache.set(filePath, lines);
+  return lines;
 }
 
 export function clearSourceCache(): void {
@@ -28,7 +58,7 @@ export function clearSourceCache(): void {
 }
 
 export const defaultSourceReader: SourceReader = {
-  readLines: readSourceLines,
+  readLines: () => [],
 };
 
 function highlightHtml(line: string): string {

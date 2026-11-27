@@ -6,7 +6,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { HtmlReporter, resolveBrowserLaunch } from '../../src/reporters/html-reporter.js';
 import { createTestOutput } from '../../src/formatting/output.js';
-import type { RuleFailure, RuleResult } from '@ngcompass/common';
+import {
+  createMemoryFileSystemPort,
+  type RuleFailure,
+  type RuleResult,
+} from '@ngcompass/common';
+import { createCachedSourceReader } from '../../src/formatting/code-frame.js';
 import type { ParseError, ResultSummary } from '../../src/types.js';
 
 function makeFailure(overrides: Partial<RuleFailure> = {}): RuleFailure {
@@ -54,7 +59,14 @@ describe('HtmlReporter', () => {
   ): Promise<{ html: string; out: ReturnType<typeof createTestOutput> }> {
     const outputPath = join(tempDir, 'report.html');
     const out = createTestOutput();
-    const reporter = new HtmlReporter(outputPath, out.output);
+    const reporter = new HtmlReporter(outputPath, out.output, false, {
+      sourceReader: createCachedSourceReader((filePath) =>
+        fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : undefined
+      ),
+      writeFileSync: (filePath, content) =>
+        fs.writeFileSync(filePath, content, 'utf8'),
+      fileExistsSync: (filePath) => fs.existsSync(filePath),
+    });
 
     reporter.parseErrors(parseErrors);
     reporter.report(results);
@@ -217,7 +229,7 @@ describe('HtmlReporter', () => {
 
     const launch = (() => {
       try {
-        return resolveBrowserLaunch(outputPath);
+        return resolveBrowserLaunch(outputPath, () => false);
       } finally {
         restorePlatform();
       }
@@ -228,5 +240,39 @@ describe('HtmlReporter', () => {
       args: ['/c', 'start', '', pathToFileURL(outputPath).href],
       windowsHide: true,
     });
+  });
+
+  it('renders source context and writes output using in-memory FileSystemPort', () => {
+    const virtualFile = join(tempDir, 'virtual-app.component.ts');
+    const virtualReport = join(tempDir, 'virtual-report.html');
+    const memoryFs = createMemoryFileSystemPort({
+      [virtualFile]: 'export class AppComponent {\n  run() {}\n}',
+    });
+    const out = createTestOutput();
+    const reporter = new HtmlReporter(virtualReport, out.output, false, {
+      fileSystem: memoryFs,
+    });
+    reporter.report([
+      makeResult(
+        makeFailure({
+          filePath: virtualFile,
+          line: 2,
+          column: 3,
+        })
+      ),
+    ]);
+    reporter.summary({
+      totalFiles: 1,
+      totalTasks: 1,
+      totalErrors: 1,
+      totalWarnings: 0,
+      failOnSeverity: 'error',
+      maxWarnings: 10,
+      duration: 5,
+    });
+
+    const html = memoryFs.readFileSync?.(virtualReport) ?? '';
+    expect(html).toContain('Source context');
+    expect(html).toContain('run() {}');
   });
 });

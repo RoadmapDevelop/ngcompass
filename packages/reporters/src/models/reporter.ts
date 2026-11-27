@@ -1,11 +1,13 @@
 import type {
   BaselineReport,
+  CacheInfo,
   ConfigReport,
+  FileSystemPort,
   HealthReport,
   InitResult,
   RuleResult,
 } from '@ngcompass/common';
-import type { CacheInfo } from '@ngcompass/cache';
+import type { SourceReader } from './output.js';
 import type { ResultSummary } from './result-summary.js';
 
 export type ReporterFormat = 'console' | 'json' | 'html' | 'ui' | 'sarif';
@@ -20,6 +22,10 @@ export interface ConsoleReporterOptions {
   readonly quiet?: boolean;
 
   readonly noRecommendation?: boolean;
+
+  readonly sourceReader?: SourceReader;
+
+  readonly fileSystem?: FileSystemPort;
 }
 
 export interface AnalysisReporter {

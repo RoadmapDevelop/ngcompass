@@ -136,26 +136,6 @@
       "file": "packages/planner/src/task-identity/hashing.ts",
       "specifier": "node:fs/promises",
       "targetTicket": "ARC-21"
-    },
-    {
-      "file": "packages/reporters/src/formatting/code-frame.ts",
-      "specifier": "node:fs",
-      "targetTicket": "ARC-21"
-    },
-    {
-      "file": "packages/reporters/src/models/reporter.ts",
-      "specifier": "@ngcompass/cache",
-      "targetTicket": "ARC-21"
-    },
-    {
-      "file": "packages/reporters/src/reporters/cache.ts",
-      "specifier": "@ngcompass/cache",
-      "targetTicket": "ARC-21"
-    },
-    {
-      "file": "packages/reporters/src/reporters/html-reporter.ts",
-      "specifier": "node:fs",
-      "targetTicket": "ARC-21"
     }
   ],
   "legacyCycles": [

@@ -1,5 +1,5 @@
 import pc from 'picocolors';
-import type { CacheInfo } from '@ngcompass/cache';
+import type { CacheInfo } from '@ngcompass/common';
 import type { CacheReporter } from '../models/index.js';
 import { processOutput } from '../formatting/output.js';
 import type { ReporterOutput } from '../models/index.js';

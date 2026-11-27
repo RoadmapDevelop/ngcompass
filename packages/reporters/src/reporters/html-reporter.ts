@@ -1,13 +1,12 @@
-﻿import fs from 'node:fs';
-import path from 'node:path';
+﻿import path from 'node:path';
 import process from 'node:process';
 import { spawn } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import type { RuleResult, RuleFailure } from '@ngcompass/common';
-import type { Reporter, ResultSummary, ParseError } from '../models/index.js';
+import type { FileSystemPort, RuleResult, RuleFailure } from '@ngcompass/common';
+import type { Reporter, ReporterOutput, ResultSummary, ParseError, SourceReader } from '../models/index.js';
+import { createFileSystemSourceReader, defaultSourceReader } from '../formatting/code-frame.js';
 import { isErrorSeverity, severityRank, compareByPosition } from '../formatting/severity-utils.js';
 import { processOutput } from '../formatting/output.js';
-import type { ReporterOutput } from '../models/index.js';
 import { getAnalysisStatus } from '../formatting/analysis-status.js';
 
 const DEFAULT_OUTPUT_PATH = 'ngcompass-report.html';
@@ -51,43 +50,36 @@ const WINDOWS_BROWSER_RELATIVE_PATHS: ReadonlyArray<string> = [
     'BraveSoftware\\Brave-Browser\\Application\\brave.exe',
 ];
 
-function findWindowsBrowser(): string | null {
-    const roots = [
-        process.env.LOCALAPPDATA,
-        process.env.PROGRAMFILES,
-        process.env['PROGRAMFILES(X86)'],
-    ];
+function findWindowsBrowser(fileExists?: (filePath: string) => boolean): string | null {
+    if (!fileExists) return null;
+    const roots = [process.env.LOCALAPPDATA, process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)']];
     for (const relative of WINDOWS_BROWSER_RELATIVE_PATHS) {
         for (const root of roots) {
             if (!root) continue;
             const candidate = path.join(root, relative);
-            if (fs.existsSync(candidate)) return candidate;
+            if (fileExists(candidate)) return candidate;
         }
     }
     return null;
 }
 
-export function resolveBrowserLaunch(filePath: string): BrowserLaunch {
+export function resolveBrowserLaunch(filePath: string, fileExists?: (filePath: string) => boolean): BrowserLaunch {
     const abs = path.resolve(filePath);
     const fileUrl = pathToFileURL(abs).href;
     if (process.platform === 'win32') {
-        const browser = findWindowsBrowser();
-        if (browser) {
-            return { command: browser, args: [fileUrl], windowsHide: true };
-        }
+        const browser = findWindowsBrowser(fileExists);
+        if (browser) return { command: browser, args: [fileUrl], windowsHide: true };
         return { command: 'cmd', args: ['/c', 'start', '', fileUrl], windowsHide: true };
     }
-    if (process.platform === 'darwin') {
-        return { command: 'open', args: [fileUrl], windowsHide: false };
-    }
+    if (process.platform === 'darwin') return { command: 'open', args: [fileUrl], windowsHide: false };
     return { command: 'xdg-open', args: [fileUrl], windowsHide: false };
 }
 
 const BROWSER_SPAWN_OPTIONS = { detached: true, stdio: 'ignore' } as const;
 const WINDOWS_BROWSER_SPAWN_OPTIONS = { detached: true, stdio: 'ignore', windowsHide: true } as const;
 
-function openInBrowser(filePath: string): void {
-    const launch = resolveBrowserLaunch(filePath);
+function openInBrowser(filePath: string, fileExists?: (filePath: string) => boolean): void {
+    const launch = resolveBrowserLaunch(filePath, fileExists);
     const options = launch.windowsHide ? WINDOWS_BROWSER_SPAWN_OPTIONS : BROWSER_SPAWN_OPTIONS;
     spawn(launch.command, launch.args, options).unref();
 }
@@ -329,18 +321,10 @@ function buildCategoryChart(categoryCounts: ReadonlyArray<[string, number]>, tot
 </div>`;
 }
 
-function buildSourceContext(failure: RuleFailure): string {
+function buildSourceContext(failure: RuleFailure, sourceReader: SourceReader): string {
     if (typeof failure.line !== 'number' || failure.line < 1) return '';
-    if (!fs.existsSync(failure.filePath)) return '';
-
-    let raw: string;
-    try {
-        raw = fs.readFileSync(failure.filePath, 'utf8');
-    } catch {
-        return '';
-    }
-
-    const lines = raw.split(/\r?\n/);
+    const lines = sourceReader.readLines(failure.filePath);
+    if (lines.length === 0) return '';
     const targetIndex = failure.line - 1;
     const start = Math.max(0, targetIndex - 2);
     const end = Math.min(lines.length, targetIndex + 3);
@@ -1437,14 +1421,14 @@ html[data-theme="dark"] .cat-correctness { color: hsl(188 86% 58%); }
 `;
 }
 
-function buildIssueRow(failure: RuleFailure): string {
+function buildIssueRow(failure: RuleFailure, sourceReader: SourceReader): string {
     const severityClass = isErrorSeverity(failure.severity) ? 'is-error' : 'is-warning';
     const icon = isErrorSeverity(failure.severity) ? iconAlert() : iconWarning();
     const category = categoryForRule(failure.ruleName);
     const location = typeof failure.line === 'number'
         ? `L${failure.line}${typeof failure.column === 'number' ? `:${failure.column}` : ''}`
         : 'β€”';
-    const sourceContext = buildSourceContext(failure);
+    const sourceContext = buildSourceContext(failure, sourceReader);
     const recommendation = buildRecommendation(failure);
     const sourceBlock = (sourceContext || recommendation)
         ? `<div class="source-block">${sourceContext}${recommendation}</div>`
@@ -1475,9 +1459,9 @@ function buildIssueRow(failure: RuleFailure): string {
 </div>`;
 }
 
-function buildFileCard(bucket: FileBucket, index: number): string {
+function buildFileCard(bucket: FileBucket, index: number, sourceReader: SourceReader): string {
     const fileName = bucket.relativePath.split('/').pop() ?? bucket.relativePath;
-    const issues = bucket.failures.map((failure) => buildIssueRow(failure)).join('\n');
+    const issues = bucket.failures.map((failure) => buildIssueRow(failure, sourceReader)).join('\n');
     const openClass = index < 3 ? ' is-open' : '';
 
     return `
@@ -1630,6 +1614,7 @@ function buildHtml(
     parseErrors: ReadonlyArray<ParseError>,
     summary: ResultSummary,
     generatedAt: Date,
+    sourceReader: SourceReader = defaultSourceReader,
 ): string {
     const allFailures = collectFailures(results);
     const fileBuckets = bucketFiles(results);
@@ -1726,7 +1711,7 @@ function buildHtml(
 </section>` : '';
 
     const filesHtml = fileBuckets.length > 0
-        ? fileBuckets.map((bucket, index) => buildFileCard(bucket, index)).join('\n')
+        ? fileBuckets.map((bucket, index) => buildFileCard(bucket, index, sourceReader)).join('\n')
         : `
 <div class="empty">
   <div>
@@ -1898,15 +1883,30 @@ function buildHtml(
 </html>`;
 }
 
+export interface HtmlReporterIo {
+    readonly sourceReader?: SourceReader;
+    readonly fileSystem?: FileSystemPort;
+    readonly writeFileSync?: (filePath: string, content: string) => void;
+    readonly fileExistsSync?: (filePath: string) => boolean;
+}
+
 export class HtmlReporter implements Reporter {
     private readonly accumulatedResults: RuleResult[] = [];
     private readonly accumulatedParseErrors: ParseError[] = [];
+    private readonly sourceReader: SourceReader;
+    private readonly writeReportSync?: (filePath: string, content: string) => void;
+    private readonly fileExistsSync?: (filePath: string) => boolean;
 
     constructor(
         private readonly outputPath: string = DEFAULT_OUTPUT_PATH,
         private readonly out: ReporterOutput = processOutput,
         private readonly autoOpen: boolean = false,
-    ) {}
+        io?: HtmlReporterIo,
+    ) {
+        this.sourceReader = io?.sourceReader ?? (io?.fileSystem ? createFileSystemSourceReader(io.fileSystem) : defaultSourceReader);
+        this.writeReportSync = io?.writeFileSync ?? (io?.fileSystem?.writeFileSync ? (p, c) => io.fileSystem!.writeFileSync!(p, c) : undefined);
+        this.fileExistsSync = io?.fileExistsSync ?? (io?.fileSystem?.existsSync ? (p) => io.fileSystem!.existsSync!(p) : undefined);
+    }
 
     report(results: ReadonlyArray<RuleResult>): void {
         for (const result of results) this.accumulatedResults.push(result);
@@ -1921,23 +1921,19 @@ export class HtmlReporter implements Reporter {
     }
 
     summary(stats: ResultSummary): void {
-        const html = buildHtml(
-            this.accumulatedResults,
-            this.accumulatedParseErrors,
-            stats,
-            new Date(),
-        );
-
+        const html = buildHtml(this.accumulatedResults, this.accumulatedParseErrors, stats, new Date(), this.sourceReader);
         const absPath = path.resolve(process.cwd(), this.outputPath);
 
         try {
-            fs.writeFileSync(absPath, html, 'utf8');
+            if (this.writeReportSync) {
+                this.writeReportSync(absPath, html);
+            } else {
+                this.out.write(html);
+            }
             this.out.error(`\n\u2713 Report saved: ${path.relative(process.cwd(), absPath) || absPath}\n`);
-            if (this.autoOpen) openInBrowser(absPath);
+            if (this.autoOpen) openInBrowser(absPath, this.fileExistsSync);
         } catch (writeErr: unknown) {
-            this.out.error(
-                `[ngcompass] Failed to write report to ${absPath}: ${writeErr instanceof Error ? writeErr.message : String(writeErr)}`,
-            );
+            this.out.error(`[ngcompass] Failed to write report to ${absPath}: ${writeErr instanceof Error ? writeErr.message : String(writeErr)}`);
         }
     }
 

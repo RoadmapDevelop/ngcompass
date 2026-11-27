@@ -9,6 +9,7 @@ import {
   buildLabeledDivider,
 } from '../formatting/blocks.js';
 import {
+  createFileSystemSourceReader,
   defaultSourceReader,
   renderCodeFrame,
 } from '../formatting/code-frame.js';
@@ -264,15 +265,13 @@ export class ConsoleReporter implements Reporter {
   constructor(
     private readonly out: ReporterOutput = processOutput,
     options?: ConsoleReporterOptions,
-
-    sourceReader: SourceReader = defaultSourceReader,
-
+    sourceReader?: SourceReader,
     cwd: string = process.cwd()
   ) {
     this.compact = options?.compact ?? false;
     this.quiet = options?.quiet ?? false;
     this.noRecommendation = options?.noRecommendation ?? false;
-    this.sourceReader = sourceReader;
+    this.sourceReader = sourceReader ?? options?.sourceReader ?? (options?.fileSystem ? createFileSystemSourceReader(options.fileSystem) : defaultSourceReader);
     this.cwd = cwd;
   }
 

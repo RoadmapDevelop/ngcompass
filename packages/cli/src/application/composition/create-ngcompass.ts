@@ -8,11 +8,16 @@
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createCacheContext, type CacheContext } from '@ngcompass/cache';
+import {
+  createCacheContext,
+  createNodeFileSystemPort,
+  type CacheContext,
+} from '@ngcompass/cache';
 import {
   CORE_CAPABILITIES,
   createCapabilityRegistry,
   type CapabilityRegistry,
+  type FileSystemPort,
   type FrameworkAdapter,
   type RuleDefinition,
 } from '@ngcompass/common';
@@ -56,6 +61,8 @@ export interface CreateNgCompassOptions {
   readonly customRules?: readonly RuleDefinition<unknown, unknown>[];
   /** Optional injected worker script paths for parallel & type-aware execution. */
   readonly workerPaths?: NgCompassWorkerPaths;
+  /** Optional injected FileSystemPort (defaults to Node filesystem adapter). */
+  readonly fileSystem?: FileSystemPort;
 }
 
 export interface NgCompassApplication {
@@ -65,6 +72,7 @@ export interface NgCompassApplication {
   readonly ruleRegistry: RuleRegistry;
   readonly customRules: readonly RuleDefinition<unknown, unknown>[];
   readonly workerPaths: NgCompassWorkerPaths;
+  readonly fileSystem: FileSystemPort;
   getFramework(id: string): FrameworkAdapter<unknown> | undefined;
   createReporter(
     format: ReporterFormat,
@@ -125,6 +133,8 @@ export function createNgCompass(
   const customRules = options.customRules ?? [];
   const workerPaths: NgCompassWorkerPaths =
     options.workerPaths ?? resolveDefaultWorkerPaths();
+  const fileSystem: FileSystemPort =
+    options.fileSystem ?? createNodeFileSystemPort();
 
   const frameworksById = new Map<string, FrameworkAdapter<unknown>>(
     frameworks.map((fw) => [fw.id, fw])
@@ -139,6 +149,7 @@ export function createNgCompass(
     ruleRegistry,
     customRules,
     workerPaths,
+    fileSystem,
     getFramework(id: string): FrameworkAdapter<unknown> | undefined {
       return frameworksById.get(id);
     },
@@ -146,7 +157,10 @@ export function createNgCompass(
       format: ReporterFormat,
       reporterOptions?: ReporterFactoryOptions
     ): Reporter {
-      return reporterFactory(format, reporterOptions);
+      return reporterFactory(format, {
+        fileSystem,
+        ...reporterOptions,
+      });
     },
     initializeRules(): void {
       if (rulesInitialized) return;
