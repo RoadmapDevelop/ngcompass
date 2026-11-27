@@ -5,7 +5,7 @@
 | **Epic** | [Epic 1 — Stable Core Contracts](./EPIC.md) |
 | **Size** | `S` |
 | **Priority** | P0 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-04` |
 
 ## Context & Goal
@@ -14,10 +14,10 @@ Rules currently receive a wide `RuleContext` and use a closed set of dependency 
 
 ## Scope & Tasks
 
-- [ ] Implement `CapabilityToken<T>`, `defineCapability(id, version)`, and `CapabilityRequirement` (mandatory and optional).
-- [ ] Define core language capability tokens (`source.text`, `typescript.ast`, `style.ast`).
-- [ ] Implement a lightweight, instance-based `CapabilityRegistry` (no global singleton) for registering and resolving capability definitions.
-- [ ] Add unit tests for token uniqueness, version validation, and serialization of capability IDs.
+- [x] Implement `CapabilityToken<T>`, `defineCapability(id, version)`, and `CapabilityRequirement` (mandatory and optional).
+- [x] Define core language capability tokens (`source.text`, `typescript.ast`, `style.ast`).
+- [x] Implement a lightweight, instance-based `CapabilityRegistry` (no global singleton) for registering and resolving capability definitions.
+- [x] Add unit tests for token uniqueness, version validation, and serialization of capability IDs.
 
 ## Functional Parity Requirements
 
@@ -32,8 +32,8 @@ Rules currently receive a wide `RuleContext` and use a closed set of dependency 
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] Typed tokens preserve compile-time artifact types while exposing serializable `id` and `version` strings.
-- [ ] Unit tests pass; all files ≤300 lines.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] Typed tokens preserve compile-time artifact types while exposing serializable `id` and `version` strings.
+- [x] Unit tests pass; all files ≤300 lines.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 
