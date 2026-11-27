@@ -24,7 +24,7 @@ Core contracts are defined, tested, and wired through compatibility adapters wit
 | --- | --- | :---: | :---: | --- | :---: |
 | [`ARC-04`](./ARC-04-core-diagnostic-and-analysis-contracts.md) | Define core Diagnostic, SourceLocation, AnalysisRequest, and AnalysisResult contracts | `M` | P0 | `ARC-01`, `ARC-03` | Done |
 | [`ARC-05`](./ARC-05-typed-capability-token-contracts.md) | Define typed namespaced CapabilityToken and capability registry contracts | `S` | P0 | `ARC-04` | Done |
-| [`ARC-06`](./ARC-06-rule-definition-contract-and-legacy-shim.md) | Define self-contained RuleDefinition contract and legacy rule compatibility shim | `M` | P0 | `ARC-04`, `ARC-05` | Todo |
+| [`ARC-06`](./ARC-06-rule-definition-contract-and-legacy-shim.md) | Define self-contained RuleDefinition contract and legacy rule compatibility shim | `M` | P0 | `ARC-04`, `ARC-05` | Done |
 | [`ARC-07`](./ARC-07-framework-adapter-contracts.md) | Define FrameworkAdapter and FrameworkDetection contracts | `S` | P0 | `ARC-05`, `ARC-06` | Todo |
 
 ## Epic Verification Checklist

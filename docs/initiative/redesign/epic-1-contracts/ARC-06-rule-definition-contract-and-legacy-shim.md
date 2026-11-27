@@ -5,7 +5,7 @@
 | **Epic** | [Epic 1 — Stable Core Contracts](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P0 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-04`, `ARC-05` |
 
 ## Context & Goal
@@ -14,10 +14,10 @@ Rule metadata, execution, options, and recommendations are currently split acros
 
 ## Scope & Tasks
 
-- [ ] Define `RuleDefinition<TOptions>`, `RuleMetadata`, `RuleRequirements`, and single-pass `RuleHandler` contracts aligned with `architecture-redesign.md` and `GUIDELINES.md` §7.
-- [ ] Preserve single-pass streaming dispatch (rules observe pre-filtered AST/template nodes without running their own traversal) so hot-path performance stays intact.
-- [ ] Build a compatibility adapter wrapping existing legacy rules as `RuleDefinition` instances (and vice versa during transition).
-- [ ] Add unit tests proving wrapped legacy rules produce identical diagnostics, options handling, and metadata.
+- [x] Define `RuleDefinition<TOptions>`, `RuleMetadata` (`CoreRuleMetadata`), `RuleRequirements`, and single-pass `RuleHandler` (`RuleVisitor`) contracts aligned with `architecture-redesign.md` and `GUIDELINES.md` §7.
+- [x] Preserve single-pass streaming dispatch (rules observe pre-filtered AST/template nodes without running their own traversal) so hot-path performance stays intact.
+- [x] Build a compatibility adapter wrapping existing legacy rules as `RuleDefinition` instances (and vice versa during transition).
+- [x] Add unit tests proving wrapped legacy rules produce identical diagnostics, options handling, and metadata.
 
 ## Functional Parity Requirements
 
@@ -33,8 +33,8 @@ Rule metadata, execution, options, and recommendations are currently split acros
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] Compatibility adapter passes unit tests across syntax, template, style, and type-aware rule shapes.
-- [ ] Golden suite (`ARC-01`) passes with zero regressions.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] Compatibility adapter passes unit tests across syntax, template, style, and type-aware rule shapes.
+- [x] Golden suite (`ARC-01`) passes with zero regressions.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 
