@@ -5,7 +5,7 @@
 | **Epic** | [Epic 5 — Analysis Artifact Store & Infrastructure Ports](./EPIC.md) |
 | **Size** | `S` |
 | **Priority** | P1 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-24` |
 
 ## Context & Goal
@@ -14,8 +14,8 @@ Cache invalidation bugs cause silent false negatives or stale diagnostics. `arch
 
 ## Scope & Tasks
 
-- [ ] Emit structured per-capability metrics (hit/miss counts, materialization time, memory/disk source) for diagnostics/debug telemetry.
-- [ ] Add mutation integration tests verifying cache invalidation when: a `.ts` file changes, an external `.html`/`.scss` template changes, rule options change, Angular version/config changes, or adapter/parser version bumps.
+- [x] Emit structured per-capability metrics (hit/miss counts, materialization time, memory/disk source) for diagnostics/debug telemetry.
+- [x] Add mutation integration tests verifying cache invalidation when: a `.ts` file changes, an external `.html`/`.scss` template changes, rule options change, Angular version/config changes, or adapter/parser version bumps.
 
 ## Functional Parity Requirements
 
@@ -29,8 +29,8 @@ Cache invalidation bugs cause silent false negatives or stale diagnostics. `arch
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] All invalidation mutation scenarios reliably invalidate stale artifacts and recompute exact diagnostics.
-- [ ] Zero stale cache hits across all tested mutation vectors.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] All invalidation mutation scenarios reliably invalidate stale artifacts and recompute exact diagnostics.
+- [x] Zero stale cache hits across all tested mutation vectors.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 
