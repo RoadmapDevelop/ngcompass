@@ -1,17 +1,8 @@
-import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import {
-  getCacheContext,
-  createCacheContext,
-  resetGlobalCache,
-} from '../../src/runtime/context.js';
+import { describe, it, expect } from 'vitest';
+import { createCacheContext } from '../../src/runtime/context.js';
 import { CACHE_VERSION } from '../../src/constants.js';
-import path from 'path';
 
 describe('CacheContext', () => {
-  beforeEach(() => {
-    resetGlobalCache();
-  });
-
   it('creates a fully initialized CacheContext', () => {
     const ctx = createCacheContext();
 
@@ -28,11 +19,11 @@ describe('CacheContext', () => {
     expect(typeof ctx.prune).toBe('function');
   });
 
-  it('getCacheContext returns a singleton', () => {
-    const ctx1 = getCacheContext();
-    const ctx2 = getCacheContext();
+  it('createCacheContext returns independent isolated instances', () => {
+    const ctx1 = createCacheContext();
+    const ctx2 = createCacheContext();
 
-    expect(ctx1).toBe(ctx2);
+    expect(ctx1).not.toBe(ctx2);
   });
 
   it('getCachePath resolves the correct path', () => {

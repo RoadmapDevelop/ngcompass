@@ -241,16 +241,3 @@ export const createCacheContext = (config: CacheConfig = {}): CacheContext => {
     },
   };
 };
-
-let globalCache: CacheContext | null = null;
-
-export const getCacheContext = (config?: CacheConfig): CacheContext => {
-  if (!globalCache) {
-    globalCache = createCacheContext(config);
-  }
-  return globalCache;
-};
-
-export const resetGlobalCache = (): void => {
-  globalCache = null;
-};

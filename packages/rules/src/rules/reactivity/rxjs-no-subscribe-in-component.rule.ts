@@ -16,16 +16,14 @@ import {
 import type { AstNode } from '../../models/index.js';
 import { hasManualTeardownInNgOnDestroy } from './rxjs-require-take-until-destroyed.rule.js';
 
-const manualTeardownCache = new Map<string, boolean>();
-const CACHE_LIMIT = 500;
+const manualTeardownCache = new WeakMap<RuleContext, boolean>();
 
 function hasManualTeardown(context: RuleContext): boolean {
-  const cached = manualTeardownCache.get(context.filePath);
+  const cached = manualTeardownCache.get(context);
   if (cached !== undefined) return cached;
 
   const result = hasManualTeardownInNgOnDestroy(context);
-  if (manualTeardownCache.size >= CACHE_LIMIT) manualTeardownCache.clear();
-  manualTeardownCache.set(context.filePath, result);
+  manualTeardownCache.set(context, result);
   return result;
 }
 

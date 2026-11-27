@@ -10,8 +10,7 @@ import {
 import type { AstNode } from '../../models/index.js';
 
 const RULE_NAME = 'no-ngzone-testing';
-const SCAN_CACHE_LIMIT = 500;
-const scannedFiles = new Map<string, ReadonlyArray<RuleFailure>>();
+const scannedContexts = new WeakSet<RuleContext>();
 
 function isSpecFile(filePath: string): boolean {
   return /\.(spec|test)\.(ts|tsx)$/i.test(filePath);
@@ -48,12 +47,10 @@ export const noNgZoneTestingRule = createCallExpressionRule(
   (_node: CallExpression, context: RuleContext): RuleFailure[] | null => {
     if (!isSpecFile(context.filePath)) return null;
 
-    const cached = scannedFiles.get(context.filePath);
-    if (cached !== undefined) return null;
+    if (scannedContexts.has(context)) return null;
 
+    scannedContexts.add(context);
     const failures = scanFile(context);
-    if (scannedFiles.size >= SCAN_CACHE_LIMIT) scannedFiles.clear();
-    scannedFiles.set(context.filePath, failures);
 
     return failures.length > 0 ? [...failures] : null;
   }

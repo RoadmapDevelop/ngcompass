@@ -743,21 +743,16 @@ export function ensureRuleSourceFile(
   return mutable.sourceFile;
 }
 
-const componentFileCache = new Map<string, boolean>();
-const COMPONENT_FILE_CACHE_LIMIT = 1024;
+const componentFileCache = new WeakMap<RuleContext, boolean>();
 
 export function isAngularComponentOrDirectiveFile(
   context: RuleContext
 ): boolean {
-  const cached = componentFileCache.get(context.filePath);
+  const cached = componentFileCache.get(context);
   if (cached !== undefined) return cached;
 
   const result = computeIsComponentOrDirectiveFile(context);
-
-  if (componentFileCache.size >= COMPONENT_FILE_CACHE_LIMIT) {
-    componentFileCache.clear();
-  }
-  componentFileCache.set(context.filePath, result);
+  componentFileCache.set(context, result);
   return result;
 }
 

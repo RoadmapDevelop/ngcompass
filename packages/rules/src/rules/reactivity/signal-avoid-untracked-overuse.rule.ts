@@ -14,8 +14,10 @@ import type { AstNode } from '../../models/index.js';
 const RENDER_HOOKS = new Set(['afterRender', 'afterNextRender']);
 const RENDER_HOOK_PATTERN = /\bafterNextRender\s*\(|\bafterRender\s*\(/;
 
-const rangeCache = new Map<string, ReadonlyArray<readonly [number, number]>>();
-const CACHE_LIMIT = 300;
+const rangeCache = new WeakMap<
+  RuleContext,
+  ReadonlyArray<readonly [number, number]>
+>();
 
 function getNodeEnd(node: AstNode): number {
   return (
@@ -55,13 +57,12 @@ function collectRanges(
 function getRanges(
   context: RuleContext
 ): ReadonlyArray<readonly [number, number]> {
-  let ranges = rangeCache.get(context.filePath);
+  let ranges = rangeCache.get(context);
   if (ranges !== undefined) return ranges;
 
   const program = (context as RuleContext & { program?: AstNode }).program;
   ranges = program ? collectRanges(program) : [];
-  if (rangeCache.size >= CACHE_LIMIT) rangeCache.clear();
-  rangeCache.set(context.filePath, ranges);
+  rangeCache.set(context, ranges);
   return ranges;
 }
 

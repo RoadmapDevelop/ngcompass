@@ -16,8 +16,7 @@ import {
 } from '../../rule-utils';
 import type { AstNode } from '../../models/index.js';
 
-const manualTeardownCache = new Map<string, boolean>();
-const CACHE_LIMIT = 500;
+const manualTeardownCache = new WeakMap<RuleContext, boolean>();
 
 export function hasManualTeardownInNgOnDestroy(context: RuleContext): boolean {
   const sourceFile = ensureRuleSourceFile(context);
@@ -57,12 +56,11 @@ export function hasManualTeardownInNgOnDestroy(context: RuleContext): boolean {
 }
 
 function hasManualTeardownCached(context: RuleContext): boolean {
-  const cached = manualTeardownCache.get(context.filePath);
+  const cached = manualTeardownCache.get(context);
   if (cached !== undefined) return cached;
 
   const result = hasManualTeardownInNgOnDestroy(context);
-  if (manualTeardownCache.size >= CACHE_LIMIT) manualTeardownCache.clear();
-  manualTeardownCache.set(context.filePath, result);
+  manualTeardownCache.set(context, result);
   return result;
 }
 
