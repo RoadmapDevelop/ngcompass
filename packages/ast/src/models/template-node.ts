@@ -1,4 +1,4 @@
-import type { Node } from './ts-node.js';
+import type { Node } from './ast-node.js';
 
 export interface TemplateBlock extends Node {
   readonly type: 'Block';

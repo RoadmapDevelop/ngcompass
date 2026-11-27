@@ -1,11 +1,7 @@
+import type { Node } from './ast-node.js';
 import type { TemplateBlock, TemplateBlockParameter } from './template-node.js';
 
-export interface Node {
-  readonly type: string;
-  readonly span?: { start: number; end: number };
-  readonly start?: number;
-  readonly end?: number;
-}
+export type { Node } from './ast-node.js';
 
 export interface Identifier extends Node {
   readonly type: 'Identifier';

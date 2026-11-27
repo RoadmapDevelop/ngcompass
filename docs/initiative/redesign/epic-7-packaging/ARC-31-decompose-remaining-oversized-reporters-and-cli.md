@@ -5,7 +5,7 @@
 | **Epic** | [Epic 7 — Single-Package Consolidation & Remaining Oversized Files](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P1 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-30` |
 
 ## Context & Goal
@@ -14,10 +14,10 @@ Audit identified 4 remaining oversized files outside engine/planner/rules/scanne
 
 ## Scope & Tasks
 
-- [ ] Split `html-reporter.ts` (1,765 LOC) into cohesive modules: report data model/view-model builder, template sections, styles/script assets, and reporter entrypoint (all handwritten TS ≤300 lines).
-- [ ] Split `console-reporter.ts` (423 LOC) into grouping, diagnostic formatting, summary rendering, and reporter entrypoint.
-- [ ] Split `cli/commands/baseline.ts` (378 LOC) and `cli/commands/complexity.ts` (346 LOC) so CLI commands parse args and delegate orchestration cleanly.
-- [ ] Remove all 4 files from the `ARC-03` exception manifest (manifest now empty!).
+- [x] Split `html-reporter.ts` (1,765 LOC) into cohesive modules: report data model/view-model builder, template sections, styles/script assets, and reporter entrypoint (all handwritten TS ≤300 lines).
+- [x] Split `console-reporter.ts` (423 LOC) into grouping, diagnostic formatting, summary rendering, and reporter entrypoint.
+- [x] Split `cli/commands/baseline.ts` (378 LOC) and `cli/commands/complexity.ts` (346 LOC) so CLI commands parse args and delegate orchestration cleanly.
+- [x] Remove all 4 files from the `ARC-03` exception manifest (manifest now empty!).
 
 ## Functional Parity Requirements
 
@@ -31,8 +31,8 @@ Audit identified 4 remaining oversized files outside engine/planner/rules/scanne
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] Zero handwritten production source files in the repository exceed 300 lines.
-- [ ] All golden and contract tests pass.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] Zero handwritten production source files in the repository exceed 300 lines.
+- [x] All golden and contract tests pass.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 

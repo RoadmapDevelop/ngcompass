@@ -1,21 +1,5 @@
 {
-  "oversizedFiles": [
-    {
-      "file": "packages/engine/src/context/rule-context-factory.ts",
-      "maxLines": 335,
-      "targetTicket": "ARC-14"
-    },
-    {
-      "file": "packages/engine/src/visualize/file-unit-analyzer.ts",
-      "maxLines": 321,
-      "targetTicket": "ARC-31"
-    },
-    {
-      "file": "packages/config/src/health/validator.ts",
-      "maxLines": 314,
-      "targetTicket": "ARC-31"
-    }
-  ],
+  "oversizedFiles": [],
   "grabBagFiles": [
     {
       "file": "packages/common/src/ast/utils.ts",
@@ -23,10 +7,5 @@
     }
   ],
   "forbiddenImports": [],
-  "legacyCycles": [
-    {
-      "cycle": "packages/ast/src/models/ts-node.ts -> packages/ast/src/models/template-node.ts -> packages/ast/src/models/ts-node.ts",
-      "targetTicket": "ARC-09"
-    }
-  ]
+  "legacyCycles": []
 }
