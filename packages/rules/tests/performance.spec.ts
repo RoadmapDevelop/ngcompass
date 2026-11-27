@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { makeContext, findCallExpressions } from './helpers.js';
+import { makeContext, runDefOnNode } from './helpers.js';
 import { preferOnPushRule } from '../src/rules/performance/prefer-on-push.rule.js';
-import { templateNoCallExpressionRule } from '../src/rules/performance/template-no-call-expression.rule.js';
-import { templateNoArrayLiteralBindingRule } from '../src/rules/performance/template-no-array-literal-binding.rule.js';
-import { templateNoObjectLiteralBindingRule } from '../src/rules/performance/template-no-object-literal-binding.rule.js';
-import { templateTrackByRequiredRule } from '../src/rules/performance/template-trackby-required.rule.js';
+import { templateNoCallExpressionRule } from '../src/angular/performance/template-no-call-expression/index.js';
+import { templateNoArrayLiteralBindingRule } from '../src/angular/performance/template-no-array-literal-binding/index.js';
+import { templateNoObjectLiteralBindingRule } from '../src/angular/performance/template-no-object-literal-binding/index.js';
+import { templateTrackByRequiredRule } from '../src/angular/performance/template-trackby-required/index.js';
 
 describe('prefer-on-push-component-change-detection', () => {
   it('has correct name and streamType', () => {
@@ -92,11 +92,13 @@ describe('prefer-on-push-component-change-detection', () => {
 });
 
 describe('template-no-call-expression', () => {
-  it('has correct name and streamType', () => {
-    expect(templateNoCallExpressionRule.name).toBe(
+  it('has correct id and streamType', () => {
+    expect(templateNoCallExpressionRule.id).toBe(
       'template-no-call-expression'
     );
-    expect(templateNoCallExpressionRule.streamType).toBe('TemplateExpression');
+    expect(templateNoCallExpressionRule.requirements.streamTypes).toEqual([
+      'TemplateExpression',
+    ]);
   });
 
   it('flags a call expression with arguments', () => {
@@ -109,10 +111,10 @@ describe('template-no-call-expression', () => {
       },
       sourceSpan: { start: 0, end: 20 },
     } as any;
-    const result = templateNoCallExpressionRule.handle(fakeNode, ctx);
+    const result = runDefOnNode(templateNoCallExpressionRule, fakeNode, ctx);
     expect(result).not.toBeNull();
     const failures = Array.isArray(result) ? result : [result];
-    expect(failures[0].ruleName).toBe('template-no-call-expression');
+    expect(failures[0]!.ruleName).toBe('template-no-call-expression');
   });
 
   it('does NOT flag an allowlisted method call (slice)', () => {
@@ -129,8 +131,7 @@ describe('template-no-call-expression', () => {
       },
       sourceSpan: { start: 0, end: 20 },
     } as any;
-    const result = templateNoCallExpressionRule.handle(fakeNode, ctx);
-    expect(result).toBeNull();
+    expect(runDefOnNode(templateNoCallExpressionRule, fakeNode, ctx)).toBeNull();
   });
 
   it('does NOT flag $any() Angular built-in cast', () => {
@@ -143,19 +144,18 @@ describe('template-no-call-expression', () => {
       },
       sourceSpan: { start: 0, end: 15 },
     } as any;
-    const result = templateNoCallExpressionRule.handle(fakeNode, ctx);
-    expect(result).toBeNull();
+    expect(runDefOnNode(templateNoCallExpressionRule, fakeNode, ctx)).toBeNull();
   });
 });
 
 describe('template-no-array-literal-binding', () => {
-  it('has correct name and streamType', () => {
-    expect(templateNoArrayLiteralBindingRule.name).toBe(
+  it('has correct id and streamType', () => {
+    expect(templateNoArrayLiteralBindingRule.id).toBe(
       'template-no-array-literal-binding'
     );
-    expect(templateNoArrayLiteralBindingRule.streamType).toBe(
-      'TemplateExpression'
-    );
+    expect(
+      templateNoArrayLiteralBindingRule.requirements.streamTypes
+    ).toEqual(['TemplateExpression']);
   });
 
   it('flags an array literal in a template expression', () => {
@@ -170,11 +170,11 @@ describe('template-no-array-literal-binding', () => {
       },
       sourceSpan: { start: 0, end: 10 },
     } as any;
-    const result = templateNoArrayLiteralBindingRule.handle(fakeNode, ctx);
+    const result = runDefOnNode(templateNoArrayLiteralBindingRule, fakeNode, ctx);
     expect(result).not.toBeNull();
     const failures = Array.isArray(result) ? result : [result];
-    expect(failures[0].ruleName).toBe('template-no-array-literal-binding');
-    expect(failures[0].severity).toBe('warn');
+    expect(failures[0]!.ruleName).toBe('template-no-array-literal-binding');
+    expect(failures[0]!.severity).toBe('warn');
   });
 
   it('flags a nested array literal inside a call expression', () => {
@@ -187,8 +187,9 @@ describe('template-no-array-literal-binding', () => {
       },
       sourceSpan: { start: 0, end: 20 },
     } as any;
-    const result = templateNoArrayLiteralBindingRule.handle(fakeNode, ctx);
-    expect(result).not.toBeNull();
+    expect(
+      runDefOnNode(templateNoArrayLiteralBindingRule, fakeNode, ctx)
+    ).not.toBeNull();
   });
 
   it('does NOT flag a plain identifier expression', () => {
@@ -197,8 +198,9 @@ describe('template-no-array-literal-binding', () => {
       expression: { type: 'Identifier', name: 'myArray' },
       sourceSpan: { start: 0, end: 10 },
     } as any;
-    const result = templateNoArrayLiteralBindingRule.handle(fakeNode, ctx);
-    expect(result).toBeNull();
+    expect(
+      runDefOnNode(templateNoArrayLiteralBindingRule, fakeNode, ctx)
+    ).toBeNull();
   });
 
   it('does NOT flag an object literal (different rule)', () => {
@@ -207,19 +209,20 @@ describe('template-no-array-literal-binding', () => {
       expression: { type: 'ObjectExpression', properties: [] },
       sourceSpan: { start: 0, end: 10 },
     } as any;
-    const result = templateNoArrayLiteralBindingRule.handle(fakeNode, ctx);
-    expect(result).toBeNull();
+    expect(
+      runDefOnNode(templateNoArrayLiteralBindingRule, fakeNode, ctx)
+    ).toBeNull();
   });
 });
 
 describe('template-no-object-literal-binding', () => {
-  it('has correct name and streamType', () => {
-    expect(templateNoObjectLiteralBindingRule.name).toBe(
+  it('has correct id and streamType', () => {
+    expect(templateNoObjectLiteralBindingRule.id).toBe(
       'template-no-object-literal-binding'
     );
-    expect(templateNoObjectLiteralBindingRule.streamType).toBe(
-      'TemplateExpression'
-    );
+    expect(
+      templateNoObjectLiteralBindingRule.requirements.streamTypes
+    ).toEqual(['TemplateExpression']);
   });
 
   it('flags an object literal in a template expression', () => {
@@ -237,11 +240,11 @@ describe('template-no-object-literal-binding', () => {
       },
       sourceSpan: { start: 0, end: 20 },
     } as any;
-    const result = templateNoObjectLiteralBindingRule.handle(fakeNode, ctx);
+    const result = runDefOnNode(templateNoObjectLiteralBindingRule, fakeNode, ctx);
     expect(result).not.toBeNull();
     const failures = Array.isArray(result) ? result : [result];
-    expect(failures[0].ruleName).toBe('template-no-object-literal-binding');
-    expect(failures[0].severity).toBe('warn');
+    expect(failures[0]!.ruleName).toBe('template-no-object-literal-binding');
+    expect(failures[0]!.severity).toBe('warn');
   });
 
   it('flags a nested object literal inside a conditional expression', () => {
@@ -255,8 +258,9 @@ describe('template-no-object-literal-binding', () => {
       },
       sourceSpan: { start: 0, end: 30 },
     } as any;
-    const result = templateNoObjectLiteralBindingRule.handle(fakeNode, ctx);
-    expect(result).not.toBeNull();
+    expect(
+      runDefOnNode(templateNoObjectLiteralBindingRule, fakeNode, ctx)
+    ).not.toBeNull();
   });
 
   it('does NOT flag a plain identifier expression', () => {
@@ -265,8 +269,9 @@ describe('template-no-object-literal-binding', () => {
       expression: { type: 'Identifier', name: 'styles' },
       sourceSpan: { start: 0, end: 8 },
     } as any;
-    const result = templateNoObjectLiteralBindingRule.handle(fakeNode, ctx);
-    expect(result).toBeNull();
+    expect(
+      runDefOnNode(templateNoObjectLiteralBindingRule, fakeNode, ctx)
+    ).toBeNull();
   });
 
   it('does NOT flag an array literal (separate rule handles that)', () => {
@@ -275,15 +280,18 @@ describe('template-no-object-literal-binding', () => {
       expression: { type: 'ArrayExpression', elements: [] },
       sourceSpan: { start: 0, end: 5 },
     } as any;
-    const result = templateNoObjectLiteralBindingRule.handle(fakeNode, ctx);
-    expect(result).toBeNull();
+    expect(
+      runDefOnNode(templateNoObjectLiteralBindingRule, fakeNode, ctx)
+    ).toBeNull();
   });
 });
 
 describe('template-trackby-required', () => {
-  it('has correct name and streamType', () => {
-    expect(templateTrackByRequiredRule.name).toBe('template-trackby-required');
-    expect(templateTrackByRequiredRule.streamType).toBe('Template');
+  it('has correct id and streamType', () => {
+    expect(templateTrackByRequiredRule.id).toBe('template-trackby-required');
+    expect(templateTrackByRequiredRule.requirements.streamTypes).toEqual([
+      'Template',
+    ]);
   });
 
   it('flags *ngFor without trackBy', () => {
@@ -298,11 +306,11 @@ describe('template-trackby-required', () => {
       ],
       blocks: [],
     } as any;
-    const result = templateTrackByRequiredRule.handle(fakeAnalysis, ctx);
+    const result = runDefOnNode(templateTrackByRequiredRule, fakeAnalysis, ctx);
     expect(result).not.toBeNull();
     const failures = Array.isArray(result) ? result : [result];
-    expect(failures[0].ruleName).toBe('template-trackby-required');
-    expect(failures[0].severity).toBe('error');
+    expect(failures[0]!.ruleName).toBe('template-trackby-required');
+    expect(failures[0]!.severity).toBe('error');
   });
 
   it('does NOT flag *ngFor with trackBy specified', () => {
@@ -317,8 +325,9 @@ describe('template-trackby-required', () => {
       ],
       blocks: [],
     } as any;
-    const result = templateTrackByRequiredRule.handle(fakeAnalysis, ctx);
-    expect(result).toBeNull();
+    expect(
+      runDefOnNode(templateTrackByRequiredRule, fakeAnalysis, ctx)
+    ).toBeNull();
   });
 
   it('flags @for block without track expression', () => {
@@ -333,15 +342,14 @@ describe('template-trackby-required', () => {
         },
       ],
     } as any;
-    const result = templateTrackByRequiredRule.handle(fakeAnalysis, ctx);
+    const result = runDefOnNode(templateTrackByRequiredRule, fakeAnalysis, ctx);
     expect(result).not.toBeNull();
     const failures = Array.isArray(result) ? result : [result];
-    expect(failures[0].ruleName).toBe('template-trackby-required');
+    expect(failures[0]!.ruleName).toBe('template-trackby-required');
   });
 
   it('does NOT flag @for block with track expression', () => {
     const ctx = makeContext('', '/src/app.component.ts');
-
     const fakeAnalysis = {
       attributes: [],
       blocks: [
@@ -355,8 +363,9 @@ describe('template-trackby-required', () => {
         },
       ],
     } as any;
-    const result = templateTrackByRequiredRule.handle(fakeAnalysis, ctx);
-    expect(result).toBeNull();
+    expect(
+      runDefOnNode(templateTrackByRequiredRule, fakeAnalysis, ctx)
+    ).toBeNull();
   });
 
   it('does NOT flag an @if block (not a loop)', () => {
@@ -371,7 +380,8 @@ describe('template-trackby-required', () => {
         },
       ],
     } as any;
-    const result = templateTrackByRequiredRule.handle(fakeAnalysis, ctx);
-    expect(result).toBeNull();
+    expect(
+      runDefOnNode(templateTrackByRequiredRule, fakeAnalysis, ctx)
+    ).toBeNull();
   });
 });

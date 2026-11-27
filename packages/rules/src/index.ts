@@ -19,10 +19,10 @@ export * from './angular/correctness/no-ngafterviewchecked/index.js';
 export * from './angular/correctness/no-ngondestroy/index.js';
 
 export * from './rules/performance/prefer-on-push.rule.js';
-export * from './rules/performance/template-no-call-expression.rule.js';
-export * from './rules/performance/template-trackby-required.rule.js';
-export * from './rules/performance/template-no-object-literal-binding.rule.js';
-export * from './rules/performance/template-no-array-literal-binding.rule.js';
+export * from './angular/performance/template-no-call-expression/index.js';
+export * from './angular/performance/template-trackby-required/index.js';
+export * from './angular/performance/template-no-object-literal-binding/index.js';
+export * from './angular/performance/template-no-array-literal-binding/index.js';
 
 export * from './rules/security/no-bypass-sanitization.rule.js';
 export * from './angular/security/template-no-unsafe-bindings/index.js';

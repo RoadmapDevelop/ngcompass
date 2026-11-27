@@ -20,10 +20,10 @@ import { noNgAfterViewInitRule } from '../angular/correctness/no-ngafterviewinit
 import { noNgAfterViewCheckedRule } from '../angular/correctness/no-ngafterviewchecked/index.js';
 import { noNgOnDestroyRule } from '../angular/correctness/no-ngondestroy/index.js';
 import { preferOnPushRule } from '../rules/performance/prefer-on-push.rule.js';
-import { templateNoCallExpressionRule } from '../rules/performance/template-no-call-expression.rule.js';
-import { templateTrackByRequiredRule } from '../rules/performance/template-trackby-required.rule.js';
-import { templateNoObjectLiteralBindingRule } from '../rules/performance/template-no-object-literal-binding.rule.js';
-import { templateNoArrayLiteralBindingRule } from '../rules/performance/template-no-array-literal-binding.rule.js';
+import { templateNoCallExpressionRule } from '../angular/performance/template-no-call-expression/index.js';
+import { templateTrackByRequiredRule } from '../angular/performance/template-trackby-required/index.js';
+import { templateNoObjectLiteralBindingRule } from '../angular/performance/template-no-object-literal-binding/index.js';
+import { templateNoArrayLiteralBindingRule } from '../angular/performance/template-no-array-literal-binding/index.js';
 
 import { noBypassSanitizationRule } from '../rules/security/no-bypass-sanitization.rule.js';
 import { templateNoUnsafeBindingsRule } from '../angular/security/template-no-unsafe-bindings/index.js';
@@ -87,10 +87,10 @@ export function registerAllBuiltinRules(registry: RuleRegistry): RuleRegistry {
   registry.registerDefinition(noNgOnDestroyRule);
 
   register(preferOnPushRule, 'performance');
-  register(templateNoCallExpressionRule, 'performance');
-  register(templateTrackByRequiredRule, 'performance');
-  register(templateNoObjectLiteralBindingRule, 'performance');
-  register(templateNoArrayLiteralBindingRule, 'performance');
+  registry.registerDefinition(templateNoCallExpressionRule);
+  registry.registerDefinition(templateTrackByRequiredRule);
+  registry.registerDefinition(templateNoObjectLiteralBindingRule);
+  registry.registerDefinition(templateNoArrayLiteralBindingRule);
 
   register(noBypassSanitizationRule, 'security');
   registry.registerDefinition(templateNoUnsafeBindingsRule);
