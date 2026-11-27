@@ -5,7 +5,7 @@
 | **Epic** | [Epic 2 — Dependency Direction & First-Party Angular Adapter](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P0 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-07` |
 
 ## Context & Goal
@@ -14,10 +14,10 @@ Angular detection and project modeling currently live inside `packages/engine/sr
 
 ## Scope & Tasks
 
-- [ ] Create the first-party Angular adapter implementing `FrameworkAdapter<AngularProject>` (`id: "angular"`, `version: "1"`).
-- [ ] Move/wrap Angular workspace detection (`angular.json`, `project.json`, Angular version detection) and project/component modeling behind `angularAdapter`.
-- [ ] Decompose oversized `project-context-builder.ts` (478 LOC) into cohesive modules ≤300 lines each.
-- [ ] Remove `project-context-builder.ts` from the 300-line exception manifest once decomposed.
+- [x] Create the first-party Angular adapter implementing `FrameworkAdapter<AngularProject>` (`id: "angular"`).
+- [x] Move/wrap Angular workspace detection (`angular.json`, `project.json`, Angular version detection) and project/component modeling behind `angularAdapter`.
+- [x] Decompose oversized `project-context-builder.ts` into cohesive modules ≤300 lines each.
+- [x] Remove `project-context-builder.ts` from the 300-line exception manifest once decomposed.
 
 ## Functional Parity Requirements
 
@@ -33,8 +33,8 @@ Angular detection and project modeling currently live inside `packages/engine/sr
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] `angularAdapter.detect()` and `angularAdapter.createProject()` pass integration tests on standalone, NgModule, and monorepo fixtures.
-- [ ] Golden suite (`ARC-01`) passes with zero diffs.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] `angularAdapter.detect()` and `angularAdapter.loadProject()` pass integration tests on standalone, NgModule, and monorepo fixtures.
+- [x] Golden suite (`ARC-01`) passes with zero diffs.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 
