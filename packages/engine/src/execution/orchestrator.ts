@@ -38,11 +38,12 @@ import {
   isTsProgramRoot,
 } from '../context/type-aware-context.js';
 import {
+  createExecutionStrategyRegistry,
   createInProcessSyntaxStrategy,
+  createWorkerSyntaxStrategy,
   executeLocalFileBatches,
 } from '../strategies/index.js';
 import { requestGarbageCollectionUnderPressure } from '../analysis/runtime-memory.js';
-import { runAnalysisParallel } from './worker-pool.js';
 
 const DEFAULT_TYPE_AWARE_FILE_CONCURRENCY = 1;
 const TYPE_AWARE_CHUNK_SIZE = Number.MAX_SAFE_INTEGER;
@@ -163,47 +164,33 @@ export async function runAnalysis(
     let executedResults: RuleResult[] = [];
 
     if (workerTasks.length > 0) {
-      if (workerTasks.length > parallelThreshold) {
-        debug(
-          'engine',
-          `Running analysis on ${workerTasks.length} syntax-only tasks using workers (max: ${effectiveMaxWorkers})...`
-        );
-        const result = await runAnalysisParallel(
-          workerTasks,
-          options.rootDir,
-          startTime,
-          effectiveMaxWorkers,
-          undefined,
-          options.onFileProgress,
-          options.executionWorkerPath,
-          options.ruleExecutor
-        );
-        if (result.ok) {
-          executedResults = result.data.results as RuleResult[];
-          notifyProgress(workerTasks.length);
-        } else {
-          return result;
-        }
-      } else {
-        const strategy = createInProcessSyntaxStrategy();
-        const strategyResult = await strategy.execute(
-          {
-            capabilityClass: 'syntax',
-            tasks: workerTasks,
-            rootDir: options.rootDir,
-          },
-          {
-            options,
-            session,
-            effectiveMaxWorkers,
-            parallelThreshold,
-            startTime,
-            notifyProgress,
-            onFileProgress: options.onFileProgress,
-          }
-        );
-        executedResults = [...strategyResult.results];
-      }
+      const syntaxRegistry = createExecutionStrategyRegistry([
+        createWorkerSyntaxStrategy(),
+        createInProcessSyntaxStrategy(),
+      ]);
+      const syntaxSlice = {
+        capabilityClass: 'syntax' as const,
+        tasks: workerTasks,
+        rootDir: options.rootDir,
+      };
+      const strategyContext = {
+        options,
+        session,
+        effectiveMaxWorkers,
+        parallelThreshold,
+        startTime,
+        notifyProgress,
+        onFileProgress: options.onFileProgress,
+      };
+      const strategy = syntaxRegistry.selectOrThrow(
+        syntaxSlice,
+        strategyContext
+      );
+      const strategyResult = await strategy.execute(
+        syntaxSlice,
+        strategyContext
+      );
+      executedResults = [...strategyResult.results];
     }
 
     if (typeAwareTasks.length > 0 && !options.skipTypeCheck) {

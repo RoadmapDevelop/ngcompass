@@ -17,3 +17,9 @@ export {
   InProcessSyntaxStrategy,
   type LocalBatchExecutionOptions,
 } from './in-process-syntax-strategy.js';
+
+export {
+  createWorkerSyntaxStrategy,
+  WorkerSyntaxStrategy,
+  type WorkerSyntaxStrategyOptions,
+} from './worker-syntax-strategy.js';
