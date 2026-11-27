@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { makeContext, findCallExpressions } from './helpers.js';
+import { makeContext, findCallExpressions, runDefOnNode } from './helpers.js';
 import { noBypassSanitizationRule } from '../src/rules/security/no-bypass-sanitization.rule.js';
-import { templateNoUnsafeBindingsRule } from '../src/rules/security/template-no-unsafe-bindings.rule.js';
+import { templateNoUnsafeBindingsRule } from '../src/angular/security/template-no-unsafe-bindings/index.js';
 
 describe('no-bypass-sanitization', () => {
   it('has correct name and streamType', () => {
@@ -92,11 +92,13 @@ describe('no-bypass-sanitization', () => {
 });
 
 describe('template-no-unsafe-bindings', () => {
-  it('has correct name and streamType', () => {
-    expect(templateNoUnsafeBindingsRule.name).toBe(
+  it('has correct id and streamType', () => {
+    expect(templateNoUnsafeBindingsRule.id).toBe(
       'template-no-unsafe-bindings'
     );
-    expect(templateNoUnsafeBindingsRule.streamType).toBe('TemplateAttribute');
+    expect(templateNoUnsafeBindingsRule.requirements.streamTypes).toEqual([
+      'TemplateAttribute',
+    ]);
   });
 
   it('flags [innerHTML] binding with unsanitized value', () => {
@@ -106,7 +108,7 @@ describe('template-no-unsafe-bindings', () => {
       value: 'userInput',
       sourceSpan: { start: 0, end: 20 },
     } as any;
-    const result = templateNoUnsafeBindingsRule.handle(fakeNode, ctx);
+    const result = runDefOnNode(templateNoUnsafeBindingsRule, fakeNode, ctx);
     expect(result).not.toBeNull();
     expect((result as any).ruleName).toBe('template-no-unsafe-bindings');
     expect((result as any).severity).toBe('error');
@@ -120,7 +122,7 @@ describe('template-no-unsafe-bindings', () => {
       value: 'rawHtml',
       sourceSpan: { start: 0, end: 20 },
     } as any;
-    const result = templateNoUnsafeBindingsRule.handle(fakeNode, ctx);
+    const result = runDefOnNode(templateNoUnsafeBindingsRule, fakeNode, ctx);
     expect(result).not.toBeNull();
     expect((result as any).message).toContain('[outerHTML]');
   });
@@ -132,7 +134,7 @@ describe('template-no-unsafe-bindings', () => {
       value: 'embedContent',
       sourceSpan: { start: 0, end: 15 },
     } as any;
-    const result = templateNoUnsafeBindingsRule.handle(fakeNode, ctx);
+    const result = runDefOnNode(templateNoUnsafeBindingsRule, fakeNode, ctx);
     expect(result).not.toBeNull();
     expect((result as any).message).toContain('[srcdoc]');
   });
@@ -144,8 +146,7 @@ describe('template-no-unsafe-bindings', () => {
       value: 'userInput | safeHtml',
       sourceSpan: { start: 0, end: 30 },
     } as any;
-    const result = templateNoUnsafeBindingsRule.handle(fakeNode, ctx);
-    expect(result).toBeNull();
+    expect(runDefOnNode(templateNoUnsafeBindingsRule, fakeNode, ctx)).toBeNull();
   });
 
   it('does NOT flag [innerHTML] when a sanitize pipe is used', () => {
@@ -155,8 +156,7 @@ describe('template-no-unsafe-bindings', () => {
       value: 'content | sanitize',
       sourceSpan: { start: 0, end: 30 },
     } as any;
-    const result = templateNoUnsafeBindingsRule.handle(fakeNode, ctx);
-    expect(result).toBeNull();
+    expect(runDefOnNode(templateNoUnsafeBindingsRule, fakeNode, ctx)).toBeNull();
   });
 
   it('does NOT flag an unrelated attribute like [class]', () => {
@@ -166,8 +166,7 @@ describe('template-no-unsafe-bindings', () => {
       value: 'activeClass',
       sourceSpan: { start: 0, end: 15 },
     } as any;
-    const result = templateNoUnsafeBindingsRule.handle(fakeNode, ctx);
-    expect(result).toBeNull();
+    expect(runDefOnNode(templateNoUnsafeBindingsRule, fakeNode, ctx)).toBeNull();
   });
 
   it('includes a fix recommendation', () => {
@@ -177,7 +176,11 @@ describe('template-no-unsafe-bindings', () => {
       value: 'content',
       sourceSpan: { start: 0, end: 20 },
     } as any;
-    const result = templateNoUnsafeBindingsRule.handle(fakeNode, ctx) as any;
+    const result = runDefOnNode(
+      templateNoUnsafeBindingsRule,
+      fakeNode,
+      ctx
+    ) as any;
     expect(result?.fix).toBeDefined();
   });
 
@@ -188,8 +191,9 @@ describe('template-no-unsafe-bindings', () => {
       value: 'content | safetyNet',
       sourceSpan: { start: 0, end: 30 },
     } as any;
-    const result = templateNoUnsafeBindingsRule.handle(fakeNode, ctx);
-    expect(result).not.toBeNull();
+    expect(
+      runDefOnNode(templateNoUnsafeBindingsRule, fakeNode, ctx)
+    ).not.toBeNull();
   });
 
   it('does NOT flag [innerHTML] when getSafeHtml() method is used in value', () => {
@@ -199,8 +203,7 @@ describe('template-no-unsafe-bindings', () => {
       value: 'getSafeHtml(content)',
       sourceSpan: { start: 0, end: 30 },
     } as any;
-    const result = templateNoUnsafeBindingsRule.handle(fakeNode, ctx);
-    expect(result).toBeNull();
+    expect(runDefOnNode(templateNoUnsafeBindingsRule, fakeNode, ctx)).toBeNull();
   });
 
   it('flags [style] with complex expression (method call)', () => {
@@ -210,7 +213,7 @@ describe('template-no-unsafe-bindings', () => {
       value: 'getStyle(item)',
       sourceSpan: { start: 0, end: 20 },
     } as any;
-    const result = templateNoUnsafeBindingsRule.handle(fakeNode, ctx);
+    const result = runDefOnNode(templateNoUnsafeBindingsRule, fakeNode, ctx);
     expect(result).not.toBeNull();
     expect((result as any).severity).toBe('warn');
   });
@@ -222,7 +225,6 @@ describe('template-no-unsafe-bindings', () => {
       value: 'backgroundColor',
       sourceSpan: { start: 0, end: 20 },
     } as any;
-    const result = templateNoUnsafeBindingsRule.handle(fakeNode, ctx);
-    expect(result).toBeNull();
+    expect(runDefOnNode(templateNoUnsafeBindingsRule, fakeNode, ctx)).toBeNull();
   });
 });

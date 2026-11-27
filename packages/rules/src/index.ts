@@ -25,7 +25,7 @@ export * from './rules/performance/template-no-object-literal-binding.rule.js';
 export * from './rules/performance/template-no-array-literal-binding.rule.js';
 
 export * from './rules/security/no-bypass-sanitization.rule.js';
-export * from './rules/security/template-no-unsafe-bindings.rule.js';
+export * from './angular/security/template-no-unsafe-bindings/index.js';
 
 export * from './rules/ssr/no-document-access.rule.js';
 export * from './rules/ssr/prefer-after-render-over-after-view-init.rule.js';
@@ -45,9 +45,7 @@ export * from './rules/modern-api/signal-prefer-model.rule.js';
 export * from './rules/modern-api/no-view-decorator.rule.js';
 export * from './rules/modern-api/no-content-decorator.rule.js';
 
-export * from './angular/template/template-prefer-control-flow/index.js';
-export * from './rules/template/template-no-async-pipe-duplication.rule.js';
-export * from './rules/template/template-no-async-pipe.rule.js';
+export * from './angular/template/index.js';
 
 export * from './shared/testing/spec-no-focused-test/index.js';
 export * from './angular/testing/index.js';

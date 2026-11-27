@@ -1,8 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { templatePreferControlFlowRule } from '../src/angular/template/template-prefer-control-flow/index.js';
-import { templateNoAsyncPipeDuplicationRule } from '../src/rules/template/template-no-async-pipe-duplication.rule.js';
-import { templateNoAsyncPipeRule } from '../src/rules/template/template-no-async-pipe.rule.js';
-import { makeContext, runDefOnNode } from './helpers.js';
+import {
+  templateNoAsyncPipeDuplicationRule,
+  templateNoAsyncPipeRule,
+  templatePreferControlFlowRule,
+} from '../src/angular/template/index.js';
+import { makeContext, runDefOnNode, runDefOnNodes } from './helpers.js';
 
 describe('template-prefer-control-flow', () => {
   it('has correct id and streamType', () => {
@@ -96,18 +98,17 @@ describe('template-prefer-control-flow', () => {
 });
 
 describe('template-no-async-pipe-duplication', () => {
-  it('has correct name and streamType', () => {
-    expect(templateNoAsyncPipeDuplicationRule.name).toBe(
+  it('has correct id and streamType', () => {
+    expect(templateNoAsyncPipeDuplicationRule.id).toBe(
       'template-no-async-pipe-duplication'
     );
-    expect(templateNoAsyncPipeDuplicationRule.streamType).toBe(
-      'TemplateExpression'
-    );
+    expect(
+      templateNoAsyncPipeDuplicationRule.requirements.streamTypes
+    ).toEqual(['TemplateExpression']);
   });
 
   it('flags a duplicate async pipe on the same observable', () => {
     const ctx = makeContext('', '/src/app.component.ts');
-
     const makeAsyncPipeNode = (obsName: string) => ({
       expression: {
         type: 'BinaryExpression',
@@ -118,24 +119,18 @@ describe('template-no-async-pipe-duplication', () => {
       sourceSpan: { start: 0, end: 20 },
     });
 
-    const first = templateNoAsyncPipeDuplicationRule.handle(
-      makeAsyncPipeNode('data$') as any,
+    const failures = runDefOnNodes(
+      templateNoAsyncPipeDuplicationRule,
+      [makeAsyncPipeNode('data$') as any, makeAsyncPipeNode('data$') as any],
       ctx
     );
-    expect(first).toBeNull();
-
-    const second = templateNoAsyncPipeDuplicationRule.handle(
-      makeAsyncPipeNode('data$') as any,
-      ctx
-    );
-    expect(second).not.toBeNull();
-    expect((second as any).ruleName).toBe('template-no-async-pipe-duplication');
-    expect((second as any).message).toContain('data$');
+    expect(failures).toHaveLength(1);
+    expect(failures[0]!.ruleName).toBe('template-no-async-pipe-duplication');
+    expect(failures[0]!.message).toContain('data$');
   });
 
   it('does NOT flag two different observables with async pipe', () => {
     const ctx = makeContext('', '/src/app.component.ts');
-
     const makeAsyncPipeNode = (obsName: string) => ({
       expression: {
         type: 'BinaryExpression',
@@ -146,17 +141,12 @@ describe('template-no-async-pipe-duplication', () => {
       sourceSpan: { start: 0, end: 20 },
     });
 
-    const first = templateNoAsyncPipeDuplicationRule.handle(
-      makeAsyncPipeNode('users$') as any,
+    const failures = runDefOnNodes(
+      templateNoAsyncPipeDuplicationRule,
+      [makeAsyncPipeNode('users$') as any, makeAsyncPipeNode('orders$') as any],
       ctx
     );
-    expect(first).toBeNull();
-
-    const second = templateNoAsyncPipeDuplicationRule.handle(
-      makeAsyncPipeNode('orders$') as any,
-      ctx
-    );
-    expect(second).toBeNull();
+    expect(failures).toEqual([]);
   });
 
   it('does NOT flag an expression without an async pipe', () => {
@@ -165,8 +155,7 @@ describe('template-no-async-pipe-duplication', () => {
       expression: { type: 'Identifier', name: 'title' },
       sourceSpan: { start: 0, end: 5 },
     } as any;
-    const result = templateNoAsyncPipeDuplicationRule.handle(fakeNode, ctx);
-    expect(result).toBeNull();
+    expect(runDefOnNode(templateNoAsyncPipeDuplicationRule, fakeNode, ctx)).toBeNull();
   });
 
   it('does NOT flag a non-async pipe (e.g. date pipe)', () => {
@@ -180,13 +169,11 @@ describe('template-no-async-pipe-duplication', () => {
       },
       sourceSpan: { start: 0, end: 15 },
     } as any;
-    const result = templateNoAsyncPipeDuplicationRule.handle(fakeNode, ctx);
-    expect(result).toBeNull();
+    expect(runDefOnNode(templateNoAsyncPipeDuplicationRule, fakeNode, ctx)).toBeNull();
   });
 
   it('flags duplicate async pipe with logical OR expression', () => {
     const ctx = makeContext('', '/src/async-logical-a.component.ts');
-
     const makeLogicalAsyncNode = () => ({
       expression: {
         type: 'BinaryExpression',
@@ -202,22 +189,16 @@ describe('template-no-async-pipe-duplication', () => {
       sourceSpan: { start: 0, end: 30 },
     });
 
-    const first = templateNoAsyncPipeDuplicationRule.handle(
-      makeLogicalAsyncNode() as any,
+    const failures = runDefOnNodes(
+      templateNoAsyncPipeDuplicationRule,
+      [makeLogicalAsyncNode() as any, makeLogicalAsyncNode() as any],
       ctx
     );
-    expect(first).toBeNull();
-
-    const second = templateNoAsyncPipeDuplicationRule.handle(
-      makeLogicalAsyncNode() as any,
-      ctx
-    );
-    expect(second).not.toBeNull();
+    expect(failures).toHaveLength(1);
   });
 
   it('does NOT flag different logical expressions as duplicates', () => {
     const ctx = makeContext('', '/src/async-logical-b.component.ts');
-
     const makeLogicalAsyncNode = (rightName: string) => ({
       expression: {
         type: 'BinaryExpression',
@@ -233,22 +214,16 @@ describe('template-no-async-pipe-duplication', () => {
       sourceSpan: { start: 0, end: 30 },
     });
 
-    const first = templateNoAsyncPipeDuplicationRule.handle(
-      makeLogicalAsyncNode('b$') as any,
+    const failures = runDefOnNodes(
+      templateNoAsyncPipeDuplicationRule,
+      [makeLogicalAsyncNode('b$') as any, makeLogicalAsyncNode('c$') as any],
       ctx
     );
-    expect(first).toBeNull();
-
-    const second = templateNoAsyncPipeDuplicationRule.handle(
-      makeLogicalAsyncNode('c$') as any,
-      ctx
-    );
-    expect(second).toBeNull();
+    expect(failures).toEqual([]);
   });
 
   it('flags duplicate async pipe with non-pipe binary expression', () => {
     const ctx = makeContext('', '/src/async-binary-c.component.ts');
-
     const makeBinaryAsyncNode = () => ({
       expression: {
         type: 'BinaryExpression',
@@ -264,24 +239,21 @@ describe('template-no-async-pipe-duplication', () => {
       sourceSpan: { start: 0, end: 30 },
     });
 
-    const first = templateNoAsyncPipeDuplicationRule.handle(
-      makeBinaryAsyncNode() as any,
+    const failures = runDefOnNodes(
+      templateNoAsyncPipeDuplicationRule,
+      [makeBinaryAsyncNode() as any, makeBinaryAsyncNode() as any],
       ctx
     );
-    expect(first).toBeNull();
-
-    const second = templateNoAsyncPipeDuplicationRule.handle(
-      makeBinaryAsyncNode() as any,
-      ctx
-    );
-    expect(second).not.toBeNull();
+    expect(failures).toHaveLength(1);
   });
 });
 
 describe('template-no-async-pipe', () => {
-  it('has correct name and streamType', () => {
-    expect(templateNoAsyncPipeRule.name).toBe('template-no-async-pipe');
-    expect(templateNoAsyncPipeRule.streamType).toBe('TemplateExpression');
+  it('has correct id and streamType', () => {
+    expect(templateNoAsyncPipeRule.id).toBe('template-no-async-pipe');
+    expect(templateNoAsyncPipeRule.requirements.streamTypes).toEqual([
+      'TemplateExpression',
+    ]);
   });
 
   it('flags an async pipe expression', () => {
@@ -295,10 +267,10 @@ describe('template-no-async-pipe', () => {
       },
       sourceSpan: { start: 0, end: 20 },
     } as any;
-    const result = templateNoAsyncPipeRule.handle(fakeNode, ctx);
+    const result = runDefOnNode(templateNoAsyncPipeRule, fakeNode, ctx) as any;
     expect(result).not.toBeNull();
-    expect(result!.ruleName).toBe('template-no-async-pipe');
-    expect(result!.severity).toBe('error');
+    expect(result.ruleName).toBe('template-no-async-pipe');
+    expect(result.severity).toBe('error');
   });
 
   it('does NOT flag a non-async pipe', () => {
@@ -312,7 +284,6 @@ describe('template-no-async-pipe', () => {
       },
       sourceSpan: { start: 0, end: 20 },
     } as any;
-    const result = templateNoAsyncPipeRule.handle(fakeNode, ctx);
-    expect(result).toBeNull();
+    expect(runDefOnNode(templateNoAsyncPipeRule, fakeNode, ctx)).toBeNull();
   });
 });

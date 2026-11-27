@@ -26,7 +26,7 @@ import { templateNoObjectLiteralBindingRule } from '../rules/performance/templat
 import { templateNoArrayLiteralBindingRule } from '../rules/performance/template-no-array-literal-binding.rule.js';
 
 import { noBypassSanitizationRule } from '../rules/security/no-bypass-sanitization.rule.js';
-import { templateNoUnsafeBindingsRule } from '../rules/security/template-no-unsafe-bindings.rule.js';
+import { templateNoUnsafeBindingsRule } from '../angular/security/template-no-unsafe-bindings/index.js';
 
 import { noDocumentAccessRule } from '../rules/ssr/no-document-access.rule.js';
 import { preferAfterRenderOverAfterViewInitRule } from '../rules/ssr/prefer-after-render-over-after-view-init.rule.js';
@@ -46,9 +46,11 @@ import { signalPreferModelRule } from '../rules/modern-api/signal-prefer-model.r
 import { noViewDecoratorRule } from '../rules/modern-api/no-view-decorator.rule.js';
 import { noContentDecoratorRule } from '../rules/modern-api/no-content-decorator.rule.js';
 
-import { templatePreferControlFlowRule } from '../angular/template/template-prefer-control-flow/index.js';
-import { templateNoAsyncPipeDuplicationRule } from '../rules/template/template-no-async-pipe-duplication.rule.js';
-import { templateNoAsyncPipeRule } from '../rules/template/template-no-async-pipe.rule.js';
+import {
+  templateNoAsyncPipeDuplicationRule,
+  templateNoAsyncPipeRule,
+  templatePreferControlFlowRule,
+} from '../angular/template/index.js';
 
 import { specNoFocusedTestRule } from '../shared/testing/spec-no-focused-test/index.js';
 import {
@@ -91,7 +93,7 @@ export function registerAllBuiltinRules(registry: RuleRegistry): RuleRegistry {
   register(templateNoArrayLiteralBindingRule, 'performance');
 
   register(noBypassSanitizationRule, 'security');
-  register(templateNoUnsafeBindingsRule, 'security');
+  registry.registerDefinition(templateNoUnsafeBindingsRule);
 
   register(noDocumentAccessRule, 'ssr');
   register(preferAfterRenderOverAfterViewInitRule, 'ssr');
@@ -112,8 +114,8 @@ export function registerAllBuiltinRules(registry: RuleRegistry): RuleRegistry {
   register(noContentDecoratorRule, 'modern-api');
 
   registry.registerDefinition(templatePreferControlFlowRule);
-  register(templateNoAsyncPipeDuplicationRule, 'template');
-  register(templateNoAsyncPipeRule, 'template');
+  registry.registerDefinition(templateNoAsyncPipeDuplicationRule);
+  registry.registerDefinition(templateNoAsyncPipeRule);
 
   registry.registerDefinition(specNoFocusedTestRule);
   registry.registerDefinition(noDetectChangesTestingRule);
