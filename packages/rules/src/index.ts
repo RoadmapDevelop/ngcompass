@@ -1,9 +1,9 @@
 export const rules = '@ngcompass/rules';
 
-export * from './rules/correctness/signal-no-side-effects-in-computed.rule.js';
+export * from './angular/correctness/signal-no-side-effects-in-computed/index.js';
 export * from './angular/correctness/signal-effect-must-be-destroy-scoped/index.js';
 export * from './shared/correctness/rxjs-no-nested-subscribe/index.js';
-export * from './rules/correctness/no-ngzone.rule.js';
+export * from './angular/correctness/no-ngzone/index.js';
 export * from './angular/correctness/no-changedetectorref/index.js';
 export * from './angular/correctness/no-directive-accessor/index.js';
 export * from './angular/correctness/no-providezonechangedetection/index.js';
@@ -18,17 +18,17 @@ export * from './angular/correctness/no-ngafterviewinit/index.js';
 export * from './angular/correctness/no-ngafterviewchecked/index.js';
 export * from './angular/correctness/no-ngondestroy/index.js';
 
-export * from './rules/performance/prefer-on-push.rule.js';
+export * from './angular/performance/prefer-on-push-component-change-detection/index.js';
 export * from './angular/performance/template-no-call-expression/index.js';
 export * from './angular/performance/template-trackby-required/index.js';
 export * from './angular/performance/template-no-object-literal-binding/index.js';
 export * from './angular/performance/template-no-array-literal-binding/index.js';
 
-export * from './rules/security/no-bypass-sanitization.rule.js';
+export * from './angular/security/no-bypass-sanitization/index.js';
 export * from './angular/security/template-no-unsafe-bindings/index.js';
 
-export * from './rules/ssr/no-document-access.rule.js';
-export * from './rules/ssr/prefer-after-render-over-after-view-init.rule.js';
+export * from './angular/ssr/no-document-access/index.js';
+export * from './angular/ssr/prefer-after-render-over-after-view-init/index.js';
 
 export * from './rules/reactivity/rxjs-no-subscribe-in-component.rule.js';
 export * from './angular/reactivity/rxjs-require-take-until-destroyed/index.js';

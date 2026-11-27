@@ -6,12 +6,13 @@ import {
   makeTypeAwareAngularClassFixture,
   findCallExpressions,
   runDefOnNode,
+  runDefOnNodes,
   type TypeAwareFixture,
 } from './helpers.js';
 import { rxjsNoNestedSubscribeRule } from '../src/shared/correctness/rxjs-no-nested-subscribe/index.js';
-import { signalNoSideEffectsInComputedRule } from '../src/rules/correctness/signal-no-side-effects-in-computed.rule.js';
+import { signalNoSideEffectsInComputedRule } from '../src/angular/correctness/signal-no-side-effects-in-computed/index.js';
 import { signalEffectDestroyScopedRule } from '../src/angular/correctness/signal-effect-must-be-destroy-scoped/index.js';
-import { componentNoManualDetectChangesRule } from '../src/rules/correctness/component-no-manual-detect-changes.rule.js';
+import { componentNoManualDetectChangesRule } from '../src/angular/correctness/component-no-manual-detect-changes/index.js';
 
 describe('rxjs-no-nested-subscribe', () => {
   it('flags a subscribe callback containing another subscribe', () => {
@@ -120,7 +121,7 @@ import { computed, WritableSignal } from '@angular/core';
 declare const mySignal: WritableSignal<number>;
 const c = computed(() => { mySignal.set(1); return 0; });`;
     fixture = makeTypeAwareContext(source);
-    const result = signalNoSideEffectsInComputedRule.handle(
+    const result = runDefOnNode(signalNoSideEffectsInComputedRule, 
       computedCall(fixture),
       fixture.ctx
     );
@@ -135,7 +136,7 @@ import { computed } from '@angular/core';
 declare const seen: Map<string, number>;
 const c = computed(() => { seen.set('a', 1); return 0; });`;
     fixture = makeTypeAwareContext(source);
-    const result = signalNoSideEffectsInComputedRule.handle(
+    const result = runDefOnNode(signalNoSideEffectsInComputedRule, 
       computedCall(fixture),
       fixture.ctx
     );
@@ -149,7 +150,7 @@ declare const a: Signal<number>;
 declare const b: Signal<number>;
 const c = computed(() => a() + b());`;
     fixture = makeTypeAwareContext(source);
-    const result = signalNoSideEffectsInComputedRule.handle(
+    const result = runDefOnNode(signalNoSideEffectsInComputedRule, 
       computedCall(fixture),
       fixture.ctx
     );
@@ -161,7 +162,7 @@ const c = computed(() => a() + b());`;
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'foo');
     const results = calls.map((c) =>
-      signalNoSideEffectsInComputedRule.handle(c, ctx)
+      runDefOnNode(signalNoSideEffectsInComputedRule, c, ctx)
     );
     expect(results.every((r) => r === null)).toBe(true);
   });
@@ -173,7 +174,7 @@ import { Subject } from 'rxjs';
 declare const events: Subject<number>;
 const c = computed(() => { events.next(1); return 0; });`;
     fixture = makeTypeAwareContext(source);
-    const result = signalNoSideEffectsInComputedRule.handle(
+    const result = runDefOnNode(signalNoSideEffectsInComputedRule, 
       computedCall(fixture),
       fixture.ctx
     );
@@ -188,7 +189,7 @@ import { HttpClient } from '@angular/common/http';
 declare const http: HttpClient;
 const c = computed(() => { http.get('/x'); return 0; });`;
     fixture = makeTypeAwareContext(source);
-    const result = signalNoSideEffectsInComputedRule.handle(
+    const result = runDefOnNode(signalNoSideEffectsInComputedRule, 
       computedCall(fixture),
       fixture.ctx
     );
@@ -200,7 +201,7 @@ const c = computed(() => { http.get('/x'); return 0; });`;
     const source = `const c = computed(() => { console.log('trace'); return 0; });`;
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'computed');
-    const result = signalNoSideEffectsInComputedRule.handle(calls[0], ctx);
+    const result = runDefOnNode(signalNoSideEffectsInComputedRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 
@@ -208,7 +209,7 @@ const c = computed(() => { http.get('/x'); return 0; });`;
     const source = `const c = computed(() => { seen.clear(); return items(); });`;
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'computed');
-    const result = signalNoSideEffectsInComputedRule.handle(calls[0], ctx);
+    const result = runDefOnNode(signalNoSideEffectsInComputedRule, calls[0], ctx);
 
     expect(result).toBeNull();
   });
@@ -219,7 +220,7 @@ import { computed } from '@angular/core';
 declare const someObj: { value: number };
 const c = computed(() => { someObj.value = 42; return 1; });`;
     fixture = makeTypeAwareContext(source);
-    const result = signalNoSideEffectsInComputedRule.handle(
+    const result = runDefOnNode(signalNoSideEffectsInComputedRule, 
       computedCall(fixture),
       fixture.ctx
     );
@@ -228,10 +229,10 @@ const c = computed(() => { someObj.value = 42; return 1; });`;
   });
 
   it('has the correct name and streamType', () => {
-    expect(signalNoSideEffectsInComputedRule.name).toBe(
+    expect(signalNoSideEffectsInComputedRule.id).toBe(
       'signal-no-side-effects-in-computed'
     );
-    expect(signalNoSideEffectsInComputedRule.streamType).toBe('CallExpression');
+    expect(signalNoSideEffectsInComputedRule.requirements.streamTypes?.[0]).toBe('CallExpression');
   });
 });
 
@@ -333,10 +334,10 @@ class AppComponent {
 
 describe('component-no-manual-detect-changes', () => {
   it('has the correct name and streamType', () => {
-    expect(componentNoManualDetectChangesRule.name).toBe(
+    expect(componentNoManualDetectChangesRule.id).toBe(
       'component-no-manual-detect-changes'
     );
-    expect(componentNoManualDetectChangesRule.streamType).toBe(
+    expect(componentNoManualDetectChangesRule.requirements.streamTypes?.[0]).toBe(
       'AnyAngularClass'
     );
   });
@@ -351,13 +352,13 @@ describe('component-no-manual-detect-changes', () => {
             }
         `);
     try {
-      const results = componentNoManualDetectChangesRule.handle(
-        fx.classStreamNode,
+      const results = runDefOnNodes(
+        componentNoManualDetectChangesRule,
+        [fx.classStreamNode as any],
         fx.ctx
-      ) as any[];
-      expect(results).not.toBeNull();
+      );
       expect(results.length).toBe(1);
-      expect(results[0].ruleName).toBe('component-no-manual-detect-changes');
+      expect(results[0]!.ruleName).toBe('component-no-manual-detect-changes');
     } finally {
       fx.dispose();
     }
@@ -374,7 +375,7 @@ describe('component-no-manual-detect-changes', () => {
             }
         `);
     try {
-      const results = componentNoManualDetectChangesRule.handle(
+      const results = runDefOnNode(componentNoManualDetectChangesRule, 
         fx.classStreamNode,
         fx.ctx
       );
@@ -395,7 +396,7 @@ class AppComponent {
       source,
       '/src/unit-unrelated-b.component.ts'
     );
-    const results = componentNoManualDetectChangesRule.handle(
+    const results = runDefOnNode(componentNoManualDetectChangesRule, 
       classStreamNode,
       ctx
     );
@@ -411,7 +412,7 @@ class SomeService {
       source,
       '/src/some.service.ts'
     );
-    const results = componentNoManualDetectChangesRule.handle(
+    const results = runDefOnNode(componentNoManualDetectChangesRule, 
       classStreamNode,
       ctx
     );
@@ -433,7 +434,7 @@ class AppComponent {
       source,
       '/src/unit-onpush-c.component.ts'
     );
-    const results = componentNoManualDetectChangesRule.handle(
+    const results = runDefOnNode(componentNoManualDetectChangesRule, 
       classStreamNode,
       ctx
     );
@@ -453,12 +454,13 @@ class AppComponent {
             }
         `);
     try {
-      const results = componentNoManualDetectChangesRule.handle(
-        fx.classStreamNode,
+      const results = runDefOnNodes(
+        componentNoManualDetectChangesRule,
+        [fx.classStreamNode as any],
         fx.ctx
-      ) as any[];
-      expect(results).not.toBeNull();
-      expect(results[0].severity).toBe('warn');
+      );
+      expect(results.length).toBeGreaterThan(0);
+      expect(results[0]!.severity).toBe('warn');
     } finally {
       fx.dispose();
     }

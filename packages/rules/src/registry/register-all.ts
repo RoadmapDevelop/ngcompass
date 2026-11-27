@@ -1,11 +1,11 @@
 import { registerRuleIntoRegistry } from '../execution/adapter.js';
 import { RuleRegistry } from './rule-registry.js';
 
-import { signalNoSideEffectsInComputedRule } from '../rules/correctness/signal-no-side-effects-in-computed.rule.js';
+import { signalNoSideEffectsInComputedRule } from '../angular/correctness/signal-no-side-effects-in-computed/index.js';
 import { signalEffectDestroyScopedRule } from '../angular/correctness/signal-effect-must-be-destroy-scoped/index.js';
 import { rxjsNoNestedSubscribeRule } from '../shared/correctness/rxjs-no-nested-subscribe/index.js';
-import { noNgZoneRule } from '../rules/correctness/no-ngzone.rule.js';
-import { componentNoManualDetectChangesRule } from '../rules/correctness/component-no-manual-detect-changes.rule.js';
+import { noNgZoneRule } from '../angular/correctness/no-ngzone/index.js';
+import { componentNoManualDetectChangesRule } from '../angular/correctness/component-no-manual-detect-changes/index.js';
 import { noChangeDetectorRefRule } from '../angular/correctness/no-changedetectorref/index.js';
 import { noDirectiveAccessorRule } from '../angular/correctness/no-directive-accessor/index.js';
 import { noProvideZoneChangeDetectionRule } from '../angular/correctness/no-providezonechangedetection/index.js';
@@ -19,17 +19,17 @@ import { noNgAfterContentCheckedRule } from '../angular/correctness/no-ngafterco
 import { noNgAfterViewInitRule } from '../angular/correctness/no-ngafterviewinit/index.js';
 import { noNgAfterViewCheckedRule } from '../angular/correctness/no-ngafterviewchecked/index.js';
 import { noNgOnDestroyRule } from '../angular/correctness/no-ngondestroy/index.js';
-import { preferOnPushRule } from '../rules/performance/prefer-on-push.rule.js';
+import { preferOnPushRule } from '../angular/performance/prefer-on-push-component-change-detection/index.js';
 import { templateNoCallExpressionRule } from '../angular/performance/template-no-call-expression/index.js';
 import { templateTrackByRequiredRule } from '../angular/performance/template-trackby-required/index.js';
 import { templateNoObjectLiteralBindingRule } from '../angular/performance/template-no-object-literal-binding/index.js';
 import { templateNoArrayLiteralBindingRule } from '../angular/performance/template-no-array-literal-binding/index.js';
 
-import { noBypassSanitizationRule } from '../rules/security/no-bypass-sanitization.rule.js';
+import { noBypassSanitizationRule } from '../angular/security/no-bypass-sanitization/index.js';
 import { templateNoUnsafeBindingsRule } from '../angular/security/template-no-unsafe-bindings/index.js';
 
-import { noDocumentAccessRule } from '../rules/ssr/no-document-access.rule.js';
-import { preferAfterRenderOverAfterViewInitRule } from '../rules/ssr/prefer-after-render-over-after-view-init.rule.js';
+import { noDocumentAccessRule } from '../angular/ssr/no-document-access/index.js';
+import { preferAfterRenderOverAfterViewInitRule } from '../angular/ssr/prefer-after-render-over-after-view-init/index.js';
 
 import { rxjsNoSubscribeInComponentRule } from '../rules/reactivity/rxjs-no-subscribe-in-component.rule.js';
 import { rxjsRequireTakeUntilDestroyedRule } from '../angular/reactivity/rxjs-require-take-until-destroyed/index.js';
@@ -67,11 +67,11 @@ export function registerAllBuiltinRules(registry: RuleRegistry): RuleRegistry {
     registerRuleIntoRegistry(registry, handler, category);
   };
 
-  register(signalNoSideEffectsInComputedRule, 'correctness');
+  registry.registerDefinition(signalNoSideEffectsInComputedRule);
   registry.registerDefinition(signalEffectDestroyScopedRule);
   registry.registerDefinition(rxjsNoNestedSubscribeRule);
-  register(noNgZoneRule, 'correctness');
-  register(componentNoManualDetectChangesRule, 'correctness');
+  registry.registerDefinition(noNgZoneRule);
+  registry.registerDefinition(componentNoManualDetectChangesRule);
   registry.registerDefinition(noChangeDetectorRefRule);
   registry.registerDefinition(noDirectiveAccessorRule);
   registry.registerDefinition(noProvideZoneChangeDetectionRule);
@@ -86,17 +86,17 @@ export function registerAllBuiltinRules(registry: RuleRegistry): RuleRegistry {
   registry.registerDefinition(noNgAfterViewCheckedRule);
   registry.registerDefinition(noNgOnDestroyRule);
 
-  register(preferOnPushRule, 'performance');
+  registry.registerDefinition(preferOnPushRule);
   registry.registerDefinition(templateNoCallExpressionRule);
   registry.registerDefinition(templateTrackByRequiredRule);
   registry.registerDefinition(templateNoObjectLiteralBindingRule);
   registry.registerDefinition(templateNoArrayLiteralBindingRule);
 
-  register(noBypassSanitizationRule, 'security');
+  registry.registerDefinition(noBypassSanitizationRule);
   registry.registerDefinition(templateNoUnsafeBindingsRule);
 
-  register(noDocumentAccessRule, 'ssr');
-  register(preferAfterRenderOverAfterViewInitRule, 'ssr');
+  registry.registerDefinition(noDocumentAccessRule);
+  registry.registerDefinition(preferAfterRenderOverAfterViewInitRule);
 
   register(rxjsNoSubscribeInComponentRule, 'reactivity');
   registry.registerDefinition(rxjsRequireTakeUntilDestroyedRule);

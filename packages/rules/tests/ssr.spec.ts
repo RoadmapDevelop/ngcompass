@@ -1,10 +1,11 @@
 import { afterEach, describe, it, expect } from 'vitest';
 import {
   makeTypeAwareAngularClassFixture,
+  runDefOnNode,
   type TypeAwareFixture,
 } from './helpers.js';
-import { noDocumentAccessRule } from '../src/rules/ssr/no-document-access.rule.js';
-import { preferAfterRenderOverAfterViewInitRule } from '../src/rules/ssr/prefer-after-render-over-after-view-init.rule.js';
+import { noDocumentAccessRule } from '../src/angular/ssr/no-document-access/index.js';
+import { preferAfterRenderOverAfterViewInitRule } from '../src/angular/ssr/prefer-after-render-over-after-view-init/index.js';
 
 type ClassFixture = TypeAwareFixture & {
   classStreamNode: {
@@ -22,8 +23,8 @@ describe('no-document-access', () => {
   });
 
   it('has correct name and streamType', () => {
-    expect(noDocumentAccessRule.name).toBe('no-document-access');
-    expect(noDocumentAccessRule.streamType).toBe('AnyAngularClass');
+    expect(noDocumentAccessRule.id).toBe('no-document-access');
+    expect(noDocumentAccessRule.requirements.streamTypes?.[0]).toBe('AnyAngularClass');
   });
 
   it('flags document.querySelector() method call inside a class', () => {
@@ -32,7 +33,7 @@ describe('no-document-access', () => {
                 init() { document.querySelector('.foo'); }
             }
         `);
-    const result = noDocumentAccessRule.handle(fx.classStreamNode, fx.ctx);
+    const result = runDefOnNode(noDocumentAccessRule, fx.classStreamNode, fx.ctx);
     const failures = toArray(result);
     expect(failures.length).toBeGreaterThan(0);
     expect(failures[0]!.message).toContain('document');
@@ -45,7 +46,7 @@ describe('no-document-access', () => {
             }
         `);
     const failures = toArray(
-      noDocumentAccessRule.handle(fx.classStreamNode, fx.ctx)
+      runDefOnNode(noDocumentAccessRule, fx.classStreamNode, fx.ctx)
     );
     expect(failures[0]!.message).toContain('window');
   });
@@ -57,7 +58,7 @@ describe('no-document-access', () => {
             }
         `);
     const failures = toArray(
-      noDocumentAccessRule.handle(fx.classStreamNode, fx.ctx)
+      runDefOnNode(noDocumentAccessRule, fx.classStreamNode, fx.ctx)
     );
     expect(failures[0]!.message).toContain('localStorage');
   });
@@ -69,7 +70,7 @@ describe('no-document-access', () => {
             }
         `);
     expect(
-      noDocumentAccessRule.handle(fx.classStreamNode, fx.ctx)
+      runDefOnNode(noDocumentAccessRule, fx.classStreamNode, fx.ctx)
     ).not.toBeNull();
   });
 
@@ -80,7 +81,7 @@ describe('no-document-access', () => {
             }
         `);
     expect(
-      noDocumentAccessRule.handle(fx.classStreamNode, fx.ctx)
+      runDefOnNode(noDocumentAccessRule, fx.classStreamNode, fx.ctx)
     ).not.toBeNull();
   });
 
@@ -91,7 +92,7 @@ describe('no-document-access', () => {
             }
         `);
     const failures = toArray(
-      noDocumentAccessRule.handle(fx.classStreamNode, fx.ctx)
+      runDefOnNode(noDocumentAccessRule, fx.classStreamNode, fx.ctx)
     );
     expect(failures[0]!.message).toContain('document');
   });
@@ -103,7 +104,7 @@ describe('no-document-access', () => {
             }
         `);
     expect(
-      noDocumentAccessRule.handle(fx.classStreamNode, fx.ctx)
+      runDefOnNode(noDocumentAccessRule, fx.classStreamNode, fx.ctx)
     ).not.toBeNull();
   });
 
@@ -116,7 +117,7 @@ describe('no-document-access', () => {
                 }
             }
         `);
-    expect(noDocumentAccessRule.handle(fx.classStreamNode, fx.ctx)).toBeNull();
+    expect(runDefOnNode(noDocumentAccessRule, fx.classStreamNode, fx.ctx)).toBeNull();
   });
 
   it('does not flag a class with no browser global access', () => {
@@ -126,7 +127,7 @@ describe('no-document-access', () => {
                 myService: any;
             }
         `);
-    expect(noDocumentAccessRule.handle(fx.classStreamNode, fx.ctx)).toBeNull();
+    expect(runDefOnNode(noDocumentAccessRule, fx.classStreamNode, fx.ctx)).toBeNull();
   });
 
   it('includes a fix recommendation', () => {
@@ -136,7 +137,7 @@ describe('no-document-access', () => {
             }
         `);
     const failures = toArray(
-      noDocumentAccessRule.handle(fx.classStreamNode, fx.ctx)
+      runDefOnNode(noDocumentAccessRule, fx.classStreamNode, fx.ctx)
     );
     expect(failures[0]!.fix).toBeDefined();
   });
@@ -148,7 +149,7 @@ describe('no-document-access', () => {
             }
         `);
     const failures = toArray(
-      noDocumentAccessRule.handle(fx.classStreamNode, fx.ctx)
+      runDefOnNode(noDocumentAccessRule, fx.classStreamNode, fx.ctx)
     );
     expect(failures.filter((f) => f.message?.includes('document')).length).toBe(
       1
@@ -168,7 +169,7 @@ describe('no-document-access', () => {
                 }
             }
         `);
-    expect(noDocumentAccessRule.handle(fx.classStreamNode, fx.ctx)).toBeNull();
+    expect(runDefOnNode(noDocumentAccessRule, fx.classStreamNode, fx.ctx)).toBeNull();
   });
 
   it('still flags browser-global access OUTSIDE an isPlatformBrowser() guard', () => {
@@ -185,7 +186,7 @@ describe('no-document-access', () => {
             }
         `);
     const failures = toArray(
-      noDocumentAccessRule.handle(fx.classStreamNode, fx.ctx)
+      runDefOnNode(noDocumentAccessRule, fx.classStreamNode, fx.ctx)
     );
     expect(failures.some((f) => f.message?.includes('document'))).toBe(true);
   });
@@ -202,7 +203,7 @@ describe('no-document-access', () => {
                 }
             }
         `);
-    expect(noDocumentAccessRule.handle(fx.classStreamNode, fx.ctx)).toBeNull();
+    expect(runDefOnNode(noDocumentAccessRule, fx.classStreamNode, fx.ctx)).toBeNull();
   });
 
   it('does NOT flag browser access inside variable-based isPlatformBrowser guard', () => {
@@ -218,7 +219,7 @@ describe('no-document-access', () => {
                 }
             }
         `);
-    expect(noDocumentAccessRule.handle(fx.classStreamNode, fx.ctx)).toBeNull();
+    expect(runDefOnNode(noDocumentAccessRule, fx.classStreamNode, fx.ctx)).toBeNull();
   });
 
   it('does NOT flag browser access inside afterNextRender callback', () => {
@@ -230,7 +231,7 @@ describe('no-document-access', () => {
                 }
             }
         `);
-    expect(noDocumentAccessRule.handle(fx.classStreamNode, fx.ctx)).toBeNull();
+    expect(runDefOnNode(noDocumentAccessRule, fx.classStreamNode, fx.ctx)).toBeNull();
   });
 
   it('does NOT flag browser access inside afterRender callback', () => {
@@ -242,7 +243,7 @@ describe('no-document-access', () => {
                 }
             }
         `);
-    expect(noDocumentAccessRule.handle(fx.classStreamNode, fx.ctx)).toBeNull();
+    expect(runDefOnNode(noDocumentAccessRule, fx.classStreamNode, fx.ctx)).toBeNull();
   });
 
   it('still flags browser access OUTSIDE afterNextRender', () => {
@@ -256,7 +257,7 @@ describe('no-document-access', () => {
             }
         `);
     const failures = toArray(
-      noDocumentAccessRule.handle(fx.classStreamNode, fx.ctx)
+      runDefOnNode(noDocumentAccessRule, fx.classStreamNode, fx.ctx)
     );
     expect(failures.some((f) => f.message?.includes('document'))).toBe(true);
   });
@@ -270,10 +271,10 @@ describe('prefer-after-render-over-after-view-init', () => {
   });
 
   it('has correct name and streamType', () => {
-    expect(preferAfterRenderOverAfterViewInitRule.name).toBe(
+    expect(preferAfterRenderOverAfterViewInitRule.id).toBe(
       'prefer-after-render-over-after-view-init'
     );
-    expect(preferAfterRenderOverAfterViewInitRule.streamType).toBe(
+    expect(preferAfterRenderOverAfterViewInitRule.requirements.streamTypes?.[0]).toBe(
       'AnyAngularClass'
     );
   });
@@ -290,7 +291,7 @@ describe('prefer-after-render-over-after-view-init', () => {
             }
         `);
     const failures = toArray(
-      preferAfterRenderOverAfterViewInitRule.handle(fx.classStreamNode, fx.ctx)
+      runDefOnNode(preferAfterRenderOverAfterViewInitRule, fx.classStreamNode, fx.ctx)
     );
     expect(failures.length).toBeGreaterThan(0);
     expect(failures[0]!.severity).toBe('warn');
@@ -305,7 +306,7 @@ describe('prefer-after-render-over-after-view-init', () => {
             }
         `);
     expect(
-      preferAfterRenderOverAfterViewInitRule.handle(fx.classStreamNode, fx.ctx)
+      runDefOnNode(preferAfterRenderOverAfterViewInitRule, fx.classStreamNode, fx.ctx)
     ).not.toBeNull();
   });
 
@@ -319,7 +320,7 @@ describe('prefer-after-render-over-after-view-init', () => {
             }
         `);
     expect(
-      preferAfterRenderOverAfterViewInitRule.handle(fx.classStreamNode, fx.ctx)
+      runDefOnNode(preferAfterRenderOverAfterViewInitRule, fx.classStreamNode, fx.ctx)
     ).toBeNull();
   });
 
@@ -333,7 +334,7 @@ describe('prefer-after-render-over-after-view-init', () => {
             }
         `);
     expect(
-      preferAfterRenderOverAfterViewInitRule.handle(fx.classStreamNode, fx.ctx)
+      runDefOnNode(preferAfterRenderOverAfterViewInitRule, fx.classStreamNode, fx.ctx)
     ).toBeNull();
   });
 
@@ -349,7 +350,7 @@ describe('prefer-after-render-over-after-view-init', () => {
             }
         `);
     const failures = toArray(
-      preferAfterRenderOverAfterViewInitRule.handle(fx.classStreamNode, fx.ctx)
+      runDefOnNode(preferAfterRenderOverAfterViewInitRule, fx.classStreamNode, fx.ctx)
     );
     expect(failures[0]!.message).toContain('ngAfterContentInit');
   });
@@ -364,7 +365,7 @@ describe('prefer-after-render-over-after-view-init', () => {
             }
         `);
     expect(
-      preferAfterRenderOverAfterViewInitRule.handle(fx.classStreamNode, fx.ctx)
+      runDefOnNode(preferAfterRenderOverAfterViewInitRule, fx.classStreamNode, fx.ctx)
     ).toBeNull();
   });
 
@@ -380,7 +381,7 @@ describe('prefer-after-render-over-after-view-init', () => {
             }
         `);
     expect(
-      preferAfterRenderOverAfterViewInitRule.handle(fx.classStreamNode, fx.ctx)
+      runDefOnNode(preferAfterRenderOverAfterViewInitRule, fx.classStreamNode, fx.ctx)
     ).not.toBeNull();
   });
 
@@ -394,7 +395,7 @@ describe('prefer-after-render-over-after-view-init', () => {
             }
         `);
     expect(
-      preferAfterRenderOverAfterViewInitRule.handle(fx.classStreamNode, fx.ctx)
+      runDefOnNode(preferAfterRenderOverAfterViewInitRule, fx.classStreamNode, fx.ctx)
     ).not.toBeNull();
   });
 });

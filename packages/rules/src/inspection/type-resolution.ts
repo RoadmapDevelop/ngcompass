@@ -34,6 +34,42 @@ const INJECTABLE_SYMBOL_SUFFIXES: readonly string[] = [
 const TS_LIB_PATH_MARKER = '/typescript/lib/lib.';
 const TS_DOM_LIB_PATH_MARKER = '/typescript/lib/lib.dom';
 
+export function findTsClassAtOxcNode(
+  oxcClassNode: AstNode,
+  sourceFile: ts.SourceFile | undefined
+): ts.ClassDeclaration | undefined {
+  if (!sourceFile) return undefined;
+  const pos = getNodeStart(oxcClassNode);
+  for (const statement of sourceFile.statements) {
+    if (
+      ts.isClassDeclaration(statement) &&
+      statement.pos <= pos &&
+      pos <= statement.end
+    ) {
+      return statement;
+    }
+  }
+  return undefined;
+}
+
+export function findTsCallAtPosition(
+  sourceFile: ts.SourceFile | undefined,
+  position: number
+): ts.CallExpression | undefined {
+  if (!sourceFile) return undefined;
+  let result: ts.CallExpression | undefined;
+  const visit = (node: ts.Node): void => {
+    if (result) return;
+    if (ts.isCallExpression(node) && node.getStart() === position) {
+      result = node;
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return result;
+}
+
 export function findTsNodeAtPosition(
   root: ts.Node,
   pos: number

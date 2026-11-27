@@ -1,12 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { makeContext, findCallExpressions, runDefOnNode } from './helpers.js';
-import { noBypassSanitizationRule } from '../src/rules/security/no-bypass-sanitization.rule.js';
+import { noBypassSanitizationRule } from '../src/angular/security/no-bypass-sanitization/index.js';
 import { templateNoUnsafeBindingsRule } from '../src/angular/security/template-no-unsafe-bindings/index.js';
 
 describe('no-bypass-sanitization', () => {
   it('has correct name and streamType', () => {
-    expect(noBypassSanitizationRule.name).toBe('no-bypass-sanitization');
-    expect(noBypassSanitizationRule.streamType).toBe('CallExpression');
+    expect(noBypassSanitizationRule.id).toBe('no-bypass-sanitization');
+    expect(noBypassSanitizationRule.requirements.streamTypes?.[0]).toBe('CallExpression');
   });
 
   it('flags a direct bypassSecurityTrustHtml() call', () => {
@@ -14,7 +14,7 @@ describe('no-bypass-sanitization', () => {
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'bypassSecurityTrustHtml');
     expect(calls.length).toBeGreaterThan(0);
-    const result = noBypassSanitizationRule.handle(calls[0], ctx);
+    const result = runDefOnNode(noBypassSanitizationRule, calls[0], ctx);
     expect(result).not.toBeNull();
     expect((result as any).ruleName).toBe('no-bypass-sanitization');
     expect((result as any).severity).toBe('error');
@@ -25,7 +25,7 @@ describe('no-bypass-sanitization', () => {
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'bypassSecurityTrustHtml');
     expect(calls.length).toBeGreaterThan(0);
-    const result = noBypassSanitizationRule.handle(calls[0], ctx);
+    const result = runDefOnNode(noBypassSanitizationRule, calls[0], ctx);
     expect(result).not.toBeNull();
     expect((result as any).message).toContain('bypassSecurityTrustHtml');
   });
@@ -35,7 +35,7 @@ describe('no-bypass-sanitization', () => {
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'bypassSecurityTrustScript');
     expect(calls.length).toBeGreaterThan(0);
-    const result = noBypassSanitizationRule.handle(calls[0], ctx);
+    const result = runDefOnNode(noBypassSanitizationRule, calls[0], ctx);
     expect(result).not.toBeNull();
   });
 
@@ -43,7 +43,7 @@ describe('no-bypass-sanitization', () => {
     const source = `this.san.bypassSecurityTrustStyle(css);`;
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'bypassSecurityTrustStyle');
-    const result = noBypassSanitizationRule.handle(calls[0], ctx);
+    const result = runDefOnNode(noBypassSanitizationRule, calls[0], ctx);
     expect(result).not.toBeNull();
   });
 
@@ -51,7 +51,7 @@ describe('no-bypass-sanitization', () => {
     const source = `this.san.bypassSecurityTrustUrl(url);`;
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'bypassSecurityTrustUrl');
-    const result = noBypassSanitizationRule.handle(calls[0], ctx);
+    const result = runDefOnNode(noBypassSanitizationRule, calls[0], ctx);
     expect(result).not.toBeNull();
   });
 
@@ -62,7 +62,7 @@ describe('no-bypass-sanitization', () => {
       ctx.program,
       'bypassSecurityTrustResourceUrl'
     );
-    const result = noBypassSanitizationRule.handle(calls[0], ctx);
+    const result = runDefOnNode(noBypassSanitizationRule, calls[0], ctx);
     expect(result).not.toBeNull();
   });
 
@@ -70,7 +70,7 @@ describe('no-bypass-sanitization', () => {
     const source = `this.service.getData();`;
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'getData');
-    const result = noBypassSanitizationRule.handle(calls[0], ctx);
+    const result = runDefOnNode(noBypassSanitizationRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 
@@ -78,7 +78,7 @@ describe('no-bypass-sanitization', () => {
     const source = `this.sanitizer.sanitize(SecurityContext.HTML, content);`;
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'sanitize');
-    const result = noBypassSanitizationRule.handle(calls[0], ctx);
+    const result = runDefOnNode(noBypassSanitizationRule, calls[0], ctx);
     expect(result).toBeNull();
   });
 
@@ -86,7 +86,7 @@ describe('no-bypass-sanitization', () => {
     const source = `bypassSecurityTrustHtml(x);`;
     const ctx = makeContext(source);
     const calls = findCallExpressions(ctx.program, 'bypassSecurityTrustHtml');
-    const result = noBypassSanitizationRule.handle(calls[0], ctx) as any;
+    const result = runDefOnNode(noBypassSanitizationRule, calls[0], ctx) as any;
     expect(result?.fix).toBeDefined();
   });
 });

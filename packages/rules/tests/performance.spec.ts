@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { makeContext, runDefOnNode } from './helpers.js';
-import { preferOnPushRule } from '../src/rules/performance/prefer-on-push.rule.js';
+import { preferOnPushRule } from '../src/angular/performance/prefer-on-push-component-change-detection/index.js';
 import { templateNoCallExpressionRule } from '../src/angular/performance/template-no-call-expression/index.js';
 import { templateNoArrayLiteralBindingRule } from '../src/angular/performance/template-no-array-literal-binding/index.js';
 import { templateNoObjectLiteralBindingRule } from '../src/angular/performance/template-no-object-literal-binding/index.js';
@@ -8,10 +8,10 @@ import { templateTrackByRequiredRule } from '../src/angular/performance/template
 
 describe('prefer-on-push-component-change-detection', () => {
   it('has correct name and streamType', () => {
-    expect(preferOnPushRule.name).toBe(
+    expect(preferOnPushRule.id).toBe(
       'prefer-on-push-component-change-detection'
     );
-    expect(preferOnPushRule.streamType).toBe('AngularClass');
+    expect(preferOnPushRule.requirements.streamTypes?.[0]).toBe('AngularClass');
   });
 
   it('flags a component without changeDetection specified', () => {
@@ -24,7 +24,7 @@ describe('prefer-on-push-component-change-detection', () => {
         decoratorStart: 0,
       },
     };
-    const result = preferOnPushRule.handle(fakeNode as any, ctx) as any;
+    const result = runDefOnNode(preferOnPushRule, fakeNode as any, ctx) as any;
     expect(result).not.toBeNull();
     expect(result.ruleName).toBe('prefer-on-push-component-change-detection');
     expect(result.severity).toBe('error');
@@ -42,7 +42,7 @@ describe('prefer-on-push-component-change-detection', () => {
         decoratorStart: 0,
       },
     };
-    const result = preferOnPushRule.handle(fakeNode as any, ctx) as any;
+    const result = runDefOnNode(preferOnPushRule, fakeNode as any, ctx) as any;
     expect(result).not.toBeNull();
     expect(result.message).toContain('DefaultComponent');
   });
@@ -58,7 +58,7 @@ describe('prefer-on-push-component-change-detection', () => {
         decoratorStart: 0,
       },
     };
-    const result = preferOnPushRule.handle(fakeNode as any, ctx);
+    const result = runDefOnNode(preferOnPushRule, fakeNode as any, ctx);
     expect(result).toBeNull();
   });
 
@@ -72,7 +72,7 @@ describe('prefer-on-push-component-change-detection', () => {
         decoratorStart: 0,
       },
     };
-    const result = preferOnPushRule.handle(fakeNode as any, ctx);
+    const result = runDefOnNode(preferOnPushRule, fakeNode as any, ctx);
     expect(result).toBeNull();
   });
 
@@ -86,7 +86,7 @@ describe('prefer-on-push-component-change-detection', () => {
         decoratorStart: 0,
       },
     };
-    const result = preferOnPushRule.handle(fakeNode as any, ctx);
+    const result = runDefOnNode(preferOnPushRule, fakeNode as any, ctx);
     expect(result).toBeNull();
   });
 });
