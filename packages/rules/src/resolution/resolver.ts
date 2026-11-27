@@ -11,7 +11,10 @@ import {
   type RuleResolutionResult,
   type RulesConfig,
 } from '@ngcompass/common';
-import { getRuleMetadata, isKnownRule } from '../registry/rule-registry.js';
+import {
+  getGlobalRegistry,
+  type RuleRegistry,
+} from '../registry/rule-registry.js';
 import { decideVersionGate } from './angular-version.js';
 import { resolveExtendsChain, type PresetFileReader } from './loader.js';
 import { applyOverrides, mergeRulesConfigs } from './merger.js';
@@ -19,6 +22,7 @@ import { isRuleEnabled } from './normalize.js';
 
 export interface ResolveRulesOptions {
   readonly readPresetFile?: PresetFileReader;
+  readonly registry?: RuleRegistry;
 }
 
 export async function resolveRules(
@@ -61,8 +65,10 @@ export async function resolveRules(
     let disabledCount = 0;
     let unknownRules = 0;
 
+    const registry = options?.registry ?? getGlobalRegistry();
+
     for (const [ruleName, ruleConfig] of finalRules) {
-      if (!isKnownRule(ruleName)) {
+      if (!registry.has(ruleName)) {
         debug(
           'loader',
           `Warning: Unknown rule "${ruleName}" (will be skipped)`
@@ -71,7 +77,7 @@ export async function resolveRules(
         continue;
       }
 
-      const metadata = getRuleMetadata(ruleName)!;
+      const metadata = registry.getMetadata(ruleName)!;
       const gate = decideVersionGate(
         metadata,
         config.angularVersion,

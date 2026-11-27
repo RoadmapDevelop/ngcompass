@@ -69,10 +69,16 @@ export {
 } from './registry/rule-registry.js';
 export type { RegisterOptions, RulePlugin } from './models/index.js';
 
-export { registerAllBuiltinRules } from './registry/register-all.js';
 export {
+  createBuiltinRuleRegistry,
+  registerAllBuiltinRules,
+} from './registry/register-all.js';
+export {
+  createRuleExecutionAdapter,
   executeBatchedNewEngineRules,
   isNewEngineRule,
+  registerRuleIntoRegistry,
+  type RuleExecutionAdapter,
 } from './execution/adapter.js';
 export { type RuleHandler, RuleContextFactory } from '@ngcompass/engine';
 

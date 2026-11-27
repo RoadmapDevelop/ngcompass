@@ -12,6 +12,12 @@ export class RuleRegistry {
   private readonly _handlers = new Map<string, RuleHandler<unknown>>();
   private readonly _meta = new Map<string, Partial<RuleMetadata>>();
 
+  constructor(plugins: readonly RulePlugin[] = []) {
+    for (const plugin of plugins) {
+      this.register(plugin);
+    }
+  }
+
   register(plugin: RulePlugin, opts: RegisterOptions = {}): void {
     if (this._handlers.has(plugin.name) && !opts.allowOverride) {
       throw new Error(
@@ -77,6 +83,22 @@ export class RuleRegistry {
   get size(): number {
     return this._handlers.size;
   }
+
+  getListEntries(): RuleListEntry[] {
+    const entries: RuleListEntry[] = [];
+    for (const name of this.getRuleNames()) {
+      const meta = this.getMetadata(name);
+      entries.push({
+        name,
+        description:
+          RECOMMENDATIONS[name] ?? meta?.description ?? `Rule: ${name}`,
+        domain: meta?.category ?? 'general',
+        severity: (allPreset.rules as Record<string, string>)[name] ?? 'warn',
+        presets: getPresetsForRule(name),
+      });
+    }
+    return entries;
+  }
 }
 
 let _globalRegistry: RuleRegistry | null = null;
@@ -111,21 +133,6 @@ export function getRuleRegistryMap(): ReadonlyMap<
   return getGlobalRegistry().toReadonlyMap();
 }
 
-export function getRuleListEntries(): RuleListEntry[] {
-  const registry = getGlobalRegistry();
-  const entries: RuleListEntry[] = [];
-
-  for (const name of registry.getRuleNames()) {
-    const meta = registry.getMetadata(name);
-    entries.push({
-      name,
-      description:
-        RECOMMENDATIONS[name] ?? meta?.description ?? `Rule: ${name}`,
-      domain: meta?.category ?? 'general',
-      severity: (allPreset.rules as Record<string, string>)[name] ?? 'warn',
-      presets: getPresetsForRule(name),
-    });
-  }
-
-  return entries;
+export function getRuleListEntries(registry?: RuleRegistry): RuleListEntry[] {
+  return (registry ?? getGlobalRegistry()).getListEntries();
 }

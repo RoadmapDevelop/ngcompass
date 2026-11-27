@@ -1,4 +1,5 @@
-import { registerNewEngineRule } from '../execution/adapter.js';
+import { registerRuleIntoRegistry } from '../execution/adapter.js';
+import { getGlobalRegistry, RuleRegistry } from './rule-registry.js';
 
 import { signalNoSideEffectsInComputedRule } from '../rules/correctness/signal-no-side-effects-in-computed.rule.js';
 import { signalEffectDestroyScopedRule } from '../rules/correctness/signal-effect-must-be-destroy-scoped.rule.js';
@@ -54,59 +55,77 @@ import { noDetectChangesTestingRule } from '../rules/testing/no-detectchanges-te
 import { noNgZoneTestingRule } from '../rules/testing/no-ngzone-testing.rule.js';
 import { noZoneJsTestingFunctionsRule } from '../rules/testing/no-zonejs-testing-functions.rule.js';
 
-export function registerAllBuiltinRules() {
-  registerNewEngineRule(signalNoSideEffectsInComputedRule, 'correctness');
-  registerNewEngineRule(signalEffectDestroyScopedRule, 'correctness');
-  registerNewEngineRule(rxjsNoNestedSubscribeRule, 'correctness');
-  registerNewEngineRule(noNgZoneRule, 'correctness');
-  registerNewEngineRule(componentNoManualDetectChangesRule, 'correctness');
-  registerNewEngineRule(noChangeDetectorRefRule, 'correctness');
-  registerNewEngineRule(noDirectiveAccessorRule, 'correctness');
-  registerNewEngineRule(noProvideZoneChangeDetectionRule, 'correctness');
-  registerNewEngineRule(noReactiveFormsRule, 'correctness');
-  registerNewEngineRule(noZoneJsImportRule, 'correctness');
-  registerNewEngineRule(noNgOnInitRule, 'correctness');
-  registerNewEngineRule(noNgOnChangesRule, 'correctness');
-  registerNewEngineRule(noNgDoCheckRule, 'correctness');
-  registerNewEngineRule(noNgAfterContentInitRule, 'correctness');
-  registerNewEngineRule(noNgAfterContentCheckedRule, 'correctness');
-  registerNewEngineRule(noNgAfterViewInitRule, 'correctness');
-  registerNewEngineRule(noNgAfterViewCheckedRule, 'correctness');
-  registerNewEngineRule(noNgOnDestroyRule, 'correctness');
+export function registerAllBuiltinRules(
+  registry: RuleRegistry = getGlobalRegistry()
+): RuleRegistry {
+  const register = (
+    handler: Parameters<typeof registerRuleIntoRegistry>[1],
+    category: string
+  ): void => {
+    registerRuleIntoRegistry(registry, handler, category);
+  };
 
-  registerNewEngineRule(preferOnPushRule, 'performance');
-  registerNewEngineRule(templateNoCallExpressionRule, 'performance');
-  registerNewEngineRule(templateTrackByRequiredRule, 'performance');
-  registerNewEngineRule(templateNoObjectLiteralBindingRule, 'performance');
-  registerNewEngineRule(templateNoArrayLiteralBindingRule, 'performance');
+  register(signalNoSideEffectsInComputedRule, 'correctness');
+  register(signalEffectDestroyScopedRule, 'correctness');
+  register(rxjsNoNestedSubscribeRule, 'correctness');
+  register(noNgZoneRule, 'correctness');
+  register(componentNoManualDetectChangesRule, 'correctness');
+  register(noChangeDetectorRefRule, 'correctness');
+  register(noDirectiveAccessorRule, 'correctness');
+  register(noProvideZoneChangeDetectionRule, 'correctness');
+  register(noReactiveFormsRule, 'correctness');
+  register(noZoneJsImportRule, 'correctness');
+  register(noNgOnInitRule, 'correctness');
+  register(noNgOnChangesRule, 'correctness');
+  register(noNgDoCheckRule, 'correctness');
+  register(noNgAfterContentInitRule, 'correctness');
+  register(noNgAfterContentCheckedRule, 'correctness');
+  register(noNgAfterViewInitRule, 'correctness');
+  register(noNgAfterViewCheckedRule, 'correctness');
+  register(noNgOnDestroyRule, 'correctness');
 
-  registerNewEngineRule(noBypassSanitizationRule, 'security');
-  registerNewEngineRule(templateNoUnsafeBindingsRule, 'security');
+  register(preferOnPushRule, 'performance');
+  register(templateNoCallExpressionRule, 'performance');
+  register(templateTrackByRequiredRule, 'performance');
+  register(templateNoObjectLiteralBindingRule, 'performance');
+  register(templateNoArrayLiteralBindingRule, 'performance');
 
-  registerNewEngineRule(noDocumentAccessRule, 'ssr');
-  registerNewEngineRule(preferAfterRenderOverAfterViewInitRule, 'ssr');
+  register(noBypassSanitizationRule, 'security');
+  register(templateNoUnsafeBindingsRule, 'security');
 
-  registerNewEngineRule(rxjsNoSubscribeInComponentRule, 'reactivity');
-  registerNewEngineRule(rxjsRequireTakeUntilDestroyedRule, 'reactivity');
-  registerNewEngineRule(rxjsAvoidSubjectRule, 'reactivity');
-  registerNewEngineRule(rxjsPreferToSignalRule, 'reactivity');
-  registerNewEngineRule(toSignalRequireInitialValueRule, 'reactivity');
-  registerNewEngineRule(signalPreferComputedRule, 'reactivity');
-  registerNewEngineRule(signalAvoidUntrackedRule, 'reactivity');
+  register(noDocumentAccessRule, 'ssr');
+  register(preferAfterRenderOverAfterViewInitRule, 'ssr');
 
-  registerNewEngineRule(preferInjectRule, 'modern-api');
-  registerNewEngineRule(signalPreferInputSignalRule, 'modern-api');
-  registerNewEngineRule(signalPreferOutputFunctionRule, 'modern-api');
-  registerNewEngineRule(signalPreferModelRule, 'modern-api');
-  registerNewEngineRule(noViewDecoratorRule, 'modern-api');
-  registerNewEngineRule(noContentDecoratorRule, 'modern-api');
+  register(rxjsNoSubscribeInComponentRule, 'reactivity');
+  register(rxjsRequireTakeUntilDestroyedRule, 'reactivity');
+  register(rxjsAvoidSubjectRule, 'reactivity');
+  register(rxjsPreferToSignalRule, 'reactivity');
+  register(toSignalRequireInitialValueRule, 'reactivity');
+  register(signalPreferComputedRule, 'reactivity');
+  register(signalAvoidUntrackedRule, 'reactivity');
 
-  registerNewEngineRule(templatePreferControlFlowRule, 'template');
-  registerNewEngineRule(templateNoAsyncPipeDuplicationRule, 'template');
-  registerNewEngineRule(templateNoAsyncPipeRule, 'template');
+  register(preferInjectRule, 'modern-api');
+  register(signalPreferInputSignalRule, 'modern-api');
+  register(signalPreferOutputFunctionRule, 'modern-api');
+  register(signalPreferModelRule, 'modern-api');
+  register(noViewDecoratorRule, 'modern-api');
+  register(noContentDecoratorRule, 'modern-api');
 
-  registerNewEngineRule(specNoFocusedTestRule, 'testing');
-  registerNewEngineRule(noDetectChangesTestingRule, 'testing');
-  registerNewEngineRule(noNgZoneTestingRule, 'testing');
-  registerNewEngineRule(noZoneJsTestingFunctionsRule, 'testing');
+  register(templatePreferControlFlowRule, 'template');
+  register(templateNoAsyncPipeDuplicationRule, 'template');
+  register(templateNoAsyncPipeRule, 'template');
+
+  register(specNoFocusedTestRule, 'testing');
+  register(noDetectChangesTestingRule, 'testing');
+  register(noNgZoneTestingRule, 'testing');
+  register(noZoneJsTestingFunctionsRule, 'testing');
+
+  return registry;
+}
+
+/**
+ * Creates a fresh, isolated RuleRegistry pre-populated with all built-in rules.
+ */
+export function createBuiltinRuleRegistry(): RuleRegistry {
+  return registerAllBuiltinRules(new RuleRegistry());
 }
