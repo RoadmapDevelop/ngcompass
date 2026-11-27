@@ -52,3 +52,21 @@ export {
 } from './project-analysis-strategy.js';
 
 export { partitionTasksIntoSlices } from './slice-partitioner.js';
+
+import { createInProcessSyntaxStrategy } from './in-process-syntax-strategy.js';
+import { createProjectAnalysisStrategy } from './project-analysis-strategy.js';
+import {
+  createExecutionStrategyRegistry,
+  type ExecutionStrategyRegistry,
+} from './registry.js';
+import { createTypeAwareProcessStrategy } from './type-aware-process-strategy.js';
+import { createWorkerSyntaxStrategy } from './worker-syntax-strategy.js';
+
+export function createDefaultStrategyRegistry(): ExecutionStrategyRegistry {
+  return createExecutionStrategyRegistry([
+    createWorkerSyntaxStrategy(),
+    createInProcessSyntaxStrategy(),
+    createTypeAwareProcessStrategy(),
+    createProjectAnalysisStrategy(),
+  ]);
+}
