@@ -5,7 +5,7 @@
 | **Epic** | [Epic 4 — Decompose the Execution Orchestrator](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P1 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-16` |
 
 ## Context & Goal
@@ -14,9 +14,9 @@ Type-aware chunked TypeScript Program execution and cross-file/project-level rul
 
 ## Scope & Tasks
 
-- [ ] Extract `TypeAwareProcessStrategy` encapsulating chunked program execution, memory guards, and process/worker isolation for type-aware tasks.
-- [ ] Extract `ProjectAnalysisStrategy` encapsulating project-scoped rules and cross-file analyzers.
-- [ ] Ensure both strategies declare the capability classes they handle so the planner routes work cleanly.
+- [x] Extract `TypeAwareProcessStrategy` encapsulating chunked program execution, memory guards, and process/worker isolation for type-aware tasks.
+- [x] Extract `ProjectAnalysisStrategy` encapsulating project-scoped rules and cross-file analyzers.
+- [x] Ensure both strategies declare the capability classes they handle so the planner routes work cleanly.
 
 ## Functional Parity Requirements
 
@@ -30,8 +30,8 @@ Type-aware chunked TypeScript Program execution and cross-file/project-level rul
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] Integration tests verify type-aware chunking, failure isolation, and project-level rules.
-- [ ] Peak memory on type-aware benchmark stays within baseline budget.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] Integration tests verify type-aware chunking, failure isolation, and project-level rules.
+- [x] Peak memory on type-aware benchmark stays within baseline budget.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 
