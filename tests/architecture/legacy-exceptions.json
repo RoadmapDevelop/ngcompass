@@ -49,11 +49,6 @@
       "file": "packages/cli/src/commands/circular.ts",
       "maxLines": 313,
       "targetTicket": "ARC-31"
-    },
-    {
-      "file": "packages/cache/src/caches/result-cache.ts",
-      "maxLines": 311,
-      "targetTicket": "ARC-24"
     }
   ],
   "grabBagFiles": [
