@@ -1,7 +1,7 @@
 # Epic 3 — Remove Global Mutable State
 
 - **Phase:** Phase 3
-- **Status:** In Progress
+- **Status:** Done
 - **Estimated Effort:** 3–4 dev-days (1–2 days AI-assisted)
 - **Parent Initiative:** [NgCompass Architecture Redesign](../README.md)
 - **Standards:** [GUIDELINES.md](../../../../GUIDELINES.md) · [architecture-redesign.md](../../architecture-redesign.md)
@@ -24,13 +24,13 @@ Zero global mutable execution state remains; two concurrent analyses with differ
 | --- | --- | :---: | :---: | --- | :---: |
 | [`ARC-13`](./ARC-13-inject-rule-registry-remove-global.md) | Replace getGlobalRegistry() with injected RuleRegistry instances | `M` | P0 | `ARC-10`, `ARC-11` | Done |
 | [`ARC-14`](./ARC-14-inject-rule-executor-remove-global.md) | Replace configureRuleExecutor() with constructor/factory injection | `S` | P0 | `ARC-13` | Done |
-| [`ARC-15`](./ARC-15-session-scoped-caches-and-concurrency-test.md) | Scope run-level caches to AnalysisSession and add concurrent isolation tests | `M` | P0 | `ARC-13`, `ARC-14` | Todo |
+| [`ARC-15`](./ARC-15-session-scoped-caches-and-concurrency-test.md) | Scope run-level caches to AnalysisSession and add concurrent isolation tests | `M` | P0 | `ARC-13`, `ARC-14` | Done |
 
 ## Epic Verification Checklist
 
-- [ ] All child tickets merged and passing `pnpm build`, `pnpm typecheck`, and `pnpm test`.
-- [ ] Golden functional parity suite (`ARC-01`) passes with zero unintended diagnostic, CLI, JSON, SARIF, or exit-code diffs.
-- [ ] Performance & memory benchmarks (`ARC-02`) show no unapproved regressions.
-- [ ] Architecture & 300-line structure checks (`ARC-03`) pass.
-- [ ] Epic Exit Criterion verified.
+- [x] All child tickets merged and passing `pnpm build`, `pnpm typecheck`, and `pnpm test`.
+- [x] Golden functional parity suite (`ARC-01`) passes with zero unintended diagnostic, CLI, JSON, SARIF, or exit-code diffs.
+- [x] Performance & memory benchmarks (`ARC-02`) show no unapproved regressions.
+- [x] Architecture & 300-line structure checks (`ARC-03`) pass.
+- [x] Epic Exit Criterion verified.
 
