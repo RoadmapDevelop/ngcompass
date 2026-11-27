@@ -28,6 +28,12 @@ export interface AnalysisOptions {
 
   readonly skipTypeCheck?: boolean;
 
+  /** Injected worker thread entrypoint path for parallel syntax execution. */
+  readonly executionWorkerPath?: string;
+
+  /** Injected child-process entrypoint path for isolated type-aware execution. */
+  readonly typeAwareWorkerPath?: string;
+
   readonly onProgress?: (completed: number, total: number) => void;
 
   readonly onFileProgress?: (event: AnalysisFileProgress) => void;

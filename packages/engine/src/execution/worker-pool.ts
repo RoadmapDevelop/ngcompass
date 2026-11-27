@@ -1,8 +1,5 @@
 import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import os from 'node:os';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import {
   AnalysisResult,
@@ -30,13 +27,14 @@ export async function runAnalysisParallel(
   startTime: number,
   maxWorkers?: number,
   concurrency?: number,
-  onFileProgress?: (event: AnalysisFileProgress) => void
+  onFileProgress?: (event: AnalysisFileProgress) => void,
+  injectedWorkerPath?: string
 ): Promise<Result<AnalysisResult>> {
   const { Worker } = await import('node:worker_threads');
 
   const workerCount =
     maxWorkers ?? Math.max(MIN_WORKER_COUNT, os.cpus().length);
-  const workerPath = await resolveWorkerPath();
+  const workerPath = resolveInjectedWorkerPath(injectedWorkerPath);
 
   if (!workerPath) {
     debug(
@@ -211,25 +209,13 @@ const runLocalFallback = async (
   });
 };
 
-const resolveWorkerPath = async (): Promise<string | null> => {
-  const here = dirname(fileURLToPath(import.meta.url));
-
-  try {
-    const req = createRequire(import.meta.url);
-    const workerFromRules = req.resolve('@ngcompass/rules/execution-worker');
-    if (existsSync(workerFromRules)) return workerFromRules;
-  } catch (error) {
-    debug(
-      'engine',
-      `Could not resolve execution worker from @ngcompass/rules, falling back to path candidates: ${error instanceof Error ? error.message : String(error)}`
-    );
+const resolveInjectedWorkerPath = (
+  workerPath?: string
+): string | null => {
+  if (workerPath && existsSync(workerPath)) {
+    return workerPath;
   }
-
-  const candidates = [
-    join(here, '..', '..', 'rules', 'dist', 'execution-worker.js'),
-    join(here, '..', '..', 'rules', 'dist', 'execution-worker.cjs'),
-  ];
-  return candidates.find((c) => existsSync(c)) ?? null;
+  return null;
 };
 
 function formatError(error: unknown): string {

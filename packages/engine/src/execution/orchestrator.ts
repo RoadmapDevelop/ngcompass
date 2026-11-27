@@ -1,9 +1,7 @@
 import { fork } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import os from 'node:os';
-import { dirname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { relative } from 'node:path';
 import v8 from 'node:v8';
 
 import { CacheContext } from '@ngcompass/cache';
@@ -169,7 +167,8 @@ export async function runAnalysis(
           startTime,
           effectiveMaxWorkers,
           undefined,
-          options.onFileProgress
+          options.onFileProgress,
+          options.executionWorkerPath
         );
         if (result.ok) {
           executedResults = result.data.results as RuleResult[];
@@ -682,7 +681,9 @@ const executeTypeAwareChunkInChildProcess = async (
   options: AnalysisOptions,
   onFileProgress?: (event: AnalysisFileProgress) => void
 ): Promise<RuleResult[]> => {
-  const workerPath = await resolveTypeAwareWorkerPath();
+  const workerPath = resolveInjectedTypeAwareWorkerPath(
+    options.typeAwareWorkerPath
+  );
   if (!workerPath) {
     debug(
       'engine',
@@ -826,30 +827,12 @@ const executeTypeAwareChunkInChildProcess = async (
   });
 };
 
-const resolveTypeAwareWorkerPath = async (): Promise<string | null> => {
-  const __filename = fileURLToPath(import.meta.url);
-  const __dirname = dirname(__filename);
-
-  try {
-    const req = createRequire(import.meta.url);
-    const workerFromRules = req.resolve('@ngcompass/rules/type-aware-worker');
-    if (existsSync(workerFromRules)) return workerFromRules;
-  } catch (error) {
-    debug(
-      'engine',
-      `Could not resolve type-aware worker from @ngcompass/rules, falling back to path candidates: ${error instanceof Error ? error.message : String(error)}`
-    );
+const resolveInjectedTypeAwareWorkerPath = (
+  workerPath?: string
+): string | null => {
+  if (workerPath && existsSync(workerPath)) {
+    return workerPath;
   }
-
-  const candidates = [
-    join(__dirname, '..', '..', 'rules', 'dist', 'type-aware-worker.js'),
-    join(__dirname, '..', '..', 'rules', 'dist', 'type-aware-worker.cjs'),
-  ];
-
-  for (const candidate of candidates) {
-    if (existsSync(candidate)) return candidate;
-  }
-
   return null;
 };
 
