@@ -7,5 +7,5 @@ export {
   type NgCompassApplication,
   type NgCompassWorkerPaths,
   type ReporterFactory,
-} from 'ngcompass';
-export { defineConfig } from '@ngcompass/config';
+} from './composition/create-ngcompass.js';
+export { defineConfig } from './configuration/index.js';

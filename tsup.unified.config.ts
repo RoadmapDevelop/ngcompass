@@ -8,7 +8,6 @@ const sharedOptions: Options = {
   dts: {
     resolve: true,
   },
-  noExternal: [/^@ngcompass\//, /^ngcompass$/],
 };
 
 export default defineConfig([
@@ -32,6 +31,15 @@ export default defineConfig([
     },
     banner: {
       js: '#!/usr/bin/env node',
+    },
+  }),
+  createConfig({
+    ...sharedOptions,
+    format: ['esm'],
+    dts: false,
+    entry: {
+      'execution-worker': 'src/application/workers/execution-worker.ts',
+      'type-aware-worker': 'src/application/workers/type-aware-worker.ts',
     },
   }),
 ]);

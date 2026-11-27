@@ -1,6 +1,21 @@
 /**
  * @fileoverview Concrete infrastructure adapters public module entry point.
  */
+export type {
+  AstCache,
+  CacheConfig,
+  CacheContext,
+  CacheKeyContext,
+  ConfigCache,
+  DriverConfig,
+  FileCache,
+  FileCacheEntry,
+  FileMeta,
+  MetaCache,
+  PlanCache,
+  ResultCache,
+  SourceCache,
+} from '../core/index.js';
 export * from './cache/constants.js';
 export { computeHash, initHasher } from './cache/hashing.js';
 export * from './cache/runtime/key-context.js';
