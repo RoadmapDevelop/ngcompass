@@ -5,7 +5,7 @@
 | **Epic** | [Epic 6 — Migrate All 48 Built-in Rules (Vertical Slice First)](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P0 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-24` |
 
 ## Context & Goal
@@ -14,9 +14,9 @@ Per `GUIDELINES.md` §15 ("Migrate one vertical slice"), before batch-migrating 
 
 ## Scope & Tasks
 
-- [ ] Migrate 3 reference rules (1 syntax TS, 1 Angular template, 1 Angular type-aware) to self-contained `RuleDefinition` folders (`index.ts`, `rule.ts`, optional `options.ts`) with embedded metadata & recommendation text, and matching unit tests/fixtures under `tests/unit/rules/` and `tests/fixtures/rules/` per [folder-structure.md](../folder-structure.md).
-- [ ] Run all 3 end-to-end through `AnalysisCoordinator` → `AnalysisArtifactStore` → `Diagnostic` → Console/JSON/SARIF/HTML reporters without legacy shims.
-- [ ] Begin decomposing `rule-utils.ts` (684 LOC) into focused, domain-named helpers (e.g., decorator inspection, RxJS call matching, template expression helpers), each ≤300 lines.
+- [x] Migrate 3 reference rules (1 syntax TS, 1 Angular template, 1 Angular type-aware) to self-contained `RuleDefinition` folders (`index.ts`, `rule.ts`, optional `options.ts`) with embedded metadata & recommendation text, and matching unit tests/fixtures under `tests/unit/rules/` and `tests/fixtures/rules/` per [folder-structure.md](../folder-structure.md).
+- [x] Run all 3 end-to-end through `AnalysisCoordinator` → `AnalysisArtifactStore` → `Diagnostic` → Console/JSON/SARIF/HTML reporters without legacy shims.
+- [x] Begin decomposing `rule-utils.ts` (684 LOC) into focused, domain-named helpers (e.g., decorator inspection, RxJS call matching, template expression helpers), each ≤300 lines.
 
 ## Functional Parity Requirements
 
@@ -32,8 +32,8 @@ Per `GUIDELINES.md` §15 ("Migrate one vertical slice"), before batch-migrating 
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] All 3 reference rules run natively with zero shim involvement and pass golden + benchmark gates.
-- [ ] Pattern is documented as the template for `ARC-27`..`ARC-29`.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] All 3 reference rules run natively with zero shim involvement and pass golden + benchmark gates.
+- [x] Pattern is documented as the template for `ARC-27`..`ARC-29`.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 
