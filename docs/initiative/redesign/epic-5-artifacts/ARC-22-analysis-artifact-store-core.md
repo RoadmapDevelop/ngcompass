@@ -5,7 +5,7 @@
 | **Epic** | [Epic 5 — Analysis Artifact Store & Infrastructure Ports](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P1 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-21` |
 
 ## Context & Goal
@@ -14,9 +14,9 @@ Parsed ASTs, source texts, template ASTs, and project graphs should be materiali
 
 ## Scope & Tasks
 
-- [ ] Implement `AnalysisArtifactStore` (`get<T>(capability, subject)`, `has(capability, subject)`) and `Artifact<T>` (`key`, `contentHash`, `value`, `dependencies`, `createdAt`).
-- [ ] Support run-local deduplication (including concurrent in-flight request coalescing) and explicit dependency tracking.
-- [ ] Expose artifact lifecycle disposal at the end of an `AnalysisSession` to bound peak memory.
+- [x] Implement `AnalysisArtifactStore` (`get<T>(capability, subject)`, `has(capability, subject)`) and `Artifact<T>` (`key`, `contentHash`, `value`, `dependencies`, `createdAt`).
+- [x] Support run-local deduplication (including concurrent in-flight request coalescing) and explicit dependency tracking.
+- [x] Expose artifact lifecycle disposal at the end of an `AnalysisSession` to bound peak memory.
 
 ## Functional Parity Requirements
 
@@ -31,8 +31,8 @@ Parsed ASTs, source texts, template ASTs, and project graphs should be materiali
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] Unit tests prove concurrent requests for the same `(capability, subject)` invoke the provider exactly once.
-- [ ] Dependency graph tracking records transitive artifact dependencies accurately.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] Unit tests prove concurrent requests for the same `(capability, subject)` invoke the provider exactly once.
+- [x] Dependency graph tracking records transitive artifact dependencies accurately.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 
