@@ -94,6 +94,13 @@ export { analyzeFileUnitGraph } from './visualize/file-unit-analyzer.js';
 
 
 
+export {
+  angularAdapter,
+  detectAngularWorkspace,
+  loadAngularProject,
+  type AngularProject,
+} from './frameworks/angular/index.js';
+
 export type {
   BoxKind,
   EdgeDirection,
