@@ -5,7 +5,7 @@
 | **Epic** | [Epic 6 — Migrate All 48 Built-in Rules (Vertical Slice First)](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P1 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-26` |
 
 ## Context & Goal
@@ -14,9 +14,9 @@ Migrate all template and style-inspecting rules to declare `angular.template.ast
 
 ## Scope & Tasks
 
-- [ ] Migrate all `template` rules and any style-checking rules under `rules/angular/` to `RuleDefinition`.
-- [ ] Inline each rule’s recommendation and docs metadata into its definition.
-- [ ] Add inline + external template and edge-case fixtures where missing.
+- [x] Migrate all `template` rules and any style-checking rules under `rules/angular/` to `RuleDefinition`.
+- [x] Inline each rule’s recommendation and docs metadata into its definition.
+- [x] Add inline + external template and edge-case fixtures where missing.
 
 ## Functional Parity Requirements
 
@@ -30,7 +30,7 @@ Migrate all template and style-inspecting rules to declare `angular.template.ast
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] All template/style rules pass unit, fixture, and golden (`ARC-01`) parity checks.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] All template/style rules pass unit, fixture, and golden (`ARC-01`) parity checks.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 
