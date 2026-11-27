@@ -12,14 +12,14 @@ import { noDirectiveWritablePropertyRule } from '../src/rules/correctness/no-dir
 import { noProvideZoneChangeDetectionRule } from '../src/rules/correctness/no-providezonechangedetection.rule.js';
 import { noReactiveFormsRule } from '../src/rules/correctness/no-reactive-forms.rule.js';
 import { noZoneJsImportRule } from '../src/rules/correctness/no-zonejs-import.rule.js';
-import { noNgOnInitRule } from '../src/rules/correctness/no-ngoninit.rule.js';
-import { noNgOnChangesRule } from '../src/rules/correctness/no-ngonchanges.rule.js';
-import { noNgDoCheckRule } from '../src/rules/correctness/no-ngdocheck.rule.js';
-import { noNgAfterContentInitRule } from '../src/rules/correctness/no-ngaftercontentinit.rule.js';
-import { noNgAfterContentCheckedRule } from '../src/rules/correctness/no-ngaftercontentchecked.rule.js';
-import { noNgAfterViewInitRule } from '../src/rules/correctness/no-ngafterviewinit.rule.js';
-import { noNgAfterViewCheckedRule } from '../src/rules/correctness/no-ngafterviewchecked.rule.js';
-import { noNgOnDestroyRule } from '../src/rules/correctness/no-ngondestroy.rule.js';
+import { noNgOnInitRule } from '../src/angular/correctness/no-ngoninit/index.js';
+import { noNgOnChangesRule } from '../src/angular/correctness/no-ngonchanges/index.js';
+import { noNgDoCheckRule } from '../src/angular/correctness/no-ngdocheck/index.js';
+import { noNgAfterContentInitRule } from '../src/angular/correctness/no-ngaftercontentinit/index.js';
+import { noNgAfterContentCheckedRule } from '../src/angular/correctness/no-ngaftercontentchecked/index.js';
+import { noNgAfterViewInitRule } from '../src/angular/correctness/no-ngafterviewinit/index.js';
+import { noNgAfterViewCheckedRule } from '../src/angular/correctness/no-ngafterviewchecked/index.js';
+import { noNgOnDestroyRule } from '../src/angular/correctness/no-ngondestroy/index.js';
 import { noViewDecoratorRule } from '../src/rules/modern-api/no-view-decorator.rule.js';
 import { noContentDecoratorRule } from '../src/rules/modern-api/no-content-decorator.rule.js';
 import {
@@ -328,9 +328,9 @@ const lifecycleRules = [
 
 for (const { name, hook, rule } of lifecycleRules) {
   describe(name, () => {
-    it(`has correct name and streamType`, () => {
-      expect(rule.name).toBe(name);
-      expect(rule.streamType).toBe('AnyAngularClass');
+    it(`has correct id and streamType`, () => {
+      expect(rule.id).toBe(name);
+      expect(rule.requirements.streamTypes).toEqual(['AnyAngularClass']);
     });
 
     it(`flags ${hook}() in a component`, () => {
@@ -339,7 +339,7 @@ for (const { name, hook, rule } of lifecycleRules) {
         source,
         COMPONENT_PATH
       );
-      const result = rule.handle(classStreamNode, ctx);
+      const result = runDefOnNode(rule, classStreamNode, ctx);
       const failures = asArray(result);
       expect(failures.length).toBe(1);
       expect((failures[0] as any).ruleName).toBe(name);
@@ -352,7 +352,7 @@ for (const { name, hook, rule } of lifecycleRules) {
         source,
         DIRECTIVE_PATH
       );
-      const result = rule.handle(classStreamNode, ctx);
+      const result = runDefOnNode(rule, classStreamNode, ctx);
       expect(asArray(result).length).toBe(1);
     });
 
@@ -362,7 +362,7 @@ for (const { name, hook, rule } of lifecycleRules) {
         source,
         COMPONENT_PATH
       );
-      const result = rule.handle(classStreamNode, ctx);
+      const result = runDefOnNode(rule, classStreamNode, ctx);
       expect(result).toBeNull();
     });
 
@@ -372,7 +372,7 @@ for (const { name, hook, rule } of lifecycleRules) {
         source,
         '/src/foo.service.ts'
       );
-      const result = rule.handle(classStreamNode, ctx);
+      const result = runDefOnNode(rule, classStreamNode, ctx);
       expect(result).toBeNull();
     });
   });
