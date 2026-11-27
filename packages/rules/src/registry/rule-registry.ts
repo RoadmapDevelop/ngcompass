@@ -7,7 +7,6 @@ import type {
 } from '@ngcompass/common';
 import type { RuleHandler } from '@ngcompass/engine';
 import type { RegisterOptions, RulePlugin } from '../models/index.js';
-import { RECOMMENDATIONS } from '../recommendations.js';
 import { getPresetsForRule } from '../presets/index.js';
 import { allPreset } from '../presets/all.js';
 
@@ -172,7 +171,6 @@ export class RuleRegistry {
         name,
         description:
           definition?.meta.recommendation ??
-          RECOMMENDATIONS[name] ??
           meta?.description ??
           `Rule: ${name}`,
         domain: meta?.category ?? 'general',

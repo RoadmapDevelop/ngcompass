@@ -21,11 +21,6 @@
       "targetTicket": "ARC-31"
     },
     {
-      "file": "packages/rules/src/recommendations.ts",
-      "maxLines": 375,
-      "targetTicket": "ARC-29"
-    },
-    {
       "file": "packages/engine/src/context/rule-context-factory.ts",
       "maxLines": 335,
       "targetTicket": "ARC-14"

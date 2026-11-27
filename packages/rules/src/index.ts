@@ -1,43 +1,12 @@
 export const rules = '@ngcompass/rules';
 
-export * from './angular/correctness/signal-no-side-effects-in-computed/index.js';
-export * from './angular/correctness/signal-effect-must-be-destroy-scoped/index.js';
-export * from './shared/correctness/rxjs-no-nested-subscribe/index.js';
-export * from './angular/correctness/no-ngzone/index.js';
-export * from './angular/correctness/no-changedetectorref/index.js';
-export * from './angular/correctness/no-directive-accessor/index.js';
-export * from './angular/correctness/no-providezonechangedetection/index.js';
-export * from './angular/correctness/no-reactive-forms/index.js';
-export * from './angular/correctness/no-zonejs-import/index.js';
-export * from './angular/correctness/no-ngoninit/index.js';
-export * from './angular/correctness/no-ngonchanges/index.js';
-export * from './angular/correctness/no-ngdocheck/index.js';
-export * from './angular/correctness/no-ngaftercontentinit/index.js';
-export * from './angular/correctness/no-ngaftercontentchecked/index.js';
-export * from './angular/correctness/no-ngafterviewinit/index.js';
-export * from './angular/correctness/no-ngafterviewchecked/index.js';
-export * from './angular/correctness/no-ngondestroy/index.js';
-
-export * from './angular/performance/prefer-on-push-component-change-detection/index.js';
-export * from './angular/performance/template-no-call-expression/index.js';
-export * from './angular/performance/template-trackby-required/index.js';
-export * from './angular/performance/template-no-object-literal-binding/index.js';
-export * from './angular/performance/template-no-array-literal-binding/index.js';
-
-export * from './angular/security/no-bypass-sanitization/index.js';
-export * from './angular/security/template-no-unsafe-bindings/index.js';
-
-export * from './angular/ssr/no-document-access/index.js';
-export * from './angular/ssr/prefer-after-render-over-after-view-init/index.js';
-
-export * from './angular/reactivity/index.js';
-
-export * from './angular/modernization/index.js';
-
-export * from './angular/template/index.js';
-
-export * from './shared/testing/spec-no-focused-test/index.js';
-export * from './angular/testing/index.js';
+export * from './shared/index.js';
+export * from './angular/index.js';
+export {
+  builtinRules,
+  RECOMMENDATIONS,
+  CODE_EXAMPLES,
+} from './catalog.js';
 
 export {
   RuleRegistry,
@@ -88,6 +57,5 @@ export {
   getPresetsForRule,
 } from './presets/index.js';
 
-export * from './recommendations.js';
-export * from './rule-utils.js';
+export * from './inspection/index.js';
 export type { AstNode, MaybeAstNode } from './models/index.js';

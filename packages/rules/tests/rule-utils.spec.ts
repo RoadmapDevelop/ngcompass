@@ -34,7 +34,7 @@ import {
   getParamTypeName,
   VALID_TEARDOWN_OPERATORS,
   type AstNode,
-} from '../src/rule-utils.js';
+} from '../src/inspection/index.js';
 
 function n(type: string, extra: Partial<AstNode> = {}): AstNode {
   return { type, ...extra };
