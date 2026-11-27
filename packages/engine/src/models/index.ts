@@ -1,5 +1,6 @@
 export type * from './analysis-context.js';
 export type * from './analysis-options.js';
+export type * from './analysis-session.js';
 export type * from './ast-node.js';
 export type * from './call-graph.js';
 export type * from './complexity.js';

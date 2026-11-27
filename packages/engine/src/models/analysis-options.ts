@@ -4,6 +4,7 @@ import type {
   ParserOptions,
 } from '@ngcompass/common';
 import type { AnalysisFileProgress } from './progress.js';
+import type { AnalysisSession } from './analysis-session.js';
 import type { RuleExecutor } from './rule-executor.js';
 
 export interface AnalysisOptions {
@@ -37,6 +38,12 @@ export interface AnalysisOptions {
 
   /** Explicit per-run RuleExecutor instance (eliminates global mutable executor state). */
   readonly ruleExecutor?: RuleExecutor;
+
+  /** Optional per-run AnalysisSession owning ephemeral caches and abort lifecycle. */
+  readonly session?: AnalysisSession;
+
+  /** Optional AbortSignal for cancelling the analysis run cleanly. */
+  readonly signal?: AbortSignal;
 
   readonly onProgress?: (completed: number, total: number) => void;
 

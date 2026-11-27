@@ -47,6 +47,12 @@ export {
 export { createAnalysisContext } from './analysis/analysis-context.js';
 
 export {
+  createAnalysisSession,
+  type AnalysisSession,
+  type AnalysisSessionOptions,
+} from './analysis/analysis-session.js';
+
+export {
   buildProjectContext,
   buildImportGraphOnly,
 } from './context/project-context-builder.js';

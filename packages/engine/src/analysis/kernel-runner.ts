@@ -21,6 +21,8 @@ import {
   type SourceTextArtifact,
   type Workspace,
 } from '@ngcompass/common';
+import type { AnalysisSession } from '../models/index.js';
+import { createAnalysisSession } from './analysis-session.js';
 import { createArtifactMaterializer } from './artifact-materializer.js';
 
 export interface KernelAnalysisRequest<TProject = unknown> {
@@ -28,6 +30,8 @@ export interface KernelAnalysisRequest<TProject = unknown> {
   readonly adapter: FrameworkAdapter<TProject>;
   readonly rules: readonly RuleDefinition<unknown, unknown>[];
   readonly fileFilter?: (relativePath: string) => boolean;
+  readonly session?: AnalysisSession;
+  readonly signal?: AbortSignal;
 }
 
 export interface KernelAnalysisOutput {
@@ -80,92 +84,106 @@ export async function runKernelAnalysis<TProject = unknown>(
 ): Promise<KernelAnalysisOutput> {
   const start = performance.now();
   const { workspace, adapter, rules } = request;
+  const ownsSession = !request.session;
+  const session =
+    request.session ?? createAnalysisSession({ signal: request.signal });
 
-  const registry = createCapabilityRegistry([
-    ...CORE_CAPABILITIES,
-    ...adapter.capabilities,
-  ]);
+  try {
+    session.throwIfAborted();
 
-  for (const rule of rules) {
-    for (const req of rule.requirements.capabilities) {
-      if (!req.optional) {
-        registry.assertRegistered(req.token);
-      }
-    }
-  }
+    const registry = createCapabilityRegistry([
+      ...CORE_CAPABILITIES,
+      ...adapter.capabilities,
+    ]);
 
-  const detection = await adapter.detect(workspace);
-  const allDiagnostics: Diagnostic[] = [];
-  const cacheNamespaces: string[] = [];
-  const totalComputeCounts: Record<string, number> = {};
-  const analyzedFiles = new Set<string>();
-
-  if (detection.detected) {
-    const sourceProvider = createWorkspaceSourceTextProvider(workspace);
-
-    for (const project of detection.projects) {
-      const cacheNamespace = `${project.adapterId}:${project.projectId}:${project.configHash}`;
-      cacheNamespaces.push(cacheNamespace);
-
-      const loadedProject = await adapter.loadProject(workspace, project);
-      const adapterProviders = adapter.createArtifactProviders(loadedProject);
-      const materializer = createArtifactMaterializer({
-        workspaceRoot: workspace.root,
-        projectId: project.projectId,
-        cacheNamespace,
-        providers: [sourceProvider, ...adapterProviders],
-      });
-
-      const projectFiles = workspace.files.filter(
-        (file) =>
-          belongsToProject(file, project) &&
-          (request.fileFilter ? request.fileFilter(file) : true)
-      );
-
-      for (const filePath of projectFiles) {
-        analyzedFiles.add(filePath);
-        for (const rule of rules) {
-          const tokens = rule.requirements.capabilities
-            .filter((req) => !req.optional || registry.has(req.token.id))
-            .map((req) => req.token);
-          const artifacts = await materializer.materializeForFile(
-            tokens,
-            filePath
-          );
-          const emitted = runRuleDefinitionOnNodes(rule, {
-            filePath,
-            artifacts,
-            nodes: [],
-          });
-          allDiagnostics.push(...emitted);
+    for (const rule of rules) {
+      for (const req of rule.requirements.capabilities) {
+        if (!req.optional) {
+          registry.assertRegistered(req.token);
         }
       }
+    }
 
-      mergeCounts(totalComputeCounts, materializer.getComputeCounts());
+    const detection = await adapter.detect(workspace);
+    const allDiagnostics: Diagnostic[] = [];
+    const cacheNamespaces: string[] = [];
+    const totalComputeCounts: Record<string, number> = {};
+    const analyzedFiles = new Set<string>();
+
+    if (detection.detected) {
+      const sourceProvider = createWorkspaceSourceTextProvider(workspace);
+
+      for (const project of detection.projects) {
+        session.throwIfAborted();
+        const cacheNamespace = `${project.adapterId}:${project.projectId}:${project.configHash}`;
+        cacheNamespaces.push(cacheNamespace);
+
+        const loadedProject = await adapter.loadProject(workspace, project);
+        const adapterProviders = adapter.createArtifactProviders(loadedProject);
+        const materializer = createArtifactMaterializer({
+          workspaceRoot: workspace.root,
+          projectId: project.projectId,
+          cacheNamespace,
+          providers: [sourceProvider, ...adapterProviders],
+          session,
+        });
+
+        const projectFiles = workspace.files.filter(
+          (file) =>
+            belongsToProject(file, project) &&
+            (request.fileFilter ? request.fileFilter(file) : true)
+        );
+
+        for (const filePath of projectFiles) {
+          session.throwIfAborted();
+          analyzedFiles.add(filePath);
+          for (const rule of rules) {
+            const tokens = rule.requirements.capabilities
+              .filter((req) => !req.optional || registry.has(req.token.id))
+              .map((req) => req.token);
+            const artifacts = await materializer.materializeForFile(
+              tokens,
+              filePath
+            );
+            const emitted = runRuleDefinitionOnNodes(rule, {
+              filePath,
+              artifacts,
+              nodes: [],
+            });
+            allDiagnostics.push(...emitted);
+          }
+        }
+
+        mergeCounts(totalComputeCounts, materializer.getComputeCounts());
+      }
+    }
+
+    const sorted = sortDiagnostics(allDiagnostics);
+    const totalErrors = sorted.filter((d) => d.severity === 'error').length;
+    const totalWarnings = sorted.filter((d) => d.severity === 'warn').length;
+    const totalInfo = sorted.filter((d) => d.severity === 'info').length;
+
+    return {
+      result: {
+        diagnostics: sorted,
+        parseErrors: [],
+        stats: {
+          totalFiles: analyzedFiles.size,
+          totalDiagnostics: sorted.length,
+          totalErrors,
+          totalWarnings,
+          totalInfo,
+          durationMs: Math.round((performance.now() - start) * 100) / 100,
+        },
+        frameworkId: adapter.id,
+      },
+      detectedProjects: detection.projects,
+      cacheNamespaces,
+      artifactComputeCounts: totalComputeCounts,
+    };
+  } finally {
+    if (ownsSession) {
+      session.dispose();
     }
   }
-
-  const sorted = sortDiagnostics(allDiagnostics);
-  const totalErrors = sorted.filter((d) => d.severity === 'error').length;
-  const totalWarnings = sorted.filter((d) => d.severity === 'warn').length;
-  const totalInfo = sorted.filter((d) => d.severity === 'info').length;
-
-  return {
-    result: {
-      diagnostics: sorted,
-      parseErrors: [],
-      stats: {
-        totalFiles: analyzedFiles.size,
-        totalDiagnostics: sorted.length,
-        totalErrors,
-        totalWarnings,
-        totalInfo,
-        durationMs: Math.round((performance.now() - start) * 100) / 100,
-      },
-      frameworkId: adapter.id,
-    },
-    detectedProjects: detection.projects,
-    cacheNamespaces,
-    artifactComputeCounts: totalComputeCounts,
-  };
 }

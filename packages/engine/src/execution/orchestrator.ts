@@ -26,6 +26,7 @@ import {
 import pLimit from 'p-limit';
 
 import { createAnalysisContext } from '../analysis/analysis-context.js';
+import { createAnalysisSession } from '../analysis/analysis-session.js';
 import { calculateStats } from '../analysis/analysis-stats.js';
 import { buildFileProgress, isAnalysisFileProgress } from '../analysis/progress.js';
 import type {
@@ -101,7 +102,10 @@ export async function runAnalysis(
   plan: ExecutionPlanOutput,
   options: AnalysisOptions
 ): Promise<Result<AnalysisResult>> {
+  const ownsSession = !options.session;
+  const session = options.session ?? createAnalysisSession({ signal: options.signal });
   try {
+    session.throwIfAborted();
     if (plan.precomputedAnalysis) {
       if (!isValidAnalysisResult(plan.precomputedAnalysis)) {
         debug(
@@ -282,6 +286,8 @@ export async function runAnalysis(
     return Ok(finalResult);
   } catch (e) {
     return Err(e instanceof Error ? e : new Error(String(e)));
+  } finally {
+    if (ownsSession) session.dispose();
   }
 }
 

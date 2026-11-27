@@ -10,6 +10,7 @@ import {
   type ArtifactProvider,
   type CapabilityToken,
 } from '@ngcompass/common';
+import type { AnalysisSession } from '../models/index.js';
 
 export interface ArtifactMaterializer {
   resolve<T>(token: CapabilityToken<T>, filePath?: string): Promise<T>;
@@ -42,13 +43,18 @@ export function createArtifactMaterializer(params: {
   readonly projectId: string;
   readonly cacheNamespace: string;
   readonly providers: readonly ArtifactProvider<unknown>[];
+  readonly session?: AnalysisSession;
 }): ArtifactMaterializer {
   const providersById = new Map<string, ArtifactProvider<unknown>>();
   for (const provider of params.providers) {
     providersById.set(provider.provides.id, provider);
   }
 
-  const cache = new Map<string, unknown>();
+  const cache = params.session
+    ? params.session.getOrCreateCache<string, unknown>(
+        `artifact-materializer:${params.cacheNamespace}`
+      )
+    : new Map<string, unknown>();
   const computeCounts = new Map<string, number>();
 
   const resolveInternal = async <T>(
