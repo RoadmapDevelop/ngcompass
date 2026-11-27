@@ -8,7 +8,7 @@ import type {
   DetectedProject,
   FrameworkAdapter,
   Workspace,
-} from '@ngcompass/common';
+} from '../core/index.js';
 
 export interface FakeProjectModel {
   readonly projectId: string;

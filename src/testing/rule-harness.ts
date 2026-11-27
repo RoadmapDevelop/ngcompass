@@ -6,7 +6,7 @@ import type {
   CapabilityToken,
   Diagnostic,
   RuleDefinition,
-} from '@ngcompass/common';
+} from '../core/index.js';
 import { runKernelAnalysis } from '../analysis/index.js';
 import { createFakeFrameworkAdapter } from './fake-framework.js';
 import { createVirtualWorkspace } from './memory-ports.js';

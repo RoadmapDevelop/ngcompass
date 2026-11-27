@@ -7,8 +7,8 @@ export {
   createMemoryFileSystemPort,
   createMemoryGitPort,
   createMemoryWorkerPort,
-} from '@ngcompass/common';
-import type { Workspace } from '@ngcompass/common';
+} from '../core/index.js';
+import type { Workspace } from '../core/index.js';
 
 export function createVirtualWorkspace(
   files: Readonly<Record<string, string>>,

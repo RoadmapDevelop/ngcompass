@@ -1,5 +1,16 @@
-/**
- * @fileoverview Pure domain contracts module entry point (ARC-32 scaffold).
- * Consolidated from packages/common in ARC-33.
- */
-export const CORE_MODULE_ID = 'ngcompass/core' as const;
+export * from './constants.js';
+export * from './artifacts/index.js';
+export * from './capabilities/index.js';
+export * from './diagnostics/index.js';
+export * from './frameworks/index.js';
+export * from './ports/index.js';
+export * from './rules/index.js';
+export * from './models/index.js';
+export * from './errors.js';
+export * from './result.js';
+export * from './ast/source-location-map.js';
+export * from './logger.js';
+export * from './utils/stable-serialize.js';
+export * from './utils/locator.js';
+export * from './utils/format.js';
+export * from './utils/angular-version.js';

@@ -10,4 +10,4 @@ export {
   type NgCompassWorkerPaths,
   type ReporterFactory,
 } from './application/index.js';
-export * from '@ngcompass/common';
+export * from './core/index.js';
