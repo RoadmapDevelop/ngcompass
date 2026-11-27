@@ -5,7 +5,7 @@
 | **Epic** | [Epic 2 — Dependency Direction & First-Party Angular Adapter](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P0 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-08` |
 
 ## Context & Goal
@@ -14,9 +14,9 @@ Angular template parsing, Angular type indexing, and TypeScript/Angular program 
 
 ## Scope & Tasks
 
-- [ ] Define Angular-namespaced `CapabilityToken`s (`angular.template.ast`, `angular.type-checker`, `angular.project`, `angular.component-graph`) inside the Angular adapter module.
-- [ ] Wrap existing Angular HTML parser (`@ngcompass/ast`) and type-aware context (`packages/engine/src/context/type-aware-context.ts`, `angular-type-index.ts`) as `ArtifactProvider`s exposed by `angularAdapter.artifactProviders()`.
-- [ ] Keep TypeScript/JavaScript/CSS generic language parsing separate from Angular-specific providers.
+- [x] Define Angular-namespaced `CapabilityToken`s (`angular.template.ast`, `angular.type-checker`, `angular.project`, `angular.component-graph`) inside the Angular adapter module.
+- [x] Wrap existing Angular HTML parser (`@ngcompass/ast`) and type-aware context (`packages/engine/src/context/type-aware-context.ts`, `angular-type-index.ts`) as `ArtifactProvider`s exposed by `angularAdapter.createArtifactProviders()`.
+- [x] Keep TypeScript/JavaScript/CSS generic language parsing separate from Angular-specific providers.
 
 ## Functional Parity Requirements
 
@@ -32,8 +32,8 @@ Angular template parsing, Angular type indexing, and TypeScript/Angular program 
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] All template, SSR, reactivity, security, and type-aware rules receive identical parsed inputs through Angular capability providers.
-- [ ] Golden parity (`ARC-01`) and benchmark parity (`ARC-02`) pass.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] All template, SSR, reactivity, security, and type-aware rules receive identical parsed inputs through Angular capability providers.
+- [x] Golden parity (`ARC-01`) and benchmark parity (`ARC-02`) pass.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 
