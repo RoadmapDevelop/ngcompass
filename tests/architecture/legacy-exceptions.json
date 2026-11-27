@@ -1,16 +1,6 @@
 {
   "oversizedFiles": [
     {
-      "file": "packages/cli/src/commands/baseline.ts",
-      "maxLines": 428,
-      "targetTicket": "ARC-31"
-    },
-    {
-      "file": "packages/cli/src/commands/complexity.ts",
-      "maxLines": 389,
-      "targetTicket": "ARC-31"
-    },
-    {
       "file": "packages/engine/src/context/rule-context-factory.ts",
       "maxLines": 335,
       "targetTicket": "ARC-14"
@@ -23,11 +13,6 @@
     {
       "file": "packages/config/src/health/validator.ts",
       "maxLines": 314,
-      "targetTicket": "ARC-31"
-    },
-    {
-      "file": "packages/cli/src/commands/circular.ts",
-      "maxLines": 313,
       "targetTicket": "ARC-31"
     }
   ],
