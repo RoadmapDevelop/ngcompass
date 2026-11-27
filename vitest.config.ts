@@ -22,8 +22,35 @@ const swcConfig = existsSync(swcConfigPath)
   ? JSON.parse(readFileSync(swcConfigPath, 'utf-8'))
   : undefined;
 
+const legacyPackageAliases: Record<string, string> = {};
+const packageNames = [
+  'ast',
+  'baseline',
+  'cache',
+  'common',
+  'config',
+  'engine',
+  'planner',
+  'reporters',
+  'rules',
+  'scanner',
+];
+for (const pkg of packageNames) {
+  const entry = join(workspaceRoot, 'packages', pkg, 'src', 'index.ts');
+  if (existsSync(entry)) {
+    legacyPackageAliases[`@ngcompass/${pkg}`] = entry;
+  }
+}
+const cliEntry = join(workspaceRoot, 'packages', 'cli', 'src', 'index.ts');
+if (existsSync(cliEntry)) {
+  legacyPackageAliases['ngcompass'] = cliEntry;
+}
+
 export default defineConfig({
   plugins: [swc.vite(swcConfig)],
+  resolve: {
+    alias: legacyPackageAliases,
+  },
   test: {
     globals: true,
     environment: 'node',
@@ -39,7 +66,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov', 'html', 'json-summary'],
-      include: ['**/src/**/*.ts'],
+      include: ['src/**/*.ts', '**/src/**/*.ts'],
       exclude: [
         '**/node_modules/**',
         '**/dist/**',

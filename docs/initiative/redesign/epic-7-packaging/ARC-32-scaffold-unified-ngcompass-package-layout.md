@@ -5,7 +5,7 @@
 | **Epic** | [Epic 7 — Single-Package Consolidation & Remaining Oversized Files](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P1 |
-| **Status** | Todo |
+| **Status** | Done |
 | **Dependencies** | `ARC-31` |
 
 ## Context & Goal
@@ -14,9 +14,9 @@ Per [folder-structure.md](../folder-structure.md) and `architecture-redesign.md`
 
 ## Scope & Tasks
 
-- [ ] Scaffold the unified root `src/` internal module layout strictly matching [folder-structure.md](../folder-structure.md) (`core`, `analysis`, `languages`, `frameworks/angular`, `rules`, `infrastructure`, `reporters`, `integrations`, `application`, `cli`, `testing`).
-- [ ] Define public entry points (`index.ts`) for each internal module and configure root `package.json` `exports` (`.`, `./node`, `./rules`, `./reporters`, `./testing`) and `bin` (`ngcompass`).
-- [ ] Update TypeScript (`tsconfig.json`), `tsup.config.ts`, and `vitest.config.ts` to build and test the unified root package cleanly.
+- [x] Scaffold the unified root `src/` internal module layout strictly matching [folder-structure.md](../folder-structure.md) (`core`, `analysis`, `languages`, `frameworks/angular`, `rules`, `infrastructure`, `reporters`, `integrations`, `application`, `cli`, `testing`).
+- [x] Define public entry points (`index.ts`) for each internal module and configure root `package.json` `exports` (`.`, `./node`, `./rules`, `./reporters`, `./testing`) and `bin` (`ngcompass`).
+- [x] Update TypeScript (`tsconfig.json`), `tsup.config.ts`, and `vitest.config.ts` to build and test the unified root package cleanly.
 
 ## Functional Parity Requirements
 
@@ -30,7 +30,7 @@ Per [folder-structure.md](../folder-structure.md) and `architecture-redesign.md`
 
 ## Acceptance Criteria (Definition of Done)
 
-- [ ] Unified package builds (`pnpm build`, `pnpm build:prod`) and typechecks (`pnpm typecheck`) cleanly.
-- [ ] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
-- [ ] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
+- [x] Unified package builds (`pnpm build`, `pnpm build:prod`) and typechecks (`pnpm typecheck`) cleanly.
+- [x] `pnpm build`, `pnpm typecheck`, and `pnpm test` pass cleanly.
+- [x] PR checklist in [GUIDELINES.md](../../../../GUIDELINES.md#14-pull-request-checklist) satisfied.
 

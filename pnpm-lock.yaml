@@ -16,7 +16,68 @@ overrides:
 importers:
 
   .:
+    dependencies:
+      '@babel/code-frame':
+        specifier: ^7.29.0
+        version: 7.29.0
+      angular-html-parser:
+        specifier: ^10.4.0
+        version: 10.4.0
+      cacache:
+        specifier: ^20.0.3
+        version: 20.0.3
+      commander:
+        specifier: ^11.0.0
+        version: 11.1.0
+      defu:
+        specifier: ^6.1.5
+        version: 6.1.7
+      ignore:
+        specifier: ^7.0.3
+        version: 7.0.5
+      jiti:
+        specifier: ^2.6.1
+        version: 2.6.1
+      lightningcss:
+        specifier: ^1.31.1
+        version: 1.31.1
+      lilconfig:
+        specifier: ^3.1.3
+        version: 3.1.3
+      lru-cache:
+        specifier: ^11.2.5
+        version: 11.2.5
+      minimatch:
+        specifier: ^10.2.4
+        version: 10.2.4
+      oxc-parser:
+        specifier: ^0.112.0
+        version: 0.112.0
+      p-limit:
+        specifier: ^6.1.0
+        version: 6.2.0
+      picocolors:
+        specifier: ^1.1.1
+        version: 1.1.1
+      tinyglobby:
+        specifier: ^0.2.15
+        version: 0.2.15
+      write-file-atomic:
+        specifier: ^7.0.0
+        version: 7.0.0
+      xxhash-wasm:
+        specifier: ^1.1.0
+        version: 1.1.0
+      zod:
+        specifier: ^4.3.6
+        version: 4.3.6
+      zod-validation-error:
+        specifier: ^5.0.0
+        version: 5.0.0(zod@4.3.6)
     devDependencies:
+      '@angular-devkit/schematics':
+        specifier: ^19.0.0
+        version: 19.2.26(chokidar@4.0.3)
       '@changesets/cli':
         specifier: ^2.29.8
         version: 2.29.8(@types/node@25.1.0)
@@ -32,6 +93,18 @@ importers:
       '@swc/helpers':
         specifier: ^0.5.18
         version: 0.5.18
+      '@types/babel__code-frame':
+        specifier: ^7.27.0
+        version: 7.27.0
+      '@types/cacache':
+        specifier: ^20.0.0
+        version: 20.0.0
+      '@types/node':
+        specifier: ^25.1.0
+        version: 25.1.0
+      '@types/write-file-atomic':
+        specifier: ^4.0.3
+        version: 4.0.3
       '@vitest/coverage-v8':
         specifier: ^4.0.18
         version: 4.0.18(vitest@4.0.18)
@@ -286,9 +359,6 @@ importers:
       '@babel/code-frame':
         specifier: ^7.29.0
         version: 7.29.0
-      '@ngcompass/cache':
-        specifier: workspace:*
-        version: link:../cache
       '@ngcompass/common':
         specifier: workspace:*
         version: link:../common
@@ -314,13 +384,10 @@ importers:
       '@ngcompass/common':
         specifier: workspace:*
         version: link:../common
+    devDependencies:
       '@ngcompass/engine':
         specifier: workspace:*
         version: link:../engine
-      '@ngcompass/planner':
-        specifier: workspace:*
-        version: link:../planner
-    devDependencies:
       '@types/node':
         specifier: ^25.1.0
         version: 25.1.0
