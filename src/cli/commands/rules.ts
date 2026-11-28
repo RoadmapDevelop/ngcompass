@@ -4,9 +4,10 @@ import {
   createBuiltinRuleRegistry,
   isBuiltinPreset,
   type RuleRegistry,
+  exitWithError,
+  printError,
 } from '../../application/index.js';
 import pc from 'picocolors';
-import { exitWithError, printError } from '../../application/index.js';
 
 export function registerRulesCommand(
   program: Command,

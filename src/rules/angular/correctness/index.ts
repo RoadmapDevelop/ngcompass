@@ -1,4 +1,7 @@
-import type { RuleDefinition } from '../../../core/index.js';
+import {
+  eraseRuleDefinition,
+  type RuleDefinition,
+} from '../../../core/index.js';
 import { signalNoSideEffectsInComputedRule } from './signal-no-side-effects-in-computed/index.js';
 import { signalEffectDestroyScopedRule } from './signal-effect-must-be-destroy-scoped/index.js';
 import { noNgZoneRule } from './no-ngzone/index.js';
@@ -40,21 +43,21 @@ export const angularCorrectnessRules: readonly RuleDefinition<
   unknown,
   unknown
 >[] = Object.freeze([
-  signalNoSideEffectsInComputedRule as unknown as RuleDefinition<unknown, unknown>,
-  signalEffectDestroyScopedRule as unknown as RuleDefinition<unknown, unknown>,
-  noNgZoneRule as unknown as RuleDefinition<unknown, unknown>,
-  componentNoManualDetectChangesRule as unknown as RuleDefinition<unknown, unknown>,
-  noChangeDetectorRefRule as unknown as RuleDefinition<unknown, unknown>,
-  noDirectiveAccessorRule as unknown as RuleDefinition<unknown, unknown>,
-  noProvideZoneChangeDetectionRule as unknown as RuleDefinition<unknown, unknown>,
-  noReactiveFormsRule as unknown as RuleDefinition<unknown, unknown>,
-  noZoneJsImportRule as unknown as RuleDefinition<unknown, unknown>,
-  noNgOnInitRule as unknown as RuleDefinition<unknown, unknown>,
-  noNgOnChangesRule as unknown as RuleDefinition<unknown, unknown>,
-  noNgDoCheckRule as unknown as RuleDefinition<unknown, unknown>,
-  noNgAfterContentInitRule as unknown as RuleDefinition<unknown, unknown>,
-  noNgAfterContentCheckedRule as unknown as RuleDefinition<unknown, unknown>,
-  noNgAfterViewInitRule as unknown as RuleDefinition<unknown, unknown>,
-  noNgAfterViewCheckedRule as unknown as RuleDefinition<unknown, unknown>,
-  noNgOnDestroyRule as unknown as RuleDefinition<unknown, unknown>,
+  eraseRuleDefinition(signalNoSideEffectsInComputedRule),
+  eraseRuleDefinition(signalEffectDestroyScopedRule),
+  eraseRuleDefinition(noNgZoneRule),
+  eraseRuleDefinition(componentNoManualDetectChangesRule),
+  eraseRuleDefinition(noChangeDetectorRefRule),
+  eraseRuleDefinition(noDirectiveAccessorRule),
+  eraseRuleDefinition(noProvideZoneChangeDetectionRule),
+  eraseRuleDefinition(noReactiveFormsRule),
+  eraseRuleDefinition(noZoneJsImportRule),
+  eraseRuleDefinition(noNgOnInitRule),
+  eraseRuleDefinition(noNgOnChangesRule),
+  eraseRuleDefinition(noNgDoCheckRule),
+  eraseRuleDefinition(noNgAfterContentInitRule),
+  eraseRuleDefinition(noNgAfterContentCheckedRule),
+  eraseRuleDefinition(noNgAfterViewInitRule),
+  eraseRuleDefinition(noNgAfterViewCheckedRule),
+  eraseRuleDefinition(noNgOnDestroyRule),
 ]);

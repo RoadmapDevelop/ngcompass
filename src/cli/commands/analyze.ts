@@ -6,28 +6,24 @@ import { type ResultSummary } from '../../reporters/index.js';
 import {
   createNgCompass,
   type NgCompassApplication,
-} from '../../application/index.js';
-import { Spinner } from '../../application/index.js';
-import { exitWithError } from '../../application/index.js';
-import { resolvePerformanceOptions } from '../../application/index.js';
-import type { AnalyzeOptions } from '../../application/index.js';
-import {
+  Spinner,
+  exitWithError,
+  resolvePerformanceOptions,
+  type AnalyzeOptions,
   formatAnalysisProgressMessage,
   normalizeReporterFormat,
   resolveReporterFormat,
   shouldFailAnalysis,
   toError,
-} from '../../application/index.js';
-import {
   buildPlanStep,
   discoverFilesStep,
   loadConfigurationStep,
   resolveRulesStep,
   runAnalysisStep,
   saveToCacheStep,
+  createFileProgressLogger,
+  applyBaselineStep,
 } from '../../application/index.js';
-import { createFileProgressLogger } from '../../application/index.js';
-import { applyBaselineStep } from '../../application/index.js';
 
 export function registerAnalyzeCommand(
   program: Command,

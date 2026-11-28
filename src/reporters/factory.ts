@@ -12,9 +12,8 @@ import {
   RulesReporter,
   
 } from './reporters/rules-reporter.js';
-import type { RulesReporterOptions } from './models/index.js';
-import { SarifReporter } from './reporters/sarif-reporter.js';
 import type {
+  RulesReporterOptions,
   BaselineReporter,
   CacheReporter,
   ConfigReporter,
@@ -24,6 +23,7 @@ import type {
   ReporterFormat,
   ResultSummary,
 } from './models/index.js';
+import { SarifReporter } from './reporters/sarif-reporter.js';
 
 class CompoundReporter implements Reporter {
   private readonly progress: ConsoleReporter;

@@ -1,6 +1,5 @@
 import type { Program } from 'oxc-parser';
-import type ts from 'typescript';
-import type { TypeChecker } from 'typescript';
+import type { default as ts, TypeChecker } from 'typescript';
 import type {
   AngularTypeIndex,
   ProjectContext,

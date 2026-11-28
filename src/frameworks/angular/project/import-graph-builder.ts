@@ -3,12 +3,9 @@
  */
 import * as path from 'node:path';
 import ts from 'typescript';
-import { debug } from '../../../core/index.js';
-export interface ImportGraphResult {
-  readonly importGraph: ReadonlyMap<string, ReadonlySet<string>>;
-  readonly projectFiles: ReadonlySet<string>;
-  readonly rootDir: string;
-}
+import { debug, type ImportGraphResult } from '../../../core/index.js';
+
+export type { ImportGraphResult };
 
 export function normalizeTsPath(filePath: string): string {
   return filePath.replace(/\\/g, '/');

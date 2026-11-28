@@ -1,8 +1,7 @@
 import pc from 'picocolors';
 import type { RuleListEntry } from '../../core/index.js';
 import { processOutput } from '../formatting/output.js';
-import type { ReporterOutput } from '../models/index.js';
-import type { RulesReporterOptions } from '../models/index.js';
+import type { ReporterOutput, RulesReporterOptions } from '../models/index.js';
 
 const DOMAIN_ORDER = [
   'correctness',

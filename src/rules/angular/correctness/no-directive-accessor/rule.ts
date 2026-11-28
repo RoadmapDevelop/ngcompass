@@ -8,7 +8,7 @@ import {
   requireCapability,
   type RuleDefinition,
 } from '../../../../core/index.js';
-import { getNodeStart, unwrapNode } from '../../../inspection/ast-navigation.js';
+import { asAstNode, getNodeStart, unwrapNode } from '../../../inspection/ast-navigation.js';
 import {
   getClassBody,
   getMethodName,
@@ -62,7 +62,7 @@ export const noDirectiveAccessorRule: RuleDefinition<
         }
 
         const classBody = getClassBody(
-          classNodeWrapper.node as unknown as AstNode
+          asAstNode(classNodeWrapper.node)
         );
         for (const member of classBody) {
           if (!isMethodDefinition(member)) continue;

@@ -6,8 +6,8 @@ import {
   type FileSystemPort,
   type GitPort,
   type Result,
+  type FileCacheEntry,
 } from '../../../core/index.js';
-import type { FileCacheEntry } from '../../../core/index.js';
 import { getDirectoryFingerprint, getRepoFingerprint } from './git.js';
 import type {
   ExpandedPatterns,

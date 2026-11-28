@@ -8,7 +8,7 @@ import {
   requireCapability,
   type RuleDefinition,
 } from '../../../../core/index.js';
-import { getNodeStart, unwrapNode } from '../../../inspection/ast-navigation.js';
+import { asAstNode, getNodeStart, unwrapNode } from '../../../inspection/ast-navigation.js';
 import { getClassBody } from '../../../inspection/class-members.js';
 import type { AstNode } from '../../../models/index.js';
 
@@ -69,7 +69,7 @@ export const noDirectiveWritablePropertyRule: RuleDefinition<
         }
 
         const classBody = getClassBody(
-          classNodeWrapper.node as unknown as AstNode
+          asAstNode(classNodeWrapper.node)
         );
         for (const member of classBody) {
           const m = unwrapNode(member);

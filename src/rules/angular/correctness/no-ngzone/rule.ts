@@ -16,7 +16,7 @@ import {
   findTsClassAtOxcNode,
   resolveSourceFile,
 } from '../../../inspection/type-resolution.js';
-import type { AstNode } from '../../../models/index.js';
+import { asAstNode } from '../../../inspection/ast-navigation.js';
 
 const RULE_ID = 'no-ngzone';
 
@@ -74,7 +74,7 @@ export const noNgZoneRule: RuleDefinition<
           cachedSourceFile = resolveSourceFile(source, tsAst);
         }
         const tsClass = findTsClassAtOxcNode(
-          classNodeWrapper.node as unknown as AstNode,
+          asAstNode(classNodeWrapper.node),
           cachedSourceFile
         );
         if (!tsClass) return;

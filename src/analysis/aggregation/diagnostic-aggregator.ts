@@ -1,5 +1,5 @@
-import type { CacheContext } from '../../core/index.js';
 import {
+  type CacheContext,
   type AnalysisResult,
   debug,
   type ParseError,

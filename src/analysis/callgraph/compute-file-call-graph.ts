@@ -1,5 +1,9 @@
-import { createMemoryFileSystemPort } from '../../core/index.js';
-import { debug, Locator, type FileSystemPort } from '../../core/index.js';
+import {
+  createMemoryFileSystemPort,
+  debug,
+  Locator,
+  type FileSystemPort,
+} from '../../core/index.js';
 import { parseTs } from '../../languages/index.js';
 import { computeFileCallGraph } from './call-graph-analyzer.js';
 import type { FileCallGraph } from '../models/index.js';

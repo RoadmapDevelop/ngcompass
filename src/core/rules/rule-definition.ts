@@ -132,6 +132,16 @@ export function defineRule<
 }
 
 /**
+ * Type-erases a strongly typed RuleDefinition for storage in heterogeneous
+ * rule catalogs and registries.
+ */
+export function eraseRuleDefinition<TOptions, TNode>(
+  definition: RuleDefinition<TOptions, TNode>
+): RuleDefinition<unknown, unknown> {
+  return definition as unknown as RuleDefinition<unknown, unknown>;
+}
+
+/**
  * Creates a pure, in-memory CapabilityReader backed by a Map of token ID -> artifact.
  */
 export function createCapabilityReader(

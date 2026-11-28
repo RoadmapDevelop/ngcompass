@@ -6,12 +6,10 @@ import {
   type AngularTypeIndex,
   type ParserOptions,
   type ProjectContext,
+  type TypeAwareAnalysisContext,
+  type TypeAwareAnalysisContextOptions,
 } from '../../../core/index.js';
 import { createAnalysisContext } from '../../../languages/index.js';
-import type {
-  TypeAwareAnalysisContext,
-  TypeAwareAnalysisContextOptions,
-} from '../../../core/index.js';
 import { buildProjectContext } from '../project/project-context-builder.js';
 import { createAngularTypeIndex } from './angular-type-index.js';
 

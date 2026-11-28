@@ -10,11 +10,12 @@ import {
   buildImportGraphOxc,
   collectNeighborhood,
   scopeGraphToNodes,
+  Spinner,
+  exitWithError,
+  loadConfigurationStep,
+  discoverFilesStep,
+  toJsonGraph,
 } from '../../application/index.js';
-import { Spinner } from '../../application/index.js';
-import { exitWithError } from '../../application/index.js';
-import { loadConfigurationStep, discoverFilesStep } from '../../application/index.js';
-import { toJsonGraph } from '../../application/index.js';
 
 type ImportGraph = ReadonlyMap<string, ReadonlySet<string>>;
 

@@ -1,10 +1,10 @@
 import path from 'node:path';
-import type { NormalizedAnalyzerConfig } from '../../../core/index.js';
-import { createCacheContext } from './context.js';
 import type {
+  NormalizedAnalyzerConfig,
   CacheContext,
   CreateRuntimeCacheOptions,
 } from '../../../core/index.js';
+import { createCacheContext } from './context.js';
 
 export const createRuntimeCache = (
   config: NormalizedAnalyzerConfig,

@@ -1,15 +1,15 @@
 import type { RuleResult, RuleSeverity } from '../../core/index.js';
 import { getAnalysisStatus } from '../formatting/analysis-status.js';
 import { processOutput } from '../formatting/output.js';
-import type { ReporterOutput } from '../models/index.js';
-import { compareByPosition, isErrorSeverity } from '../formatting/severity-utils.js';
 import type {
+  ReporterOutput,
   DiagnosticMessage,
   FileDiagnosticResult,
   ParseError,
   Reporter,
   ResultSummary,
 } from '../models/index.js';
+import { compareByPosition, isErrorSeverity } from '../formatting/severity-utils.js';
 
 const JSON_SEVERITY_ERROR = 2 as const;
 const JSON_SEVERITY_WARNING = 1 as const;

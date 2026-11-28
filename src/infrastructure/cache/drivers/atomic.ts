@@ -2,7 +2,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import writeFileAtomic from 'write-file-atomic';
 import { getDirectoryStats } from '../filesystem.js';
-import type { AsyncDriver, DiskDriverConfig } from '../../../core/index.js';
+import {
+  debug,
+  type AsyncDriver,
+  type DiskDriverConfig,
+} from '../../../core/index.js';
 
 const JSON_EXTENSION = '.json';
 
@@ -32,7 +36,9 @@ const tryReadJsonFile = async (
 const tryUnlink = async (filePath: string): Promise<void> => {
   try {
     await fs.unlink(filePath);
-  } catch {}
+  } catch {
+    // Best-effort removal; entry may already be absent.
+  }
 };
 
 export const createAtomicDriver = <T>(
@@ -49,7 +55,17 @@ export const createAtomicDriver = <T>(
   const ensureDir = async (): Promise<void> => {
     try {
       await fs.mkdir(cacheDir, { recursive: true });
-    } catch {}
+    } catch (err) {
+      const code =
+        err && typeof err === 'object' && 'code' in err ? err.code : undefined;
+      if (code !== 'EEXIST') {
+        const message = err instanceof Error ? err.message : String(err);
+        debug(
+          'cache',
+          `Failed to create cache directory ${cacheDir}: ${message}`
+        );
+      }
+    }
   };
 
   const ensureCatalog = async (): Promise<void> => {
@@ -126,7 +142,9 @@ export const createAtomicDriver = <T>(
     clear: async () => {
       try {
         await fs.rm(cacheDir, { recursive: true, force: true });
-      } catch {}
+      } catch {
+        // Best-effort directory cleanup before recreating cacheDir.
+      }
       await ensureDir();
       catalogGeneration += 1;
       catalog = new Set();

@@ -13,8 +13,8 @@ import {
   getStaticPropertyName,
   isMemberExpressionLike,
   unwrapNode,
+  asAstNode,
 } from '../../../inspection/ast-navigation.js';
-import type { AstNode } from '../../../models/index.js';
 
 const RULE_ID = 'no-detectchanges-testing';
 const SPEC_FILE_RE = /\.(spec|test)\.(ts|tsx)$/i;
@@ -52,7 +52,7 @@ export const noDetectChangesTestingRule: RuleDefinition<
       onNode(node: CallExpression): void {
         if (!isSpec) return;
 
-        const astNode = node as unknown as AstNode;
+        const astNode = asAstNode(node);
         const callee = unwrapNode(astNode.callee);
         if (!isMemberExpressionLike(callee)) return;
         if (getStaticPropertyName(callee) !== 'detectChanges') return;

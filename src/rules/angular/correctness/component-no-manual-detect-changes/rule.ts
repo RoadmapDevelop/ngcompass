@@ -21,6 +21,7 @@ import {
   resolveSourceFile,
 } from '../../../inspection/type-resolution.js';
 import type { AstNode } from '../../../models/index.js';
+import { asAstNode } from '../../../inspection/ast-navigation.js';
 
 const RULE_ID = 'component-no-manual-detect-changes';
 const DISCOURAGED_CDR_METHODS: ReadonlySet<string> = new Set([
@@ -114,7 +115,7 @@ export const componentNoManualDetectChangesRule: RuleDefinition<
     return {
       streamType: 'AnyAngularClass',
       onNode(classNodeWrapper: AnyAngularClassNode): void {
-        const oxcClass = classNodeWrapper.node as unknown as AstNode;
+        const oxcClass = asAstNode(classNodeWrapper.node);
         const info = describeComponent(oxcClass);
         if (!info.isComponent) return;
 

@@ -1,5 +1,8 @@
-import type { AstCache } from '../../../core/index.js';
-import type { ConfigIssue, ConfigValidationResult } from '../../../core/index.js';
+import type {
+  AstCache,
+  ConfigIssue,
+  ConfigValidationResult,
+} from '../../../core/index.js';
 import type { WritableIssue } from '../models/index.js';
 import type { ValidatedConfig } from '../validation/schema.js';
 import { enrichIssueLocations } from './enricher.js';

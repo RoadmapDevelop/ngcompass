@@ -1,4 +1,8 @@
-import type { RuleFailure, RuleContext } from '../../core/index.js';
+import {
+  type RuleFailure,
+  type RuleContext,
+  RuleMetadata,
+} from '../../core/index.js';
 import type {
   AngularClassNode,
   AnyAngularClassNode,
@@ -7,13 +11,10 @@ import type {
   TemplateAttributeNode,
   TemplateBlockNode,
   TemplateAnalysis,
-} from '../../languages/index.js';
-import type {
   CallExpression,
   ImportDeclaration,
   NewExpression,
 } from '../../languages/index.js';
-import { RuleMetadata } from '../../core/index.js';
 import type { RuleHandler } from '../models/index.js';
 
 export function createComponentRule(

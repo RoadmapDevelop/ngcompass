@@ -1,4 +1,7 @@
-import type { RuleDefinition } from '../../../core/index.js';
+import {
+  eraseRuleDefinition,
+  type RuleDefinition,
+} from '../../../core/index.js';
 import { preferOnPushRule } from './prefer-on-push-component-change-detection/index.js';
 import { templateNoCallExpressionRule } from './template-no-call-expression/index.js';
 import { templateTrackByRequiredRule } from './template-trackby-required/index.js';
@@ -15,9 +18,9 @@ export const angularPerformanceRules: readonly RuleDefinition<
   unknown,
   unknown
 >[] = Object.freeze([
-  preferOnPushRule as unknown as RuleDefinition<unknown, unknown>,
-  templateNoCallExpressionRule as unknown as RuleDefinition<unknown, unknown>,
-  templateTrackByRequiredRule as unknown as RuleDefinition<unknown, unknown>,
-  templateNoObjectLiteralBindingRule as unknown as RuleDefinition<unknown, unknown>,
-  templateNoArrayLiteralBindingRule as unknown as RuleDefinition<unknown, unknown>,
+  eraseRuleDefinition(preferOnPushRule),
+  eraseRuleDefinition(templateNoCallExpressionRule),
+  eraseRuleDefinition(templateTrackByRequiredRule),
+  eraseRuleDefinition(templateNoObjectLiteralBindingRule),
+  eraseRuleDefinition(templateNoArrayLiteralBindingRule),
 ]);

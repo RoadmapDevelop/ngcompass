@@ -1,4 +1,11 @@
-import type { RuleContext, RuleResult, RuleFailure } from '../../core/index.js';
+import {
+  type RuleContext,
+  type RuleResult,
+  type RuleFailure,
+  InfrastructureErrorCollector,
+  createInfrastructureError,
+  isDebugEnabled,
+} from '../../core/index.js';
 import {
   walkProgram,
   toAngularClassStream,
@@ -7,6 +14,9 @@ import {
   toCallExpressionStream,
   toNewExpressionStream,
   toImportDeclarationStream,
+  resetComponentCacheStats,
+  getComponentCacheStats,
+  analyzeTemplate,
 } from '../../languages/index.js';
 import type {
   PerformanceReport,
@@ -14,17 +24,7 @@ import type {
   RuleTiming,
   StreamNode,
 } from '../models/index.js';
-import {
-  resetComponentCacheStats,
-  getComponentCacheStats,
-} from '../../languages/index.js';
-import { analyzeTemplate } from '../../languages/index.js';
 import { buildVisitorMap } from './visitor-registry.js';
-import {
-  InfrastructureErrorCollector,
-  createInfrastructureError,
-  isDebugEnabled,
-} from '../../core/index.js';
 import {
   BUDGET_MS_PER_FILE_WITHOUT_TYPES,
   BUDGET_MS_PER_FILE_WITH_TYPES,

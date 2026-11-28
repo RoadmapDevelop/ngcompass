@@ -1,7 +1,12 @@
-import { createMemoryFileSystemPort } from '../../core/index.js';
+import {
+  createMemoryFileSystemPort,
+  Err,
+  Ok,
+  type FileSystemPort,
+  type Result,
+} from '../../core/index.js';
 import path from 'node:path';
 import { minimatch } from 'minimatch';
-import { Err, Ok, type FileSystemPort, type Result } from '../../core/index.js';
 import { describeError } from './discovery/error-message.js';
 import { loadAllGitignoreFilters } from './discovery/gitignore.js';
 import type {

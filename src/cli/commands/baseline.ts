@@ -7,17 +7,11 @@ import {
   mergeIntoBaseline,
   pruneBaseline,
   summarizeBaseline,
-} from '../../application/index.js';
-import type { CacheContext } from '../../infrastructure/index.js';
-import { getBaselineReporter, getReporter } from '../../reporters/index.js';
-import { describeBaselineError } from '../../application/index.js';
-import { loadConfigurationStep } from '../../application/index.js';
-import { exitWithError } from '../../application/index.js';
-import {
+  describeBaselineError,
+  loadConfigurationStep,
+  exitWithError,
   createNgCompass,
   type NgCompassApplication,
-} from '../../application/index.js';
-import {
   countUnscannedBaselineEntries,
   failBaseline,
   parseBaselineTop,
@@ -29,6 +23,8 @@ import {
   writeBaselineResult,
   type BaselineCommandOptions,
 } from '../../application/index.js';
+import type { CacheContext } from '../../infrastructure/index.js';
+import { getBaselineReporter, getReporter } from '../../reporters/index.js';
 
 export function registerBaselineCommand(
   program: Command,

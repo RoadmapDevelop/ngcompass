@@ -1,5 +1,8 @@
-import type { ResolvedRule } from '../../../core/index.js';
-import type { CacheContext, CacheKeyContext } from '../../../core/index.js';
+import type {
+  ResolvedRule,
+  CacheContext,
+  CacheKeyContext,
+} from '../../../core/index.js';
 import type { IncrementalFilterOptions } from './incremental.js';
 
 export interface ScanResultBridge {

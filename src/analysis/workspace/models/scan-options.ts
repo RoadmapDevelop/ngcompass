@@ -1,5 +1,8 @@
-import type { FileSystemPort, GitPort } from '../../../core/index.js';
-import type { CacheContext } from '../../../core/index.js';
+import type {
+  FileSystemPort,
+  GitPort,
+  CacheContext,
+} from '../../../core/index.js';
 import type { OnProgressCallback } from './scan-progress.js';
 
 export type Option<T> = T | null | undefined;

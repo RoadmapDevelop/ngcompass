@@ -5,11 +5,10 @@ import { getReporter, type Reporter } from '../../reporters/index.js';
 import {
   computeProjectComplexity,
   type FileComplexity,
-} from '../../application/index.js';
-import { Spinner } from '../../application/index.js';
-import { exitWithError } from '../../application/index.js';
-import { loadConfigurationStep, discoverFilesStep } from '../../application/index.js';
-import {
+  Spinner,
+  exitWithError,
+  loadConfigurationStep,
+  discoverFilesStep,
   buildComplexityReport,
   DEFAULT_COMPLEXITY_OUTPUT_PATH,
   DEFAULT_COMPLEXITY_SORT,

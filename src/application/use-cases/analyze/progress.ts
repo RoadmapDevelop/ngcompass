@@ -1,8 +1,10 @@
 import path from 'node:path';
 import pc from 'picocolors';
 import { formatDuration, pluralise } from '../../../core/index.js';
-import type { AnalysisFileProgress } from '../../../analysis/index.js';
-import type { ExecutionPlanOutput } from '../../../analysis/index.js';
+import type {
+  AnalysisFileProgress,
+  ExecutionPlanOutput,
+} from '../../../analysis/index.js';
 
 interface FilePhaseAccumulator {
   taskCount: number;

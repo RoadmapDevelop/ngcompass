@@ -1,6 +1,9 @@
-import { createMemoryFileSystemPort } from '../../core/index.js';
+import {
+  createMemoryFileSystemPort,
+  debug,
+  type FileSystemPort,
+} from '../../core/index.js';
 import path from 'node:path';
-import { debug, type FileSystemPort } from '../../core/index.js';
 import { parseTs } from '../../languages/index.js';
 import type {
   ImportGraphResult,

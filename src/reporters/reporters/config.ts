@@ -7,8 +7,7 @@ import {
   type InitResult,
 } from '../../core/index.js';
 import { processOutput } from '../formatting/output.js';
-import type { ReporterOutput } from '../models/index.js';
-import type { ConfigReporter } from '../models/index.js';
+import type { ReporterOutput, ConfigReporter } from '../models/index.js';
 
 const LOCATION_COLUMN_WIDTH = 6;
 

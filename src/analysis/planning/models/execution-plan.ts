@@ -3,8 +3,9 @@ import type {
   ConfigOverride,
   FileSystemPort,
   ResolvedRule,
+  CacheContext,
+  CacheKeyContext,
 } from '../../../core/index.js';
-import type { CacheContext, CacheKeyContext } from '../../../core/index.js';
 import type { FileInfo } from './file.js';
 import type { ExecutionIndexes } from './execution-index.js';
 import type { IncrementalFilterOptions } from './incremental.js';

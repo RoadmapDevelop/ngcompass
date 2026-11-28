@@ -8,8 +8,7 @@ import {
   requireCapability,
   type RuleDefinition,
 } from '../../../../core/index.js';
-import { getNodeStart } from '../../../inspection/ast-navigation.js';
-import type { AstNode } from '../../../models/index.js';
+import { asAstNode, getNodeStart } from '../../../inspection/ast-navigation.js';
 
 const RULE_ID = 'no-zonejs-import';
 
@@ -51,7 +50,7 @@ export const noZoneJsImportRule: RuleDefinition<
           return;
         }
 
-        const astNode = node as unknown as AstNode;
+        const astNode = asAstNode(node);
         const { line, column } = source.locator.location(getNodeStart(astNode));
         context.report({
           message:

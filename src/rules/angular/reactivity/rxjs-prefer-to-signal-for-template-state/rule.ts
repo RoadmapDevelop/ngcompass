@@ -19,7 +19,7 @@ import {
   findTsClassAtOxcNode,
   resolveSourceFile,
 } from '../../../inspection/type-resolution.js';
-import type { AstNode } from '../../../models/index.js';
+import { asAstNode } from '../../../inspection/ast-navigation.js';
 
 const RULE_ID = 'rxjs-prefer-toSignal-for-template-state';
 
@@ -110,8 +110,9 @@ export const rxjsPreferToSignalRule: RuleDefinition<
     return {
       streamType: 'AnyAngularClass',
       onNode(streamNode: AnyAngularClassNode): void {
-        const meta = (streamNode as unknown as { metadata?: { type?: string } })
-          .metadata;
+        const meta = (
+          streamNode as { readonly metadata?: { readonly type?: string } }
+        ).metadata;
         if (meta?.type !== 'Component') return;
 
         const templateRefs = projectInfo?.crossRef?.templateReferences;
@@ -122,7 +123,7 @@ export const rxjsPreferToSignalRule: RuleDefinition<
         if (!typeChecker || !angularTypes) return;
 
         const tsClass = findTsClassAtOxcNode(
-          streamNode.node as unknown as AstNode,
+          asAstNode(streamNode.node),
           getSourceFile()
         );
         if (!tsClass) return;

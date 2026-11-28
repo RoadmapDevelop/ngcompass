@@ -8,9 +8,9 @@ import {
   type ArtifactComputeContext,
   type ArtifactProvider,
   type ParserOptions,
+  type TypeAwareAnalysisContext,
 } from '../../../core/index.js';
 import { createTypeAwareAnalysisContext } from './type-aware-context.js';
-import type { TypeAwareAnalysisContext } from '../../../core/index.js';
 import {
   ANGULAR_COMPONENT_GRAPH_CAPABILITY,
   ANGULAR_PROJECT_CAPABILITY,

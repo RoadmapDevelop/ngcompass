@@ -8,7 +8,7 @@ import {
   requireCapability,
   type RuleDefinition,
 } from '../../../../core/index.js';
-import { getNodeStart, unwrapNode } from '../../../inspection/ast-navigation.js';
+import { asAstNode, getNodeStart, unwrapNode } from '../../../inspection/ast-navigation.js';
 import type { AstNode } from '../../../models/index.js';
 
 const RULE_ID = 'spec-no-focused-test';
@@ -112,7 +112,7 @@ export const specNoFocusedTestRule: RuleDefinition<
       onNode(node: CallExpression): void {
         if (!isSpec) return;
 
-        const astNode = node as unknown as AstNode;
+        const astNode = asAstNode(node);
         const callee = unwrapNode(astNode.callee);
         if (!callee) return;
 

@@ -55,7 +55,7 @@ export const noNgZoneTestingRule: RuleDefinition<
         scanned = true;
         if (!tsAst?.program) return;
 
-        walkProgram(tsAst.program as unknown as { type: string }, (rawNode) => {
+        walkProgram(tsAst.program, (rawNode) => {
           const n = rawNode as AstNode;
           if (!isMemberExpressionLike(n)) return;
           if (getStaticPropertyName(n) !== 'ngZone') return;

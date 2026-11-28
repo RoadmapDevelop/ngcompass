@@ -20,6 +20,7 @@ import {
   getStaticPropertyName,
   isMemberExpressionLike,
   unwrapNode,
+  asAstNode,
 } from '../../../inspection/ast-navigation.js';
 import type { AstNode, MaybeAstNode } from '../../../models/index.js';
 
@@ -204,7 +205,7 @@ export const templateNoCallExpressionRule: RuleDefinition<
     return {
       streamType: 'TemplateExpression',
       onNode(node: TemplateExpressionNode): void {
-        const expression = node.expression as unknown as AstNode;
+        const expression = asAstNode(node.expression);
         if (!hasFlaggedCallExpression(expression, projectArtifact, typeInfo)) {
           return;
         }

@@ -15,6 +15,7 @@ import {
   getNodeStart,
   isCalleeNamed,
   unwrapNode,
+  asAstNode,
 } from '../../../inspection/ast-navigation.js';
 import type { AstNode } from '../../../models/index.js';
 
@@ -130,7 +131,7 @@ export const signalAvoidUntrackedRule: RuleDefinition<
     return {
       streamType: 'CallExpression',
       onNode(node: CallExpression): void {
-        const astNode = node as unknown as AstNode;
+        const astNode = asAstNode(node);
         if (!isCalleeNamed(astNode.callee, 'untracked') || isInsideHook(astNode)) {
           return;
         }

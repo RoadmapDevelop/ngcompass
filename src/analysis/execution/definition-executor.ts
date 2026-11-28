@@ -1,9 +1,4 @@
-/**
- * @fileoverview Native single-pass executor for core RuleDefinition instances (ARC-26).
- *
- * Instantiates each rule's RuleVisitor once per file and dispatches OXC TypeScript
- * and Angular template AST streams in a single pass with zero legacy shims.
- */
+/** @fileoverview Native single-pass executor for core RuleDefinition instances. */
 import {
   analyzeTemplate,
   getComponentCacheStats,
@@ -61,13 +56,17 @@ const TEMPLATE_STREAMS: ReadonlySet<string> = new Set([
   'Template',
 ]);
 
+const asStreamFilter = <T, R extends ReturnType<StreamFilter>>(
+  fn: (node: T) => R
+): StreamFilter => (node) => fn(node as T);
+
 const TS_STREAM_FILTERS: Readonly<Partial<Record<StreamType, StreamFilter>>> = {
-  AngularClass: toAngularClassStream as unknown as StreamFilter,
-  AnyAngularClass: toAnyAngularClassStream as unknown as StreamFilter,
-  DecoratedProperty: toDecoratedPropertyStream as unknown as StreamFilter,
-  CallExpression: toCallExpressionStream as unknown as StreamFilter,
-  NewExpression: toNewExpressionStream as unknown as StreamFilter,
-  ImportDeclaration: toImportDeclarationStream as unknown as StreamFilter,
+  AngularClass: asStreamFilter(toAngularClassStream),
+  AnyAngularClass: asStreamFilter(toAnyAngularClassStream),
+  DecoratedProperty: asStreamFilter(toDecoratedPropertyStream),
+  CallExpression: asStreamFilter(toCallExpressionStream),
+  NewExpression: asStreamFilter(toNewExpressionStream),
+  ImportDeclaration: asStreamFilter(toImportDeclarationStream),
 };
 
 interface ActiveVisitor {
@@ -214,7 +213,7 @@ export function executeDefinitionsOnArtifacts(
         const entry = entries[i]!;
         const start = collectTimings ? performance.now() : 0;
         try {
-          const streamNode = entry.filter(node as unknown as TraversedNode);
+          const streamNode = entry.filter(node as TraversedNode);
           if (streamNode !== null) entry.active.visitor.onNode?.(streamNode);
         } catch (e) {
           recordRuleExecutionError(options?.errorCollector, entry.active.definition.id, e, '');

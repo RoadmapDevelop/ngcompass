@@ -1,10 +1,13 @@
 import { CacheContext, createRuntimeCache } from '../../infrastructure/index.js';
 import { Command } from 'commander';
 import { getCacheReporter } from '../../reporters/index.js';
-import { resolveConfig } from '../../application/index.js';
+import {
+  resolveConfig,
+  exitWithError,
+  printError,
+} from '../../application/index.js';
 import pc from 'picocolors';
 import process from 'node:process';
-import { exitWithError, printError } from '../../application/index.js';
 
 type CacheClearType = 'ast' | 'config' | 'results' | 'all';
 const CACHE_CLEAR_TYPES: readonly CacheClearType[] = [

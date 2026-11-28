@@ -1,6 +1,5 @@
-import { createMemoryFileSystemPort } from '../../core/index.js';
-import path from 'node:path';
 import {
+  createMemoryFileSystemPort,
   Err,
   Locator,
   Ok,
@@ -8,6 +7,7 @@ import {
   type FileSystemPort,
   type Result,
 } from '../../core/index.js';
+import path from 'node:path';
 import { analyzeTemplate, parseHtml, parseTs } from '../../languages/index.js';
 import { analyzeFileUnitGraph } from './file-unit-analyzer.js';
 import {

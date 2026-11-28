@@ -2,7 +2,7 @@ import path from 'node:path';
 import type { FileType } from './models/index.js';
 
 export const ANGULAR_DECORATOR_RE =
-  /\@(Component|Directive|Pipe|Injectable|NgModule)\s*[\(\{]/;
+  /@(Component|Directive|Pipe|Injectable|NgModule)\s*[({]/;
 
 export const detectFileType = (filePath: string): FileType => {
   const basename = path.basename(filePath);

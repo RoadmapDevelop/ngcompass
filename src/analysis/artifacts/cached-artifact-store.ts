@@ -28,11 +28,14 @@ import {
 import {
   buildPersistentArtifactKey,
   freezeArtifactEnvelope,
-  readPersistedArtifact,
-  writePersistedArtifact,
   type ArtifactCacheCodec,
   type PersistedArtifactEnvelope,
 } from './artifact-persistence.js';
+import {
+  persistComputedArtifact,
+  tryReadCachedArtifact,
+  type ArtifactCacheLookupContext,
+} from './cached-artifact-lookup.js';
 import { createArtifactDependencyTracker } from './dependency-tracker.js';
 
 export type { ArtifactCacheCodec, PersistedArtifactEnvelope };
@@ -91,6 +94,126 @@ export function createCachedArtifactStore(
     return provider as ArtifactProvider<T>;
   };
 
+  const resolveProviderDependencies = async (
+    provider: ArtifactProvider<unknown>,
+    normalizedSubject: NormalizedArtifactSubject,
+    nextStack: ReadonlySet<string>
+  ): Promise<{
+    depValues: Map<string, unknown>;
+    depKeys: string[];
+    depHashes: string[];
+  }> => {
+    const depValues = new Map<string, unknown>();
+    const depKeys: string[] = [];
+    const depHashes: string[] = [];
+
+    for (const dep of provider.dependsOn) {
+      if (!providersById.has(dep.token.id)) {
+        if (dep.optional) continue;
+        throw new Error(`Missing required dependency "${dep.token.id}" for provider "${provider.provides.id}".`);
+      }
+      const depArtifact = await resolveArtifactInternal(dep.token, normalizedSubject, nextStack);
+      depValues.set(dep.token.id, depArtifact.value);
+      depKeys.push(depArtifact.key);
+      depHashes.push(depArtifact.contentHash);
+    }
+
+    return { depValues, depKeys, depHashes };
+  };
+
+  const lookupContext: ArtifactCacheLookupContext = {
+    memoryCache: options.memoryCache,
+    persistentCache: options.persistentCache,
+    metrics,
+    errorCollector: options.errorCollector,
+    recordDependencies: (localKey, depKeys) =>
+      dependencyTracker.record(localKey, depKeys),
+    rememberArtifact: (localKey, artifact) => {
+      if (!disposed) artifacts.set(localKey, artifact);
+    },
+  };
+
+  const computeAndPersistArtifact = async <T>(params: {
+    capability: CapabilityToken<T>;
+    provider: ArtifactProvider<T>;
+    localKey: string;
+    normalizedSubject: NormalizedArtifactSubject;
+    nextStack: ReadonlySet<string>;
+  }): Promise<Artifact<T>> => {
+    const start = performance.now();
+    const { depValues, depKeys, depHashes } = await resolveProviderDependencies(
+      params.provider,
+      params.normalizedSubject,
+      params.nextStack
+    );
+    const codec = options.codecs?.get(params.capability.id);
+    const persistentKey =
+      codec && depHashes.length > 0
+        ? buildPersistentArtifactKey(
+            options,
+            params.provider,
+            params.normalizedSubject.subjectKey,
+            depHashes
+          )
+        : undefined;
+
+    if (persistentKey && codec) {
+      const cached = await tryReadCachedArtifact(lookupContext, {
+        capability: params.capability,
+        provider: params.provider,
+        localKey: params.localKey,
+        persistentKey,
+        subjectKey: params.normalizedSubject.subjectKey,
+        depKeys,
+        codec,
+        startMs: start,
+      });
+      if (cached) return cached;
+    }
+
+    const value = await params.provider.compute({
+      workspaceRoot: options.workspaceRoot,
+      projectId: params.normalizedSubject.projectId ?? options.projectId,
+      ...(params.normalizedSubject.filePath !== undefined
+        ? { filePath: params.normalizedSubject.filePath }
+        : {}),
+      dependencies: createCapabilityReader(depValues),
+    });
+
+    const contentHash = deriveArtifactContentHash(
+      serializeCapabilityKey(params.provider.provides),
+      params.normalizedSubject.subjectKey,
+      value,
+      depHashes
+    );
+    const artifact = freezeArtifactEnvelope({
+      key: params.localKey,
+      provider: params.provider,
+      subject: params.normalizedSubject.subjectKey,
+      contentHash,
+      value,
+      dependencies: depKeys,
+      source: 'computed',
+    });
+
+    metrics.recordMiss(params.capability.id, performance.now() - start);
+    dependencyTracker.record(params.localKey, depKeys);
+    if (!disposed) artifacts.set(params.localKey, artifact);
+
+    if (persistentKey && codec) {
+      await persistComputedArtifact(lookupContext, {
+        capability: params.capability,
+        persistentKey,
+        contentHash,
+        value,
+        artifact,
+        codec,
+      });
+    }
+
+    return artifact;
+  };
+
   const resolveArtifactInternal = <T>(
     capability: CapabilityToken<T>,
     normalizedSubject: NormalizedArtifactSubject,
@@ -119,119 +242,13 @@ export function createCachedArtifactStore(
     const nextStack = new Set(stack);
     nextStack.add(localKey);
 
-    const work = (async (): Promise<Artifact<T>> => {
-      const start = performance.now();
-      const depValues = new Map<string, unknown>();
-      const depKeys: string[] = [];
-      const depHashes: string[] = [];
-
-      for (const dep of provider.dependsOn) {
-        if (!providersById.has(dep.token.id)) {
-          if (dep.optional) continue;
-          throw new Error(`Missing required dependency "${dep.token.id}" for provider "${capability.id}".`);
-        }
-        const depArtifact = await resolveArtifactInternal(dep.token, normalizedSubject, nextStack);
-        depValues.set(dep.token.id, depArtifact.value);
-        depKeys.push(depArtifact.key);
-        depHashes.push(depArtifact.contentHash);
-      }
-
-      const codec = options.codecs?.get(capability.id);
-      const persistentKey =
-        codec && depHashes.length > 0
-          ? buildPersistentArtifactKey(options, provider, normalizedSubject.subjectKey, depHashes)
-          : undefined;
-
-      if (persistentKey && options.memoryCache) {
-        const memHit = (await options.memoryCache.get(persistentKey)) as Artifact<T> | undefined;
-        if (memHit) {
-          metrics.recordMemoryHit(capability.id);
-          dependencyTracker.record(localKey, depKeys);
-          const restored = freezeArtifactEnvelope({
-            key: localKey,
-            provider,
-            subject: normalizedSubject.subjectKey,
-            contentHash: memHit.contentHash,
-            value: memHit.value,
-            dependencies: depKeys,
-            source: 'memory',
-          });
-          if (!disposed) artifacts.set(localKey, restored);
-          return restored;
-        }
-      }
-
-      if (persistentKey && codec && options.persistentCache) {
-        const diskHit = await readPersistedArtifact({
-          cache: options.persistentCache,
-          capability,
-          cacheKey: persistentKey,
-          codec,
-          metrics,
-          errorCollector: options.errorCollector,
-        });
-        if (diskHit) {
-          metrics.recordDiskHit(capability.id, performance.now() - start);
-          dependencyTracker.record(localKey, depKeys);
-          const restored = freezeArtifactEnvelope({
-            key: localKey,
-            provider,
-            subject: normalizedSubject.subjectKey,
-            contentHash: diskHit.contentHash,
-            value: diskHit.value,
-            dependencies: depKeys,
-            source: 'disk',
-          });
-          if (!disposed) artifacts.set(localKey, restored);
-          await options.memoryCache?.set(persistentKey, restored);
-          return restored;
-        }
-      }
-
-      const value = await provider.compute({
-        workspaceRoot: options.workspaceRoot,
-        projectId: normalizedSubject.projectId ?? options.projectId,
-        ...(normalizedSubject.filePath !== undefined ? { filePath: normalizedSubject.filePath } : {}),
-        dependencies: createCapabilityReader(depValues),
-      });
-
-      const contentHash = deriveArtifactContentHash(
-        serializeCapabilityKey(provider.provides),
-        normalizedSubject.subjectKey,
-        value,
-        depHashes
-      );
-
-      const artifact = freezeArtifactEnvelope({
-        key: localKey,
-        provider,
-        subject: normalizedSubject.subjectKey,
-        contentHash,
-        value,
-        dependencies: depKeys,
-        source: 'computed',
-      });
-
-      metrics.recordMiss(capability.id, performance.now() - start);
-      dependencyTracker.record(localKey, depKeys);
-      if (!disposed) artifacts.set(localKey, artifact);
-
-      if (persistentKey && codec) {
-        await options.memoryCache?.set(persistentKey, artifact);
-        if (options.persistentCache) {
-          await writePersistedArtifact({
-            cache: options.persistentCache,
-            capability,
-            cacheKey: persistentKey,
-            contentHash,
-            value,
-            codec,
-          });
-        }
-      }
-
-      return artifact;
-    })().finally(() => {
+    const work = computeAndPersistArtifact({
+      capability,
+      provider,
+      localKey,
+      normalizedSubject,
+      nextStack,
+    }).finally(() => {
       inFlight.delete(localKey);
     });
 

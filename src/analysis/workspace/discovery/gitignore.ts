@@ -1,13 +1,13 @@
-import { createMemoryFileSystemPort } from '../../../core/index.js';
-import path from 'node:path';
-import ignore, { type Ignore } from 'ignore';
 import {
+  createMemoryFileSystemPort,
   debug,
   Err,
   Ok,
   type FileSystemPort,
   type Result,
 } from '../../../core/index.js';
+import path from 'node:path';
+import ignore, { type Ignore } from 'ignore';
 import { describeError } from './error-message.js';
 import type { GitignoreFilter } from '../models/index.js';
 

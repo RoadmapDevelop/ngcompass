@@ -1,5 +1,4 @@
-import type { FileSystemPort } from '../../../core/index.js';
-import type { CacheKeyContext } from '../../../core/index.js';
+import type { FileSystemPort, CacheKeyContext } from '../../../core/index.js';
 import type { ComponentGraphLookup } from './component-node.js';
 import type { TaskInputs } from './task.js';
 

@@ -18,6 +18,7 @@ import {
   getStaticPropertyName,
   isMemberExpressionLike,
   unwrapNode,
+  asAstNode,
 } from '../../../inspection/ast-navigation.js';
 import {
   findObservableSourceCall,
@@ -155,7 +156,7 @@ export const rxjsNoSubscribeInComponentRule: RuleDefinition<
         }
         if (!isComponentFile) return;
 
-        const astNode = node as unknown as AstNode;
+        const astNode = asAstNode(node);
         if (!isSubscribeCall(astNode) || isFireAndForget(astNode)) return;
 
         const callee = unwrapNode(astNode.callee);

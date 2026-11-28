@@ -19,6 +19,7 @@ import {
   getStaticPropertyName,
   isMemberExpressionLike,
   unwrapNode,
+  asAstNode,
 } from '../../../inspection/ast-navigation.js';
 import {
   getClassBody,
@@ -236,7 +237,7 @@ export const rxjsAvoidSubjectRule: RuleDefinition<
         const angularTypes = typeInfo?.angularTypes;
         if (!typeChecker || !angularTypes) return;
 
-        const classBody = getClassBody(streamNode.node as unknown as AstNode);
+        const classBody = getClassBody(asAstNode(streamNode.node));
         if (classBody.length === 0) return;
 
         const teardownSubjects = collectTeardownSubjects(classBody);

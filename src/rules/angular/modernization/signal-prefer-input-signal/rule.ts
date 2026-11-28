@@ -13,6 +13,7 @@ import {
 import {
   getNodeStart,
   unwrapNode,
+  asAstNode,
 } from '../../../inspection/ast-navigation.js';
 import { getClassBody } from '../../../inspection/class-members.js';
 import type { AstNode } from '../../../models/index.js';
@@ -79,7 +80,7 @@ export const signalPreferInputSignalRule: RuleDefinition<
         }
 
         const classBody = getClassBody(
-          classNodeWrapper.node as unknown as AstNode
+          asAstNode(classNodeWrapper.node)
         );
         const isStandalone =
           projectInfo?.projectContext?.standaloneComponents?.has(

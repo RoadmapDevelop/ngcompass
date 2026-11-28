@@ -10,7 +10,7 @@ import {
   requireCapability,
   type RuleDefinition,
 } from '../../../../core/index.js';
-import { childNodes, unwrapNode } from '../../../inspection/ast-navigation.js';
+import { asAstNode, childNodes, unwrapNode } from '../../../inspection/ast-navigation.js';
 import type { AstNode, MaybeAstNode } from '../../../models/index.js';
 
 const RULE_ID = 'template-no-object-literal-binding';
@@ -65,7 +65,7 @@ export const templateNoObjectLiteralBindingRule: RuleDefinition<
     return {
       streamType: 'TemplateExpression',
       onNode(node: TemplateExpressionNode): void {
-        if (!hasObjectLiteral(node.expression as unknown as AstNode)) return;
+        if (!hasObjectLiteral(asAstNode(node.expression))) return;
         const { line, column } = source.locator.location(node.sourceSpan.start);
         context.report({
           message:

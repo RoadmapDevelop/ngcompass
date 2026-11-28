@@ -16,6 +16,7 @@ import {
   getNodeStart,
   isMemberExpressionLike,
   unwrapNode,
+  asAstNode,
 } from '../../../inspection/ast-navigation.js';
 import {
   findObservableSourceCall,
@@ -28,7 +29,6 @@ import {
   isAngularComponentOrDirectiveSource,
   resolveSourceFile,
 } from '../../../inspection/type-resolution.js';
-import type { AstNode } from '../../../models/index.js';
 
 const RULE_ID = 'rxjs-require-takeUntilDestroyed';
 
@@ -97,7 +97,7 @@ export const rxjsRequireTakeUntilDestroyedRule: RuleDefinition<
         }
         if (!isComponentFile) return;
 
-        const astNode = node as unknown as AstNode;
+        const astNode = asAstNode(node);
         if (!isSubscribeCall(astNode)) return;
 
         const callee = unwrapNode(astNode.callee);

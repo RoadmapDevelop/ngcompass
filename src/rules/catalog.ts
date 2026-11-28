@@ -1,7 +1,7 @@
 /**
  * @fileoverview Declarative built-in rule catalog and metadata-derived guidance maps.
  */
-import type { RuleDefinition } from '../core/index.js';
+import { eraseRuleDefinition, type RuleDefinition } from '../core/index.js';
 import { RuleRegistry } from './registry/rule-registry.js';
 import {
   angularCorrectnessRules,
@@ -28,7 +28,7 @@ export { sharedRules, angularRules };
 export const builtinRules: readonly RuleDefinition<unknown, unknown>[] =
   Object.freeze([
     ...angularCorrectnessRules.slice(0, 2),
-    rxjsNoNestedSubscribeRule as unknown as RuleDefinition<unknown, unknown>,
+    eraseRuleDefinition(rxjsNoNestedSubscribeRule),
     ...angularCorrectnessRules.slice(2),
     ...angularPerformanceRules,
     ...angularSecurityRules,
@@ -36,7 +36,7 @@ export const builtinRules: readonly RuleDefinition<unknown, unknown>[] =
     ...angularReactivityRules,
     ...angularModernizationRules,
     ...angularTemplateRules,
-    specNoFocusedTestRule as unknown as RuleDefinition<unknown, unknown>,
+    eraseRuleDefinition(specNoFocusedTestRule),
     ...angularTestingRules,
   ]);
 

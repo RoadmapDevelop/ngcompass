@@ -1,12 +1,12 @@
-import type { CacheContext } from '../../../core/index.js';
 import {
+  type CacheContext,
   CACHE_VERSION,
   PACKAGE_VERSION,
   debug,
   time,
   timeEnd,
+  type ConfigValidationResult,
 } from '../../../core/index.js';
-import type { ConfigValidationResult } from '../../../core/index.js';
 
 import * as path from 'node:path';
 

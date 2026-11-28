@@ -4,9 +4,8 @@ import process from 'node:process';
 import { Command } from 'commander';
 import pc from 'picocolors';
 import type { FileUnitGraph, UnitLane } from '../../core/index.js';
-import { computeFileUnit } from '../../application/index.js';
+import { computeFileUnit, exitWithError } from '../../application/index.js';
 import { getReporter, renderUnitDiagram, type Reporter } from '../../reporters/index.js';
-import { exitWithError } from '../../application/index.js';
 
 const DEFAULT_BASE_NAME = 'ngcompass-visualize';
 const CONSOLE_BOX_LIMIT = 12;

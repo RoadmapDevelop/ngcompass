@@ -14,6 +14,7 @@ import {
   getStaticPropertyName,
   isMemberExpressionLike,
   unwrapNode,
+  asAstNode,
 } from '../../../inspection/ast-navigation.js';
 import type { AstNode } from '../../../models/index.js';
 
@@ -165,7 +166,7 @@ export const rxjsNoNestedSubscribeRule: RuleDefinition<
     return {
       streamType: 'CallExpression',
       onNode(node: CallExpression): void {
-        const astNode = node as unknown as AstNode;
+        const astNode = asAstNode(node);
         if (!isSubscribeCallNode(astNode)) return;
 
         const handlers = getSubscribeHandlers(astNode);

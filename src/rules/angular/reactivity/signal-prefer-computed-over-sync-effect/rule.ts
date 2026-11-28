@@ -16,13 +16,13 @@ import {
 import {
   getNodeStart,
   isCalleeNamed,
+  asAstNode,
 } from '../../../inspection/ast-navigation.js';
 import {
   findTsCallAtPosition,
   isTypeScriptLibSymbol,
   resolveSourceFile,
 } from '../../../inspection/type-resolution.js';
-import type { AstNode } from '../../../models/index.js';
 
 const RULE_ID = 'signal-prefer-computed-over-sync-effect';
 
@@ -242,7 +242,7 @@ export const signalPreferComputedRule: RuleDefinition<
     return {
       streamType: 'CallExpression',
       onNode(node: CallExpression): void {
-        const call = node as unknown as AstNode;
+        const call = asAstNode(node);
         if (!isCalleeNamed(call.callee, 'effect')) return;
 
         const typeChecker = typeInfo?.typeChecker;

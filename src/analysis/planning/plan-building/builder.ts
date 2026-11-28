@@ -1,10 +1,6 @@
 import { initDefaultHasher as initHasher } from '../task-identity/default-hasher.js';
-import { createMemoryFileSystemPort } from '../../../core/index.js';
-/**
- * @fileoverview Thin execution plan builder coordinating cache lookup,
- * component-graph discovery, task building, and index generation (ARC-23).
- */
 import {
+  createMemoryFileSystemPort,
   debug,
   Err,
   InfrastructureErrorCollector,
@@ -14,6 +10,10 @@ import {
   type ResolvedRule,
   type Result,
 } from '../../../core/index.js';
+/**
+ * @fileoverview Thin execution plan builder coordinating cache lookup,
+ * component-graph discovery, task building, and index generation (ARC-23).
+ */
 import { buildIndexes } from '../incremental-analysis/indexes.js';
 import type {
   ExecutionPlanOptions,

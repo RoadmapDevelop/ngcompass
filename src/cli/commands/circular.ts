@@ -9,11 +9,10 @@ import {
   collectNeighborhood,
   scopeGraphToNodes,
   filterCyclesByNeighborhood,
-} from '../../application/index.js';
-import { Spinner } from '../../application/index.js';
-import { exitWithError } from '../../application/index.js';
-import { loadConfigurationStep, discoverFilesStep } from '../../application/index.js';
-import {
+  Spinner,
+  exitWithError,
+  loadConfigurationStep,
+  discoverFilesStep,
   DEFAULT_CIRCULAR_DEPTH,
   emitCircularConsoleReport,
   emitCircularJsonExport,

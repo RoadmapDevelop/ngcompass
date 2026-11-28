@@ -1,4 +1,7 @@
-import type { RuleDefinition } from '../../../core/index.js';
+import {
+  eraseRuleDefinition,
+  type RuleDefinition,
+} from '../../../core/index.js';
 import { rxjsNoSubscribeInComponentRule } from './rxjs-no-subscribe-in-component/index.js';
 import { rxjsRequireTakeUntilDestroyedRule } from './rxjs-require-take-until-destroyed/index.js';
 import { rxjsAvoidSubjectRule } from './rxjs-avoid-subject-as-event-bus/index.js';
@@ -21,17 +24,11 @@ export const angularReactivityRules: readonly RuleDefinition<
   unknown,
   unknown
 >[] = Object.freeze([
-  rxjsNoSubscribeInComponentRule as unknown as RuleDefinition<unknown, unknown>,
-  rxjsRequireTakeUntilDestroyedRule as unknown as RuleDefinition<
-    unknown,
-    unknown
-  >,
-  rxjsAvoidSubjectRule as unknown as RuleDefinition<unknown, unknown>,
-  rxjsPreferToSignalRule as unknown as RuleDefinition<unknown, unknown>,
-  toSignalRequireInitialValueRule as unknown as RuleDefinition<
-    unknown,
-    unknown
-  >,
-  signalPreferComputedRule as unknown as RuleDefinition<unknown, unknown>,
-  signalAvoidUntrackedRule as unknown as RuleDefinition<unknown, unknown>,
+  eraseRuleDefinition(rxjsNoSubscribeInComponentRule),
+  eraseRuleDefinition(rxjsRequireTakeUntilDestroyedRule),
+  eraseRuleDefinition(rxjsAvoidSubjectRule),
+  eraseRuleDefinition(rxjsPreferToSignalRule),
+  eraseRuleDefinition(toSignalRequireInitialValueRule),
+  eraseRuleDefinition(signalPreferComputedRule),
+  eraseRuleDefinition(signalAvoidUntrackedRule),
 ]);

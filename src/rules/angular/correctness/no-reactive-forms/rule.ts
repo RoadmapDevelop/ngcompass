@@ -8,8 +8,7 @@ import {
   requireCapability,
   type RuleDefinition,
 } from '../../../../core/index.js';
-import { getNodeStart, unwrapNode } from '../../../inspection/ast-navigation.js';
-import type { AstNode } from '../../../models/index.js';
+import { asAstNode, getNodeStart, unwrapNode } from '../../../inspection/ast-navigation.js';
 
 const RULE_ID = 'no-reactive-forms';
 
@@ -57,7 +56,7 @@ export const noReactiveFormsRule: RuleDefinition<
     return {
       streamType: 'NewExpression',
       onNode(node: NewExpression): void {
-        const astNode = node as unknown as AstNode;
+        const astNode = asAstNode(node);
         const callee = unwrapNode(astNode.callee);
         if (!callee || callee.type !== 'Identifier') return;
 

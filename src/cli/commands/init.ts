@@ -1,8 +1,11 @@
 import { Command } from 'commander';
 import { getConfigReporter } from '../../reporters/index.js';
 import { CacheContext } from '../../infrastructure/index.js';
-import { initConfig } from '../../application/index.js';
-import { exitWithError, printError } from '../../application/index.js';
+import {
+  initConfig,
+  exitWithError,
+  printError,
+} from '../../application/index.js';
 
 interface InitOptions {
   readonly cwd: string;

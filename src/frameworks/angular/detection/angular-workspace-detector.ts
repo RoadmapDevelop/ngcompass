@@ -67,6 +67,33 @@ async function detectAngularVersion(
   }
 }
 
+function buildDetectedProject(params: {
+  readonly projectId: string;
+  readonly root: string;
+  readonly sourceRoot: string;
+  readonly angularVersion?: string;
+  readonly hashNamespace: 'angular' | 'angular-nx';
+  readonly serializedConfig: string;
+  readonly projectType?: string;
+}): DetectedProject {
+  return {
+    projectId: params.projectId,
+    adapterId: 'angular',
+    root: params.root,
+    sourceRoot: params.sourceRoot,
+    ...(params.angularVersion ? { version: params.angularVersion } : {}),
+    configHash: hashProjectConfig([
+      params.hashNamespace,
+      params.projectId,
+      params.root,
+      params.sourceRoot,
+      params.angularVersion ?? '',
+      params.serializedConfig,
+    ]),
+    tags: params.projectType ? [params.projectType] : [],
+  };
+}
+
 async function detectFromAngularJson(
   workspace: Workspace,
   angularVersion?: string
@@ -91,23 +118,15 @@ async function detectFromAngularJson(
     const sourceRoot = normalizeRelativeRoot(
       cfg.sourceRoot ?? (root ? `${root}/src` : 'src')
     );
-    const tags = cfg.projectType ? [cfg.projectType] : [];
-    return {
+    return buildDetectedProject({
       projectId,
-      adapterId: 'angular',
       root,
       sourceRoot,
-      ...(angularVersion ? { version: angularVersion } : {}),
-      configHash: hashProjectConfig([
-        'angular',
-        projectId,
-        root,
-        sourceRoot,
-        angularVersion ?? '',
-        JSON.stringify(cfg),
-      ]),
-      tags,
-    };
+      angularVersion,
+      hashNamespace: 'angular',
+      serializedConfig: JSON.stringify(cfg),
+      projectType: cfg.projectType,
+    });
   });
 }
 
@@ -132,22 +151,17 @@ async function detectFromNxProjectFiles(
       const sourceRoot = normalizeRelativeRoot(
         cfg.sourceRoot ?? (root ? `${root}/src` : 'src')
       );
-      projects.push({
-        projectId,
-        adapterId: 'angular',
-        root,
-        sourceRoot,
-        ...(angularVersion ? { version: angularVersion } : {}),
-        configHash: hashProjectConfig([
-          'angular-nx',
+      projects.push(
+        buildDetectedProject({
           projectId,
           root,
           sourceRoot,
-          angularVersion ?? '',
-          raw,
-        ]),
-        tags: cfg.projectType ? [cfg.projectType] : [],
-      });
+          angularVersion,
+          hashNamespace: 'angular-nx',
+          serializedConfig: raw,
+          projectType: cfg.projectType,
+        })
+      );
     } catch {
       continue;
     }

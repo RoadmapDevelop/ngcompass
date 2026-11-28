@@ -1,6 +1,6 @@
-import { createMemoryFileSystemPort, createMemoryGitPort } from '../../../core/index.js';
-import path from 'node:path';
 import {
+  createMemoryFileSystemPort,
+  createMemoryGitPort,
   debug,
   Err,
   Ok,
@@ -10,6 +10,7 @@ import {
   type GitPort,
   type Result,
 } from '../../../core/index.js';
+import path from 'node:path';
 import { applyFilters, filterByGlob } from '../filters.js';
 import { normalizeOptions } from '../normalize.js';
 import { calculateStats } from '../stats.js';

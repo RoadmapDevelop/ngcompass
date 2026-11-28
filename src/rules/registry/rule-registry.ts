@@ -1,9 +1,10 @@
-import type {
-  RuleAstRequirements,
-  RuleDefinition,
-  RuleListEntry,
-  RuleMetadata,
-  RuleRegistryEntry,
+import {
+  eraseRuleDefinition,
+  type RuleAstRequirements,
+  type RuleDefinition,
+  type RuleListEntry,
+  type RuleMetadata,
+  type RuleRegistryEntry,
 } from '../../core/index.js';
 import type { RegisterOptions, RulePlugin } from '../models/index.js';
 
@@ -91,7 +92,7 @@ export class RuleRegistry {
   ): void {
     this.assertNotDuplicate(definition.id, opts);
     this._handlers.delete(definition.id);
-    const typed = definition as unknown as RuleDefinition<unknown, unknown>;
+    const typed = eraseRuleDefinition(definition);
     this._definitions.set(definition.id, typed);
     this._meta.set(definition.id, definitionToRuleMetadata(typed));
   }

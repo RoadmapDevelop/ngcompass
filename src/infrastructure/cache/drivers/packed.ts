@@ -4,7 +4,7 @@ import v8 from 'node:v8';
 import zlib from 'node:zlib';
 import { promisify } from 'node:util';
 import writeFileAtomic from 'write-file-atomic';
-import type { AsyncDriver, DriverStats } from '../../../core/index.js';
+import { debug, type AsyncDriver, type DriverStats } from '../../../core/index.js';
 
 const PACK_SUFFIX = '.pack';
 const CACHE_GZIP_LEVEL = zlib.constants.Z_DEFAULT_COMPRESSION;
@@ -28,7 +28,17 @@ export const createPackedFileDriver = <T>(config: {
       const buf = await fs.readFile(filePath);
       const restored = v8.deserialize(await gunzip(buf)) as Map<string, T>;
       for (const [k, v] of restored) map.set(k, v);
-    } catch {}
+    } catch (err) {
+      const code =
+        err && typeof err === 'object' && 'code' in err ? err.code : undefined;
+      if (code !== 'ENOENT') {
+        const message = err instanceof Error ? err.message : String(err);
+        debug(
+          'cache',
+          `Ignoring unreadable packed cache ${filePath}: ${message}`
+        );
+      }
+    }
   };
 
   const save = async (): Promise<void> => {
@@ -66,7 +76,9 @@ export const createPackedFileDriver = <T>(config: {
       loaded = true;
       try {
         await fs.unlink(filePath);
-      } catch {}
+      } catch {
+        // Ignore ENOENT when clearing an uninitialized pack file.
+      }
     },
 
     getStats: async (): Promise<DriverStats> => {
@@ -75,7 +87,9 @@ export const createPackedFileDriver = <T>(config: {
       try {
         const stat = await fs.stat(filePath);
         size = stat.size;
-      } catch {}
+      } catch {
+        // Pack file does not exist yet; report zero bytes.
+      }
       return { entries: map.size, size };
     },
 

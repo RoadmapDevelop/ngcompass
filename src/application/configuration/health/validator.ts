@@ -1,6 +1,9 @@
 import { defu } from 'defu';
-import type { AstCache } from '../../../core/index.js';
-import type { ConfigIssue, ConfigValidationResult } from '../../../core/index.js';
+import type {
+  AstCache,
+  ConfigIssue,
+  ConfigValidationResult,
+} from '../../../core/index.js';
 
 import { AnalyzerConfigSchema, type ValidatedConfig } from '../validation/schema.js';
 import {

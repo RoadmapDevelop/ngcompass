@@ -1,10 +1,11 @@
-import type { AstCache } from '../../../core/index.js';
 import {
+  type AstCache,
   CACHE_VERSION,
   generateLocationMap,
   parseSourceFile,
+  type ConfigIssue,
+  type LocationMap,
 } from '../../../core/index.js';
-import type { ConfigIssue, LocationMap } from '../../../core/index.js';
 import { sha1Hex } from '../hashing.js';
 import type { WritableIssue } from '../models/index.js';
 

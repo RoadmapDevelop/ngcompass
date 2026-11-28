@@ -2,9 +2,12 @@ import v8 from 'node:v8';
 import zlib from 'node:zlib';
 import { promisify } from 'node:util';
 import cacache from 'cacache';
-import { debug } from '../../../core/index.js';
+import {
+  debug,
+  type AsyncDriver,
+  type DiskDriverConfig,
+} from '../../../core/index.js';
 import { getDirectoryStats } from '../filesystem.js';
-import type { AsyncDriver, DiskDriverConfig } from '../../../core/index.js';
 
 const CACHE_GZIP_LEVEL = zlib.constants.Z_DEFAULT_COMPRESSION;
 
@@ -50,7 +53,9 @@ export const createDiskDriver = <T>(
         debug('cache', `Dropping unreadable entry ${key}: ${message}`);
         try {
           await cacache.rm.entry(cachePath, key);
-        } catch {}
+        } catch {
+          // Best-effort removal of corrupted entry.
+        }
         return undefined;
       }
     },

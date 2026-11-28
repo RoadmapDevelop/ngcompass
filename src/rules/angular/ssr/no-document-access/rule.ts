@@ -18,6 +18,7 @@ import {
   isCalleeNamed,
   isMemberExpressionLike,
   unwrapNode,
+  asAstNode,
 } from '../../../inspection/ast-navigation.js';
 import { getClassBody } from '../../../inspection/class-members.js';
 import {
@@ -196,7 +197,7 @@ export const noDocumentAccessRule: RuleDefinition<
     return {
       streamType: 'AnyAngularClass',
       onNode(streamNode: AnyAngularClassNode): void {
-        const classBody = getClassBody(streamNode.node as unknown as AstNode);
+        const classBody = getClassBody(asAstNode(streamNode.node));
         if (classBody.length === 0) return;
         if (!typeInfo?.typeChecker) return;
 

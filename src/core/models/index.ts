@@ -4,6 +4,7 @@ export type * from './baseline.js';
 export type * from './angular-type-index.js';
 export type * from './angular-version.js';
 export type * from './config-health.js';
+export type * from './import-graph.js';
 export type * from './infrastructure-error.js';
 export type * from './log.js';
 export type * from './plugin.js';

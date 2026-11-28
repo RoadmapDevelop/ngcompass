@@ -2,8 +2,11 @@ import process from 'node:process';
 import { Command } from 'commander';
 import { getConfigReporter } from '../../reporters/index.js';
 import { CacheContext } from '../../infrastructure/index.js';
-import { validateConfig } from '../../application/index.js';
-import { exitWithError, printError } from '../../application/index.js';
+import {
+  validateConfig,
+  exitWithError,
+  printError,
+} from '../../application/index.js';
 
 interface ConfigHealthOptions {
   readonly profile?: string;

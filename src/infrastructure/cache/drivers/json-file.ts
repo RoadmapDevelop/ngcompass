@@ -110,7 +110,9 @@ export const createJsonFileDriver = <T>(
       cache = new Map();
       try {
         await fs.unlink(filePath);
-      } catch {}
+      } catch {
+        // Ignore ENOENT when clearing a file that was never persisted.
+      }
     },
     getStats: async (): Promise<DriverStats> => {
       await load();

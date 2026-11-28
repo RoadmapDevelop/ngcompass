@@ -1,5 +1,5 @@
 /**
- * @fileoverview Framework-neutral, scope-aware ArtifactMaterializer (ARC-12 / ARC-22).
+ * @fileoverview Framework-neutral, scope-aware ArtifactMaterializer.
  *
  * Delegates lazy materialization, in-flight deduplication, dependency tracking,
  * and session disposal to AnalysisArtifactStore while preserving the

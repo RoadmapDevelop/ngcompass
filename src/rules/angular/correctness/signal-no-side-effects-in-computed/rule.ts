@@ -13,12 +13,11 @@ import {
   type AngularTypeIndex,
   type RuleDefinition,
 } from '../../../../core/index.js';
-import { getNodeStart, isCalleeNamed } from '../../../inspection/ast-navigation.js';
+import { asAstNode, getNodeStart, isCalleeNamed } from '../../../inspection/ast-navigation.js';
 import {
   findTsCallAtPosition,
   resolveSourceFile,
 } from '../../../inspection/type-resolution.js';
-import type { AstNode } from '../../../models/index.js';
 
 const RULE_ID = 'signal-no-side-effects-in-computed';
 const SIGNAL_WRITE_METHODS: ReadonlySet<string> = new Set([
@@ -183,7 +182,7 @@ export const signalNoSideEffectsInComputedRule: RuleDefinition<
     return {
       streamType: 'CallExpression',
       onNode(node: CallExpression): void {
-        const call = node as unknown as AstNode;
+        const call = asAstNode(node);
         if (!isCalleeNamed(call.callee, 'computed')) return;
         if (!typeInfo?.typeChecker || !typeInfo.angularTypes) return;
 

@@ -17,7 +17,7 @@ import {
   isDomLibSymbol,
   resolveSourceFile,
 } from '../../../inspection/type-resolution.js';
-import type { AstNode } from '../../../models/index.js';
+import { asAstNode } from '../../../inspection/ast-navigation.js';
 
 const RULE_ID = 'prefer-after-render-over-after-view-init';
 const LIFECYCLE_HOOKS: ReadonlySet<string> = new Set([
@@ -124,7 +124,7 @@ export const preferAfterRenderOverAfterViewInitRule: RuleDefinition<
           cachedSourceFile = resolveSourceFile(source, tsAst);
         }
         const tsClass = findTsClassAtOxcNode(
-          streamNode.node as unknown as AstNode,
+          asAstNode(streamNode.node),
           cachedSourceFile
         );
         if (!tsClass) return;

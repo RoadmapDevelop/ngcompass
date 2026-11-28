@@ -8,13 +8,12 @@ import {
   requireCapability,
   type RuleDefinition,
 } from '../../../core/index.js';
-import { getNodeStart } from '../../inspection/ast-navigation.js';
+import { asAstNode, getNodeStart } from '../../inspection/ast-navigation.js';
 import {
   getClassBody,
   getMethodName,
   isMethodDefinition,
 } from '../../inspection/class-members.js';
-import type { AstNode } from '../../models/index.js';
 
 export interface LifecycleHookRuleConfig {
   readonly id: string;
@@ -59,7 +58,7 @@ export function defineLifecycleHookRule(
           }
 
           const classBody = getClassBody(
-            classNodeWrapper.node as unknown as AstNode
+            asAstNode(classNodeWrapper.node)
           );
           for (const member of classBody) {
             if (!isMethodDefinition(member)) continue;

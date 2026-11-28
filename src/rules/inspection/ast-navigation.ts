@@ -3,6 +3,14 @@
  */
 import type { AstNode } from '../models/index.js';
 
+/**
+ * Bridges strongly typed parser AST nodes (e.g. Oxc/ESTree nodes) into the
+ * structural AstNode view used by pure rule-inspection helpers.
+ */
+export function asAstNode(node: object): AstNode {
+  return node as AstNode;
+}
+
 const SKIP_CHILD_KEYS: ReadonlySet<string> = new Set([
   'parent',
   'span',

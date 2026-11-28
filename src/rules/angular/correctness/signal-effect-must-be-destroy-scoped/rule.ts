@@ -13,6 +13,7 @@ import {
   getStaticPropertyName,
   isMemberExpressionLike,
   unwrapNode,
+  asAstNode,
 } from '../../../inspection/ast-navigation.js';
 import {
   getClassBody,
@@ -108,7 +109,7 @@ export const signalEffectDestroyScopedRule: RuleDefinition<
     return {
       streamType: 'AnyAngularClass',
       onNode(classNodeWrapper: AnyAngularClassNode): void {
-        const classNode = classNodeWrapper.node as unknown as AstNode;
+        const classNode = asAstNode(classNodeWrapper.node);
         const classBody = getClassBody(classNode);
         if (classBody.length === 0) return;
 

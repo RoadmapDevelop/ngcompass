@@ -1,8 +1,7 @@
 import pc from 'picocolors';
 import type { CacheInfo } from '../../core/index.js';
-import type { CacheReporter } from '../models/index.js';
+import type { CacheReporter, ReporterOutput } from '../models/index.js';
 import { processOutput } from '../formatting/output.js';
-import type { ReporterOutput } from '../models/index.js';
 
 const CACHE_META: Record<
   'ast' | 'config' | 'results',

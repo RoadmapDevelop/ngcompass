@@ -1,4 +1,7 @@
-import type { RuleDefinition } from '../../../core/index.js';
+import {
+  eraseRuleDefinition,
+  type RuleDefinition,
+} from '../../../core/index.js';
 import { noDocumentAccessRule } from './no-document-access/index.js';
 import { preferAfterRenderOverAfterViewInitRule } from './prefer-after-render-over-after-view-init/index.js';
 
@@ -7,9 +10,6 @@ export { preferAfterRenderOverAfterViewInitRule } from './prefer-after-render-ov
 
 export const angularSsrRules: readonly RuleDefinition<unknown, unknown>[] =
   Object.freeze([
-    noDocumentAccessRule as unknown as RuleDefinition<unknown, unknown>,
-    preferAfterRenderOverAfterViewInitRule as unknown as RuleDefinition<
-      unknown,
-      unknown
-    >,
+    eraseRuleDefinition(noDocumentAccessRule),
+    eraseRuleDefinition(preferAfterRenderOverAfterViewInitRule),
   ]);

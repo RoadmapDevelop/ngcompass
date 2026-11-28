@@ -1,6 +1,11 @@
-import { createMemoryFileSystemPort, createMemoryGitPort } from '../../../core/index.js';
+import {
+  createMemoryFileSystemPort,
+  createMemoryGitPort,
+  debug,
+  type FileSystemPort,
+  type GitPort,
+} from '../../../core/index.js';
 import path from 'node:path';
-import { debug, type FileSystemPort, type GitPort } from '../../../core/index.js';
 import { describeError } from './error-message.js';
 
 export const isGitRepo = async (

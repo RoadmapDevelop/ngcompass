@@ -14,6 +14,7 @@ import {
   isLiteralNullOrUndefined,
   isLiteralTrue,
   unwrapNode,
+  asAstNode,
 } from '../../../inspection/ast-navigation.js';
 import type { AstNode } from '../../../models/index.js';
 
@@ -65,7 +66,7 @@ export const toSignalRequireInitialValueRule: RuleDefinition<
     return {
       streamType: 'CallExpression',
       onNode(node: CallExpression): void {
-        const astNode = node as unknown as AstNode;
+        const astNode = asAstNode(node);
         if (!isCalleeNamed(astNode.callee, 'toSignal')) return;
 
         const args = Array.isArray(astNode.arguments) ? astNode.arguments : [];

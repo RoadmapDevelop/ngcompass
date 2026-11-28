@@ -23,8 +23,8 @@ import type {
   FileCacheEntry,
   FileMeta,
   SourceEntry,
+  ConfigValidationResult,
 } from '../../../core/index.js';
-import type { ConfigValidationResult } from '../../../core/index.js';
 
 const AST_L1_MAX_ENTRIES = 200;
 
@@ -73,62 +73,122 @@ const resolveDiskRoot = (config: CacheConfig): string => {
   return path.resolve(process.cwd(), 'node_modules', '.cache', 'ngcompass');
 };
 
-export const createCacheContext = (config: CacheConfig = {}): CacheContext => {
+const createCacheDrivers = (config: CacheConfig) => {
   const useMemoryOnly = !config.disk?.path;
   const diskRoot = useMemoryOnly ? MEMORY_LOCATION : resolveDiskRoot(config);
-  const cacheLocation = useMemoryOnly ? MEMORY_LOCATION : diskRoot;
   const diskTtl = config.disk?.ttl;
   const memTtl = config.memory?.ttl;
   const memMax = config.memory?.maxItems;
 
-  const sourceDriver = createMemoryDriver<SourceEntry>({ maxItems: memMax });
-  const astL1 = createMemoryDriver<AstEntry>({ maxItems: AST_L1_MAX_ENTRIES });
+  return {
+    cacheLocation: useMemoryOnly ? MEMORY_LOCATION : diskRoot,
+    sourceDriver: createMemoryDriver<SourceEntry>({ maxItems: memMax }),
+    astL1: createMemoryDriver<AstEntry>({ maxItems: AST_L1_MAX_ENTRIES }),
+    astL2: useMemoryOnly
+      ? createAsyncMemoryDriver<AstEntry>(memMax, memTtl)
+      : createDiskDriver<AstEntry>({
+          path: path.join(diskRoot, SUBDIR.ast),
+          ttl: diskTtl,
+        }),
+    resultDriver: useMemoryOnly
+      ? createAsyncMemoryDriver<unknown>(memMax, memTtl)
+      : createPackedFileDriver<unknown>({
+          path: path.join(diskRoot, SUBDIR.results),
+        }),
+    configDriver: useMemoryOnly
+      ? createAsyncMemoryDriver<ConfigValidationResult>(memMax, memTtl)
+      : createAtomicDriver<ConfigValidationResult>({
+          path: path.join(diskRoot, SUBDIR.config),
+        }),
+    metaDriver: useMemoryOnly
+      ? createAsyncMemoryDriver<FileMeta>(memMax, memTtl)
+      : createJsonFileDriver<FileMeta>({
+          path: path.join(diskRoot, SUBDIR.meta),
+        }),
+    planDriver: useMemoryOnly
+      ? createAsyncMemoryDriver<unknown>(memMax, memTtl)
+      : createDiskDriver<unknown>({
+          path: path.join(diskRoot, SUBDIR.plans),
+          ttl: diskTtl,
+        }),
+    fileDriver: useMemoryOnly
+      ? createAsyncMemoryDriver<FileCacheEntry>(memMax, memTtl)
+      : createDiskDriver<FileCacheEntry>({
+          path: path.join(diskRoot, SUBDIR.files),
+          ttl: diskTtl,
+        }),
+    analysisDriver: useMemoryOnly
+      ? createAsyncMemoryDriver<unknown>(memMax, memTtl)
+      : createDiskDriver<unknown>({
+          path: path.join(diskRoot, SUBDIR.analysis),
+          ttl: diskTtl,
+        }),
+  };
+};
 
-  const astL2 = useMemoryOnly
-    ? createAsyncMemoryDriver<AstEntry>(memMax, memTtl)
-    : createDiskDriver<AstEntry>({
-        path: path.join(diskRoot, SUBDIR.ast),
-        ttl: diskTtl,
-      });
+type CacheDrivers = ReturnType<typeof createCacheDrivers>;
 
-  const resultDriver = useMemoryOnly
-    ? createAsyncMemoryDriver<unknown>(memMax, memTtl)
-    : createPackedFileDriver<unknown>({
-        path: path.join(diskRoot, SUBDIR.results),
-      });
+const collectCacheInfo = async (drivers: CacheDrivers) => {
+  const astL1Stats = drivers.astL1.getStats();
+  const [
+    astL2Stats,
+    configStats,
+    resultStats,
+    metaStats,
+    planStats,
+    fileStats,
+    analysisStats,
+  ] = await Promise.all([
+    drivers.astL2.getStats(),
+    drivers.configDriver.getStats(),
+    drivers.resultDriver.getStats(),
+    drivers.metaDriver.getStats(),
+    drivers.planDriver.getStats(),
+    drivers.fileDriver.getStats(),
+    drivers.analysisDriver.getStats(),
+  ]);
 
-  const configDriver = useMemoryOnly
-    ? createAsyncMemoryDriver<ConfigValidationResult>(memMax, memTtl)
-    : createAtomicDriver<ConfigValidationResult>({
-        path: path.join(diskRoot, SUBDIR.config),
-      });
+  const totalSize =
+    astL1Stats.size +
+    astL2Stats.size +
+    configStats.size +
+    resultStats.size +
+    metaStats.size +
+    planStats.size +
+    fileStats.size +
+    analysisStats.size;
 
-  const metaDriver = useMemoryOnly
-    ? createAsyncMemoryDriver<FileMeta>(memMax, memTtl)
-    : createJsonFileDriver<FileMeta>({
-        path: path.join(diskRoot, SUBDIR.meta),
-      });
+  return {
+    ast: {
+      l1: {
+        entries: astL1Stats.entries,
+        maxEntries: AST_L1_MAX_ENTRIES,
+        size: astL1Stats.size,
+      },
+      l2: { entries: astL2Stats.entries, size: astL2Stats.size },
+    },
+    config: { entries: configStats.entries, size: configStats.size },
+    results: { entries: resultStats.entries, size: resultStats.size },
+    totalSize,
+    location: drivers.cacheLocation,
+    version: CACHE_VERSION,
+  };
+};
 
-  const planDriver = useMemoryOnly
-    ? createAsyncMemoryDriver<unknown>(memMax, memTtl)
-    : createDiskDriver<unknown>({
-        path: path.join(diskRoot, SUBDIR.plans),
-        ttl: diskTtl,
-      });
-
-  const fileDriver = useMemoryOnly
-    ? createAsyncMemoryDriver<FileCacheEntry>(memMax, memTtl)
-    : createDiskDriver<FileCacheEntry>({
-        path: path.join(diskRoot, SUBDIR.files),
-        ttl: diskTtl,
-      });
-
-  const analysisDriver = useMemoryOnly
-    ? createAsyncMemoryDriver<unknown>(memMax, memTtl)
-    : createDiskDriver<unknown>({
-        path: path.join(diskRoot, SUBDIR.analysis),
-        ttl: diskTtl,
-      });
+export const createCacheContext = (config: CacheConfig = {}): CacheContext => {
+  const drivers = createCacheDrivers(config);
+  const {
+    cacheLocation,
+    sourceDriver,
+    astL1,
+    astL2,
+    resultDriver,
+    configDriver,
+    metaDriver,
+    planDriver,
+    fileDriver,
+    analysisDriver,
+  } = drivers;
 
   const sources = createSourceCache(sourceDriver);
   const asts = createAstCache(astL1, astL2);
@@ -193,51 +253,6 @@ export const createCacheContext = (config: CacheConfig = {}): CacheContext => {
       await Promise.all([results.flush(), analysis.flush(), metas.flush()]);
     },
     getCachePath: () => cacheLocation,
-    getInfo: async () => {
-      const astL1Stats = astL1.getStats();
-      const [
-        astL2Stats,
-        configStats,
-        resultStats,
-        metaStats,
-        planStats,
-        fileStats,
-        analysisStats,
-      ] = await Promise.all([
-        astL2.getStats(),
-        configDriver.getStats(),
-        resultDriver.getStats(),
-        metaDriver.getStats(),
-        planDriver.getStats(),
-        fileDriver.getStats(),
-        analysisDriver.getStats(),
-      ]);
-
-      const totalSize =
-        astL1Stats.size +
-        astL2Stats.size +
-        configStats.size +
-        resultStats.size +
-        metaStats.size +
-        planStats.size +
-        fileStats.size +
-        analysisStats.size;
-
-      return {
-        ast: {
-          l1: {
-            entries: astL1Stats.entries,
-            maxEntries: AST_L1_MAX_ENTRIES,
-            size: astL1Stats.size,
-          },
-          l2: { entries: astL2Stats.entries, size: astL2Stats.size },
-        },
-        config: { entries: configStats.entries, size: configStats.size },
-        results: { entries: resultStats.entries, size: resultStats.size },
-        totalSize,
-        location: cacheLocation,
-        version: CACHE_VERSION,
-      };
-    },
+    getInfo: () => collectCacheInfo(drivers),
   };
 };

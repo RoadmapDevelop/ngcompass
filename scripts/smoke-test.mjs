@@ -499,7 +499,7 @@ const tests = [
         if (!Array.isArray(parsed.results))
           return `JSON output missing 'results' array`;
         return null;
-      } catch (e) {
+      } catch {
         return `stdout is not valid JSON: ${r.stdout.slice(0, 200)}`;
       }
     },
@@ -1443,7 +1443,9 @@ async function runTests() {
   ]) {
     try {
       fs.rmSync(dir, { recursive: true, force: true });
-    } catch {}
+    } catch {
+      // Best-effort temp directory cleanup.
+    }
   }
 
   process.exit(failed > 0 ? 1 : 0);
@@ -1486,7 +1488,9 @@ async function runPackedTarballSmokeTest() {
     }).trim();
     try {
       fs.rmSync(npmCache, { recursive: true, force: true });
-    } catch {}
+    } catch {
+      // Best-effort temporary npm cache cleanup.
+    }
     const tgzName = packOut.split(/\r?\n/).pop()?.trim();
     const tgzPath = path.join(packDir, tgzName);
     if (!tgzName || !fs.existsSync(tgzPath)) {
@@ -1626,7 +1630,9 @@ async function runPackedTarballSmokeTest() {
   } finally {
     try {
       fs.rmSync(tempBase, { recursive: true, force: true });
-    } catch {}
+    } catch {
+      // Best-effort tarball smoke directory cleanup.
+    }
   }
 
   return failures;

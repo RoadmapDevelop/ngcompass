@@ -10,9 +10,9 @@ import type {
   FileSystemPort,
   StyleAst,
   TemplateAst,
+  AnalysisContext,
 } from '../../core/index.js';
 import type { Program } from 'oxc-parser';
-import type { AnalysisContext } from '../../core/index.js';
 
 const CSS_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less']);
 
