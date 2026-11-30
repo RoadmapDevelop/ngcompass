@@ -66,6 +66,7 @@
     "clean": "rimraf dist .turbo tsconfig.tsbuildinfo tsconfig.spec.tsbuildinfo",
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
+    "check:anatomy": "node --import @swc-node/register/esm-register scripts/check-function-anatomy.ts",
     "changeset": "changeset",
     "version-packages": "changeset version",
     "release:beta": "pnpm run build:prod && pnpm run prerelease:check && changeset publish --tag beta && node scripts/promote-to-latest.mjs",

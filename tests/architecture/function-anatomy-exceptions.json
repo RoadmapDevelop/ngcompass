@@ -1,0 +1,3402 @@
+{
+  "thresholds": {
+    "maxLength": 40,
+    "reviewLength": 30,
+    "maxParams": 3,
+    "maxNesting": 2,
+    "maxComplexity": 10
+  },
+  "permanentExceptions": [],
+  "legacyDebt": [
+    {
+      "file": "src/analysis/aggregation/analysis-cache-store.ts",
+      "id": "persistGlobalAnalysisCache",
+      "maxLength": 35,
+      "maxParams": 4,
+      "maxNesting": 2,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-10"
+    },
+    {
+      "file": "src/analysis/aggregation/diagnostic-aggregator.ts",
+      "id": "createDiagnosticAggregator",
+      "maxLength": 43,
+      "maxParams": 0,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-10"
+    },
+    {
+      "file": "src/analysis/aggregation/diagnostic-aggregator.ts",
+      "id": "isRuleResult",
+      "maxLength": 15,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 12,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-10"
+    },
+    {
+      "file": "src/analysis/aggregation/diagnostic-aggregator.ts",
+      "id": "isValidAnalysisResult",
+      "maxLength": 13,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 11,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-10"
+    },
+    {
+      "file": "src/analysis/aggregation/diagnostic-aggregator.ts",
+      "id": "retrieveSkippedResults",
+      "maxLength": 47,
+      "maxParams": 3,
+      "maxNesting": 3,
+      "maxComplexity": 11,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-10"
+    },
+    {
+      "file": "src/analysis/analysis/analysis-session.ts",
+      "id": "createAnalysisSession",
+      "maxLength": 90,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/analysis/artifact-materializer.ts",
+      "id": "createArtifactMaterializer",
+      "maxLength": 42,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/analysis/kernel-runner.ts",
+      "id": "runKernelAnalysis",
+      "maxLength": 118,
+      "maxParams": 1,
+      "maxNesting": 5,
+      "maxComplexity": 15,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/analysis/progress.ts",
+      "id": "buildFileProgress",
+      "maxLength": 27,
+      "maxParams": 5,
+      "maxNesting": 3,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/artifacts/artifact-key.ts",
+      "id": "deriveArtifactContentHash",
+      "maxLength": 22,
+      "maxParams": 4,
+      "maxNesting": 1,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/artifacts/artifact-key.ts",
+      "id": "normalizeArtifactSubject",
+      "maxLength": 31,
+      "maxParams": 2,
+      "maxNesting": 1,
+      "maxComplexity": 12,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/artifacts/artifact-metrics.ts",
+      "id": "createArtifactMetricsCollector",
+      "maxLength": 89,
+      "maxParams": 0,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/artifacts/artifact-metrics.ts",
+      "id": "createArtifactMetricsCollector > snapshot",
+      "maxLength": 42,
+      "maxParams": 0,
+      "maxNesting": 1,
+      "maxComplexity": 2,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/artifacts/artifact-persistence.ts",
+      "id": "buildPersistentArtifactKey",
+      "maxLength": 20,
+      "maxParams": 4,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/artifacts/artifact-persistence.ts",
+      "id": "readPersistedArtifact",
+      "maxLength": 45,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/artifacts/artifact-store.ts",
+      "id": "createAnalysisArtifactStore",
+      "maxLength": 205,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/artifacts/artifact-store.ts",
+      "id": "createAnalysisArtifactStore > resolveArtifactInternal",
+      "maxLength": 100,
+      "maxParams": 3,
+      "maxNesting": 1,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/artifacts/artifact-store.ts",
+      "id": "createAnalysisArtifactStore > resolveArtifactInternal > <anon>",
+      "maxLength": 62,
+      "maxParams": 0,
+      "maxNesting": 3,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/artifacts/cached-artifact-lookup.ts",
+      "id": "tryReadCachedArtifact",
+      "maxLength": 61,
+      "maxParams": 2,
+      "maxNesting": 2,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/artifacts/cached-artifact-store.ts",
+      "id": "createCachedArtifactStore",
+      "maxLength": 236,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/artifacts/cached-artifact-store.ts",
+      "id": "createCachedArtifactStore > computeAndPersistArtifact",
+      "maxLength": 80,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 11,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/artifacts/cached-artifact-store.ts",
+      "id": "createCachedArtifactStore > resolveArtifactInternal",
+      "maxLength": 41,
+      "maxParams": 3,
+      "maxNesting": 1,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/artifacts/cached-artifact-store.ts",
+      "id": "createCachedArtifactStore > resolveProviderDependencies",
+      "maxLength": 26,
+      "maxParams": 3,
+      "maxNesting": 3,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/artifacts/dependency-tracker.ts",
+      "id": "createArtifactDependencyTracker > getTransitive",
+      "maxLength": 20,
+      "maxParams": 1,
+      "maxNesting": 4,
+      "maxComplexity": 9,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/callgraph/call-graph-analyzer.ts",
+      "id": "collectCalls",
+      "maxLength": 40,
+      "maxParams": 6,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/callgraph/call-graph-analyzer.ts",
+      "id": "enclosingId",
+      "maxLength": 12,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/callgraph/call-graph-analyzer.ts",
+      "id": "resolveDefinition",
+      "maxLength": 14,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/complexity/complexity-analyzer.ts",
+      "id": "computeCognitive",
+      "maxLength": 101,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/complexity/complexity-analyzer.ts",
+      "id": "computeCognitive > visitChildren",
+      "maxLength": 11,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/complexity/complexity-analyzer.ts",
+      "id": "computeCognitive > visitNested",
+      "maxLength": 12,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/complexity/complexity-analyzer.ts",
+      "id": "computeCyclomatic",
+      "maxLength": 25,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 11,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/complexity/complexity-analyzer.ts",
+      "id": "recordFunction",
+      "maxLength": 27,
+      "maxParams": 4,
+      "maxNesting": 1,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/complexity/compute-project-complexity.ts",
+      "id": "computeProjectComplexity",
+      "maxLength": 54,
+      "maxParams": 2,
+      "maxNesting": 2,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/context/component-member-extractor.ts",
+      "id": "extractPublicMembers",
+      "maxLength": 32,
+      "maxParams": 1,
+      "maxNesting": 4,
+      "maxComplexity": 12,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/context/component-member-extractor.ts",
+      "id": "extractSignalMembers",
+      "maxLength": 23,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 12,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/context/component-member-extractor.ts",
+      "id": "extractTemplateReferences",
+      "maxLength": 42,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 2,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/context/component-member-extractor.ts",
+      "id": "extractTemplateReferences > walkNode",
+      "maxLength": 30,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 14,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/context/rule-context-factory.ts",
+      "id": "RuleContextFactory > build",
+      "maxLength": 61,
+      "maxParams": 3,
+      "maxNesting": 2,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/context/rule-context-factory.ts",
+      "id": "RuleContextFactory > buildCrossRef",
+      "maxLength": 68,
+      "maxParams": 3,
+      "maxNesting": 2,
+      "maxComplexity": 11,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/coordinator/analysis-coordinator.ts",
+      "id": "createAnalysisCoordinator",
+      "maxLength": 84,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 3,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-10"
+    },
+    {
+      "file": "src/analysis/coordinator/analysis-coordinator.ts",
+      "id": "createAnalysisCoordinator > run",
+      "maxLength": 73,
+      "maxParams": 2,
+      "maxNesting": 2,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-10"
+    },
+    {
+      "file": "src/analysis/execution/ast-functions.ts",
+      "id": "appendChildNodes",
+      "maxLength": 14,
+      "maxParams": 2,
+      "maxNesting": 4,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/execution/ast-functions.ts",
+      "id": "walkWithParent",
+      "maxLength": 19,
+      "maxParams": 3,
+      "maxNesting": 4,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/execution/context-artifacts.ts",
+      "id": "buildArtifactsFromRuleContext",
+      "maxLength": 56,
+      "maxParams": 2,
+      "maxNesting": 2,
+      "maxComplexity": 13,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/execution/context-artifacts.ts",
+      "id": "recordRuleExecutionError",
+      "maxLength": 18,
+      "maxParams": 4,
+      "maxNesting": 0,
+      "maxComplexity": 3,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/execution/definition-executor.ts",
+      "id": "dispatchTemplateStream",
+      "maxLength": 21,
+      "maxParams": 5,
+      "maxNesting": 3,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/execution/definition-executor.ts",
+      "id": "executeDefinitionsOnArtifacts",
+      "maxLength": 126,
+      "maxParams": 4,
+      "maxNesting": 4,
+      "maxComplexity": 28,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/execution/definition-executor.ts",
+      "id": "executeDefinitionsOnArtifacts > walkProgram()",
+      "maxLength": 17,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/execution/definition-executor.ts",
+      "id": "instantiateVisitor",
+      "maxLength": 32,
+      "maxParams": 4,
+      "maxNesting": 0,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/execution/rule-execution-adapter.ts",
+      "id": "createRuleExecutionAdapter",
+      "maxLength": 59,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/execution/rule-execution-adapter.ts",
+      "id": "createRuleExecutionAdapter > executeBatchedRules",
+      "maxLength": 49,
+      "maxParams": 2,
+      "maxNesting": 2,
+      "maxComplexity": 12,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/execution/runner.ts",
+      "id": "executeBatchedTasks",
+      "maxLength": 62,
+      "maxParams": 4,
+      "maxNesting": 2,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/execution/runner.ts",
+      "id": "runBatch",
+      "maxLength": 43,
+      "maxParams": 6,
+      "maxNesting": 1,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/execution/single-pass-engine.ts",
+      "id": "dispatchTemplateHandlers",
+      "maxLength": 49,
+      "maxParams": 7,
+      "maxNesting": 5,
+      "maxComplexity": 13,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/execution/single-pass-engine.ts",
+      "id": "runSinglePassAnalysis",
+      "maxLength": 215,
+      "maxParams": 3,
+      "maxNesting": 3,
+      "maxComplexity": 20,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/execution/single-pass-engine.ts",
+      "id": "runSinglePassAnalysis > walkProgram()",
+      "maxLength": 50,
+      "maxParams": 1,
+      "maxNesting": 6,
+      "maxComplexity": 14,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/execution/worker-pool.ts",
+      "id": "runAnalysisParallel",
+      "maxLength": 34,
+      "maxParams": 9,
+      "maxNesting": 2,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/execution/worker-pool.ts",
+      "id": "runLocalFallback",
+      "maxLength": 29,
+      "maxParams": 7,
+      "maxNesting": 1,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/execution/worker-pool.ts",
+      "id": "WorkerPool > runChunk",
+      "maxLength": 85,
+      "maxParams": 6,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/execution/worker-pool.ts",
+      "id": "WorkerPool > runChunk > <anon>",
+      "maxLength": 76,
+      "maxParams": 2,
+      "maxNesting": 1,
+      "maxComplexity": 2,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/execution/worker-task-distribution.ts",
+      "id": "distributeTasks",
+      "maxLength": 27,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-07"
+    },
+    {
+      "file": "src/analysis/planning/file-type.ts",
+      "id": "detectFileType",
+      "maxLength": 23,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 17,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/incremental-analysis/incremental.ts",
+      "id": "collectStaleTaskIds",
+      "maxLength": 18,
+      "maxParams": 4,
+      "maxNesting": 2,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/incremental-analysis/indexes.ts",
+      "id": "buildIndexes",
+      "maxLength": 41,
+      "maxParams": 2,
+      "maxNesting": 0,
+      "maxComplexity": 3,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/incremental-analysis/indexes.ts",
+      "id": "logIndexSummary",
+      "maxLength": 17,
+      "maxParams": 5,
+      "maxNesting": 1,
+      "maxComplexity": 2,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/incremental-analysis/overrides.ts",
+      "id": "resolveOverridesForFile",
+      "maxLength": 29,
+      "maxParams": 3,
+      "maxNesting": 3,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/plan-building/builder.ts",
+      "id": "buildExecutionPlan",
+      "maxLength": 78,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/plan-building/plan-cache-io.ts",
+      "id": "tryLoadPlanFromCache",
+      "maxLength": 77,
+      "maxParams": 3,
+      "maxNesting": 2,
+      "maxComplexity": 13,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/plan-building/task-builder.ts",
+      "id": "buildStyleInputs",
+      "maxLength": 13,
+      "maxParams": 4,
+      "maxNesting": 1,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/plan-building/task-builder.ts",
+      "id": "buildTask",
+      "maxLength": 30,
+      "maxParams": 4,
+      "maxNesting": 1,
+      "maxComplexity": 3,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/plan-building/task-builder.ts",
+      "id": "buildTasksForFileTaskCentric",
+      "maxLength": 13,
+      "maxParams": 4,
+      "maxNesting": 2,
+      "maxComplexity": 3,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/plan-building/task-builder.ts",
+      "id": "buildTemplateInput",
+      "maxLength": 30,
+      "maxParams": 6,
+      "maxNesting": 1,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/plan-building/task-builder.ts",
+      "id": "getOrDiscoverResources",
+      "maxLength": 47,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 9,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/plan-building/task-discovery.ts",
+      "id": "buildAllTasks",
+      "maxLength": 32,
+      "maxParams": 7,
+      "maxNesting": 2,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/plan-building/task-discovery.ts",
+      "id": "buildAllTasksSequential",
+      "maxLength": 23,
+      "maxParams": 5,
+      "maxNesting": 1,
+      "maxComplexity": 3,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/plan-building/task-discovery.ts",
+      "id": "preclassifyLogicFiles",
+      "maxLength": 44,
+      "maxParams": 3,
+      "maxNesting": 1,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/plan-building/task-discovery.ts",
+      "id": "runWorkerChunks",
+      "maxLength": 44,
+      "maxParams": 5,
+      "maxNesting": 0,
+      "maxComplexity": 3,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/plan-building/task-discovery.ts",
+      "id": "tryBuildAllTasksParallel",
+      "maxLength": 47,
+      "maxParams": 6,
+      "maxNesting": 2,
+      "maxComplexity": 3,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/resource-discovery/component-graph.ts",
+      "id": "ComponentDependencyGraph > build",
+      "maxLength": 51,
+      "maxParams": 2,
+      "maxNesting": 2,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/resource-discovery/component-graph.ts",
+      "id": "resolveStyles",
+      "maxLength": 22,
+      "maxParams": 6,
+      "maxNesting": 1,
+      "maxComplexity": 2,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/resource-discovery/component-graph.ts",
+      "id": "resolveTemplate",
+      "maxLength": 13,
+      "maxParams": 6,
+      "maxNesting": 1,
+      "maxComplexity": 2,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/resource-discovery/decorator-references.ts",
+      "id": "extractStyleUrls",
+      "maxLength": 31,
+      "maxParams": 4,
+      "maxNesting": 4,
+      "maxComplexity": 9,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/resource-discovery/decorator-references.ts",
+      "id": "extractTemplateUrl",
+      "maxLength": 17,
+      "maxParams": 4,
+      "maxNesting": 2,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/resource-discovery/resources.ts",
+      "id": "discoverResources",
+      "maxLength": 37,
+      "maxParams": 7,
+      "maxNesting": 2,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/resource-discovery/resources.ts",
+      "id": "findSpecFile",
+      "maxLength": 11,
+      "maxParams": 4,
+      "maxNesting": 0,
+      "maxComplexity": 2,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/resource-discovery/resources.ts",
+      "id": "findStyleFiles",
+      "maxLength": 17,
+      "maxParams": 5,
+      "maxNesting": 2,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/resource-discovery/resources.ts",
+      "id": "findTemplateFile",
+      "maxLength": 11,
+      "maxParams": 4,
+      "maxNesting": 0,
+      "maxComplexity": 2,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/resource-discovery/resources.ts",
+      "id": "resourceExists",
+      "maxLength": 16,
+      "maxParams": 4,
+      "maxNesting": 2,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/task-identity/hashing.ts",
+      "id": "calculateGlobalHash",
+      "maxLength": 41,
+      "maxParams": 5,
+      "maxNesting": 2,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/task-identity/hashing.ts",
+      "id": "calculateTaskId",
+      "maxLength": 35,
+      "maxParams": 4,
+      "maxNesting": 2,
+      "maxComplexity": 9,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/task-identity/hashing.ts",
+      "id": "warmupHashCache",
+      "maxLength": 43,
+      "maxParams": 4,
+      "maxNesting": 1,
+      "maxComplexity": 3,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/task-identity/serialize.ts",
+      "id": "deserializeRuleTask",
+      "maxLength": 42,
+      "maxParams": 5,
+      "maxNesting": 1,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/task-identity/serialize.ts",
+      "id": "deserializeUnit",
+      "maxLength": 20,
+      "maxParams": 5,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/task-identity/serialize.ts",
+      "id": "serializeRuleTask",
+      "maxLength": 38,
+      "maxParams": 5,
+      "maxNesting": 0,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/task-identity/serialize.ts",
+      "id": "serializeUnit",
+      "maxLength": 14,
+      "maxParams": 5,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/planning/worker.ts",
+      "id": "buildTasksForFiles",
+      "maxLength": 23,
+      "maxParams": 5,
+      "maxNesting": 1,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-09"
+    },
+    {
+      "file": "src/analysis/policies/failure-isolation-policy.ts",
+      "id": "createFailureIsolationPolicy",
+      "maxLength": 53,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-10"
+    },
+    {
+      "file": "src/analysis/policies/progress-publisher.ts",
+      "id": "createProgressPublisher",
+      "maxLength": 69,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-10"
+    },
+    {
+      "file": "src/analysis/policies/retry-policy.ts",
+      "id": "executeWithRetry",
+      "maxLength": 25,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 9,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-10"
+    },
+    {
+      "file": "src/analysis/project-graph/cycle-detector.ts",
+      "id": "findCircularDependencies",
+      "maxLength": 47,
+      "maxParams": 1,
+      "maxNesting": 4,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/project-graph/cycle-detector.ts",
+      "id": "pushFrame",
+      "maxLength": 17,
+      "maxParams": 6,
+      "maxNesting": 0,
+      "maxComplexity": 2,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/project-graph/graph-scope.ts",
+      "id": "buildReverseAdjacency",
+      "maxLength": 16,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/project-graph/graph-scope.ts",
+      "id": "filterCyclesByNeighborhood",
+      "maxLength": 15,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/project-graph/graph-scope.ts",
+      "id": "scopeGraphToNodes",
+      "maxLength": 17,
+      "maxParams": 2,
+      "maxNesting": 4,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/project-graph/import-graph-oxc.ts",
+      "id": "buildImportGraphOxc",
+      "maxLength": 73,
+      "maxParams": 2,
+      "maxNesting": 2,
+      "maxComplexity": 10,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/project-graph/import-graph-oxc.ts",
+      "id": "buildImportGraphOxc > worker",
+      "maxLength": 19,
+      "maxParams": 0,
+      "maxNesting": 3,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/project-graph/tsconfig-alias-resolver.ts",
+      "id": "resolveSpecifier",
+      "maxLength": 37,
+      "maxParams": 3,
+      "maxNesting": 3,
+      "maxComplexity": 11,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/strategies/in-process-syntax-strategy.ts",
+      "id": "executeLocalFileBatches",
+      "maxLength": 77,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-08"
+    },
+    {
+      "file": "src/analysis/strategies/in-process-syntax-strategy.ts",
+      "id": "executeLocalFileBatches > limit()",
+      "maxLength": 45,
+      "maxParams": 0,
+      "maxNesting": 2,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-08"
+    },
+    {
+      "file": "src/analysis/strategies/in-process-syntax-strategy.ts",
+      "id": "InProcessSyntaxStrategy > execute",
+      "maxLength": 51,
+      "maxParams": 2,
+      "maxNesting": 1,
+      "maxComplexity": 3,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-08"
+    },
+    {
+      "file": "src/analysis/strategies/project-analysis-strategy.ts",
+      "id": "ProjectAnalysisStrategy > execute",
+      "maxLength": 44,
+      "maxParams": 2,
+      "maxNesting": 1,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-08"
+    },
+    {
+      "file": "src/analysis/strategies/registry.ts",
+      "id": "createExecutionStrategyRegistry",
+      "maxLength": 73,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 2,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-08"
+    },
+    {
+      "file": "src/analysis/strategies/slice-partitioner.ts",
+      "id": "partitionTasksIntoSlices",
+      "maxLength": 61,
+      "maxParams": 2,
+      "maxNesting": 2,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-08"
+    },
+    {
+      "file": "src/analysis/strategies/type-aware-child-runner.ts",
+      "id": "executeTypeAwareChunkInChildProcess",
+      "maxLength": 145,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 3,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-08"
+    },
+    {
+      "file": "src/analysis/strategies/type-aware-child-runner.ts",
+      "id": "executeTypeAwareChunkInChildProcess > <anon>",
+      "maxLength": 117,
+      "maxParams": 2,
+      "maxNesting": 1,
+      "maxComplexity": 2,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-08"
+    },
+    {
+      "file": "src/analysis/strategies/type-aware-child-runner.ts",
+      "id": "executeTypeAwareInProcess",
+      "maxLength": 48,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 2,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-08"
+    },
+    {
+      "file": "src/analysis/strategies/type-aware-ipc.ts",
+      "id": "TypeAwareChildFailure > constructor",
+      "maxLength": 12,
+      "maxParams": 4,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-08"
+    },
+    {
+      "file": "src/analysis/strategies/type-aware-process-strategy.ts",
+      "id": "TypeAwareProcessStrategy > execute",
+      "maxLength": 82,
+      "maxParams": 2,
+      "maxNesting": 1,
+      "maxComplexity": 13,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-08"
+    },
+    {
+      "file": "src/analysis/strategies/type-aware-process-strategy.ts",
+      "id": "TypeAwareProcessStrategy > runChunkWithResume",
+      "maxLength": 75,
+      "maxParams": 8,
+      "maxNesting": 4,
+      "maxComplexity": 16,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-08"
+    },
+    {
+      "file": "src/analysis/strategies/worker-syntax-strategy.ts",
+      "id": "WorkerSyntaxStrategy > execute",
+      "maxLength": 61,
+      "maxParams": 2,
+      "maxNesting": 2,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-08"
+    },
+    {
+      "file": "src/analysis/visualize/compute-file-unit.ts",
+      "id": "computeFileUnit",
+      "maxLength": 46,
+      "maxParams": 2,
+      "maxNesting": 1,
+      "maxComplexity": 3,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/visualize/dependency-refs.ts",
+      "id": "collectDependencyRefs",
+      "maxLength": 41,
+      "maxParams": 3,
+      "maxNesting": 1,
+      "maxComplexity": 2,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/visualize/file-unit-analyzer.ts",
+      "id": "addMemberCallEdges",
+      "maxLength": 36,
+      "maxParams": 4,
+      "maxNesting": 2,
+      "maxComplexity": 10,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/visualize/file-unit-analyzer.ts",
+      "id": "analyzeFileUnitGraph",
+      "maxLength": 41,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/visualize/spec-refs.ts",
+      "id": "analyzeSpec",
+      "maxLength": 15,
+      "maxParams": 4,
+      "maxNesting": 1,
+      "maxComplexity": 3,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/visualize/spec-refs.ts",
+      "id": "enclosingTest",
+      "maxLength": 12,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/visualize/spec-refs.ts",
+      "id": "tallyRefs",
+      "maxLength": 32,
+      "maxParams": 5,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/visualize/style-selectors.ts",
+      "id": "collectStyleSelectors",
+      "maxLength": 31,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/visualize/template-refs.ts",
+      "id": "tallyEventAttributes",
+      "maxLength": 26,
+      "maxParams": 4,
+      "maxNesting": 3,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/visualize/template-refs.ts",
+      "id": "tallyExpression",
+      "maxLength": 28,
+      "maxParams": 5,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/visualize/ts-members.ts",
+      "id": "ownerOfLine",
+      "maxLength": 12,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/visualize/ts-members.ts",
+      "id": "ownerOfOffset",
+      "maxLength": 12,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/visualize/ts-members.ts",
+      "id": "readClassBody",
+      "maxLength": 18,
+      "maxParams": 4,
+      "maxNesting": 2,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/visualize/ts-members.ts",
+      "id": "readMethod",
+      "maxLength": 11,
+      "maxParams": 4,
+      "maxNesting": 1,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/visualize/ts-members.ts",
+      "id": "readProperty",
+      "maxLength": 12,
+      "maxParams": 4,
+      "maxNesting": 1,
+      "maxComplexity": 3,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/visualize/ts-members.ts",
+      "id": "toMemberSpan",
+      "maxLength": 19,
+      "maxParams": 4,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/visualize/unit-discovery.ts",
+      "id": "resolveEntryFile",
+      "maxLength": 22,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/visualize/unit-lane-builders.ts",
+      "id": "buildDependencyLanes",
+      "maxLength": 49,
+      "maxParams": 4,
+      "maxNesting": 2,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/visualize/unit-lane-builders.ts",
+      "id": "buildSpecLane",
+      "maxLength": 50,
+      "maxParams": 4,
+      "maxNesting": 2,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/visualize/unit-lane-builders.ts",
+      "id": "buildStyleLanes",
+      "maxLength": 33,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/visualize/unit-lane-builders.ts",
+      "id": "buildTemplateLane",
+      "maxLength": 52,
+      "maxParams": 3,
+      "maxNesting": 2,
+      "maxComplexity": 9,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-11"
+    },
+    {
+      "file": "src/analysis/workspace/discovery/git.ts",
+      "id": "getDirectoryFingerprint",
+      "maxLength": 31,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-10"
+    },
+    {
+      "file": "src/analysis/workspace/discovery/gitignore.ts",
+      "id": "collectAncestorDirectories",
+      "maxLength": 20,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-10"
+    },
+    {
+      "file": "src/analysis/workspace/discovery/scan-cache.ts",
+      "id": "getCacheKey",
+      "maxLength": 25,
+      "maxParams": 6,
+      "maxNesting": 1,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-10"
+    },
+    {
+      "file": "src/analysis/workspace/discovery/scan-cache.ts",
+      "id": "saveToCache",
+      "maxLength": 18,
+      "maxParams": 8,
+      "maxNesting": 1,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-10"
+    },
+    {
+      "file": "src/analysis/workspace/discovery/scan-cache.ts",
+      "id": "tryLoadFromCache",
+      "maxLength": 18,
+      "maxParams": 6,
+      "maxNesting": 1,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-10"
+    },
+    {
+      "file": "src/analysis/workspace/discovery/scan.ts",
+      "id": "discoverFiles",
+      "maxLength": 38,
+      "maxParams": 5,
+      "maxNesting": 2,
+      "maxComplexity": 3,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-10"
+    },
+    {
+      "file": "src/analysis/workspace/discovery/scan.ts",
+      "id": "scan",
+      "maxLength": 111,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 11,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-10"
+    },
+    {
+      "file": "src/analysis/workspace/discovery/scan.ts",
+      "id": "walkFilesWithPort",
+      "maxLength": 29,
+      "maxParams": 3,
+      "maxNesting": 3,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-10"
+    },
+    {
+      "file": "src/analysis/workspace/discovery/tsconfig-patterns.ts",
+      "id": "loadTsConfigPatterns",
+      "maxLength": 42,
+      "maxParams": 3,
+      "maxNesting": 2,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-10"
+    },
+    {
+      "file": "src/analysis/workspace/filters.ts",
+      "id": "applyFilters",
+      "maxLength": 26,
+      "maxParams": 3,
+      "maxNesting": 3,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-10"
+    },
+    {
+      "file": "src/analysis/workspace/stats.ts",
+      "id": "calculateStats",
+      "maxLength": 18,
+      "maxParams": 4,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-10"
+    },
+    {
+      "file": "src/application/baseline/matching/apply.ts",
+      "id": "applyBaseline",
+      "maxLength": 66,
+      "maxParams": 4,
+      "maxNesting": 4,
+      "maxComplexity": 13,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/baseline/matching/apply.ts",
+      "id": "groupFailures",
+      "maxLength": 24,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/baseline/matching/apply.ts",
+      "id": "rebuild",
+      "maxLength": 38,
+      "maxParams": 3,
+      "maxNesting": 3,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/baseline/matching/merge.ts",
+      "id": "countFailures",
+      "maxLength": 27,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/baseline/matching/merge.ts",
+      "id": "mergeIntoBaseline",
+      "maxLength": 34,
+      "maxParams": 4,
+      "maxNesting": 4,
+      "maxComplexity": 9,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/baseline/matching/merge.ts",
+      "id": "pruneBaseline",
+      "maxLength": 26,
+      "maxParams": 4,
+      "maxNesting": 1,
+      "maxComplexity": 2,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/baseline/matching/reconcile.ts",
+      "id": "reconcileRenames",
+      "maxLength": 58,
+      "maxParams": 2,
+      "maxNesting": 2,
+      "maxComplexity": 10,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/baseline/serialization/format.ts",
+      "id": "parseBaseline",
+      "maxLength": 83,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 16,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/baseline/serialization/format.ts",
+      "id": "serializeBaseline",
+      "maxLength": 24,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/baseline/summary.ts",
+      "id": "groupFilesByRule",
+      "maxLength": 18,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/baseline/summary.ts",
+      "id": "summarizeBaseline",
+      "maxLength": 41,
+      "maxParams": 3,
+      "maxNesting": 2,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/composition/create-ngcompass.ts",
+      "id": "createNgCompass",
+      "maxLength": 75,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 14,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-14"
+    },
+    {
+      "file": "src/application/composition/create-ngcompass.ts",
+      "id": "resolveDefaultWorkerPaths > findBuiltWorker",
+      "maxLength": 9,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-14"
+    },
+    {
+      "file": "src/application/configuration/health/checks/base.ts",
+      "id": "validateConfigBlock",
+      "maxLength": 50,
+      "maxParams": 3,
+      "maxNesting": 2,
+      "maxComplexity": 10,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/configuration/health/checks/globs.ts",
+      "id": "validateSingleGlob",
+      "maxLength": 63,
+      "maxParams": 4,
+      "maxNesting": 1,
+      "maxComplexity": 15,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/configuration/health/checks/paths.ts",
+      "id": "validatePaths",
+      "maxLength": 85,
+      "maxParams": 3,
+      "maxNesting": 3,
+      "maxComplexity": 19,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/configuration/health/checks/profiles.ts",
+      "id": "detectCycleFrom",
+      "maxLength": 26,
+      "maxParams": 4,
+      "maxNesting": 3,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/configuration/health/checks/rules.ts",
+      "id": "validateRules",
+      "maxLength": 39,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 11,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/configuration/health/enricher.ts",
+      "id": "enrichIssueLocations",
+      "maxLength": 19,
+      "maxParams": 5,
+      "maxNesting": 1,
+      "maxComplexity": 3,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/configuration/health/enricher.ts",
+      "id": "resolveLocationMap",
+      "maxLength": 19,
+      "maxParams": 4,
+      "maxNesting": 1,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/configuration/health/validation-result.ts",
+      "id": "attachIssueFileLocations",
+      "maxLength": 21,
+      "maxParams": 5,
+      "maxNesting": 2,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/configuration/health/validator.ts",
+      "id": "runSemanticChecks",
+      "maxLength": 56,
+      "maxParams": 5,
+      "maxNesting": 2,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/configuration/health/validator.ts",
+      "id": "validateConfiguration",
+      "maxLength": 48,
+      "maxParams": 6,
+      "maxNesting": 2,
+      "maxComplexity": 3,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/configuration/init.ts",
+      "id": "resolveNxProjectSourceRoot",
+      "maxLength": 17,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/configuration/loading/discovery.ts",
+      "id": "findAndLoadConfig",
+      "maxLength": 55,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/configuration/loading/loader.ts",
+      "id": "resolveConfig",
+      "maxLength": 54,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/configuration/loading/loader.ts",
+      "id": "tryLoadFromCache",
+      "maxLength": 22,
+      "maxParams": 4,
+      "maxNesting": 1,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/configuration/plugin-loader.ts",
+      "id": "checkVersionRange",
+      "maxLength": 45,
+      "maxParams": 4,
+      "maxNesting": 2,
+      "maxComplexity": 14,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/configuration/plugin-loader.ts",
+      "id": "loadPlugins",
+      "maxLength": 33,
+      "maxParams": 4,
+      "maxNesting": 2,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/configuration/plugin-loader.ts",
+      "id": "loadSinglePlugin",
+      "maxLength": 54,
+      "maxParams": 4,
+      "maxNesting": 4,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/configuration/validation/schema.ts",
+      "id": "transform()",
+      "maxLength": 25,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 11,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-13"
+    },
+    {
+      "file": "src/application/use-cases/analyze/baseline.ts",
+      "id": "applyBaselineStep",
+      "maxLength": 55,
+      "maxParams": 8,
+      "maxNesting": 1,
+      "maxComplexity": 3,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-12"
+    },
+    {
+      "file": "src/application/use-cases/analyze/discovery-steps.ts",
+      "id": "discoverFilesStep",
+      "maxLength": 38,
+      "maxParams": 4,
+      "maxNesting": 1,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-12"
+    },
+    {
+      "file": "src/application/use-cases/analyze/discovery-steps.ts",
+      "id": "loadConfigurationStep",
+      "maxLength": 45,
+      "maxParams": 4,
+      "maxNesting": 1,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-12"
+    },
+    {
+      "file": "src/application/use-cases/analyze/discovery-steps.ts",
+      "id": "resolveRulesStep",
+      "maxLength": 41,
+      "maxParams": 4,
+      "maxNesting": 1,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-12"
+    },
+    {
+      "file": "src/application/use-cases/analyze/progress.ts",
+      "id": "createFileProgressLogger",
+      "maxLength": 56,
+      "maxParams": 3,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-12"
+    },
+    {
+      "file": "src/application/use-cases/analyze/progress.ts",
+      "id": "createFileProgressLogger > <anon>",
+      "maxLength": 29,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 12,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-12"
+    },
+    {
+      "file": "src/application/use-cases/analyze/steps.ts",
+      "id": "buildPlanStep",
+      "maxLength": 43,
+      "maxParams": 7,
+      "maxNesting": 1,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-12"
+    },
+    {
+      "file": "src/application/use-cases/analyze/steps.ts",
+      "id": "runAnalysisStep",
+      "maxLength": 59,
+      "maxParams": 13,
+      "maxNesting": 1,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-12"
+    },
+    {
+      "file": "src/application/use-cases/analyze/steps.ts",
+      "id": "saveToCacheStep",
+      "maxLength": 27,
+      "maxParams": 4,
+      "maxNesting": 2,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-12"
+    },
+    {
+      "file": "src/application/use-cases/baseline-use-case.ts",
+      "id": "runBaselineColdAnalysis",
+      "maxLength": 78,
+      "maxParams": 2,
+      "maxNesting": 1,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-12"
+    },
+    {
+      "file": "src/application/use-cases/baseline-use-case.ts",
+      "id": "runColdExecution",
+      "maxLength": 32,
+      "maxParams": 8,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-12"
+    },
+    {
+      "file": "src/application/use-cases/complexity-report.ts",
+      "id": "printComplexitySummary",
+      "maxLength": 49,
+      "maxParams": 2,
+      "maxNesting": 2,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-12"
+    },
+    {
+      "file": "src/application/workers/execution-worker.ts",
+      "id": "main",
+      "maxLength": 60,
+      "maxParams": 0,
+      "maxNesting": 3,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-14"
+    },
+    {
+      "file": "src/application/workers/type-aware-worker.ts",
+      "id": "executeTypeAwareChunk",
+      "maxLength": 75,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-14"
+    },
+    {
+      "file": "src/application/workers/worker-progress.ts",
+      "id": "buildWorkerProgress",
+      "maxLength": 26,
+      "maxParams": 5,
+      "maxNesting": 3,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-14"
+    },
+    {
+      "file": "src/cli/commands/analyze.ts",
+      "id": "registerAnalyzeCommand",
+      "maxLength": 241,
+      "maxParams": 2,
+      "maxNesting": 0,
+      "maxComplexity": 2,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-21"
+    },
+    {
+      "file": "src/cli/commands/analyze.ts",
+      "id": "registerAnalyzeCommand > action()",
+      "maxLength": 195,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 26,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-21"
+    },
+    {
+      "file": "src/cli/commands/cache.ts",
+      "id": "registerCacheCommand",
+      "maxLength": 81,
+      "maxParams": 2,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-21"
+    },
+    {
+      "file": "src/cli/commands/circular.ts",
+      "id": "registerCircularCommand",
+      "maxLength": 125,
+      "maxParams": 2,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-21"
+    },
+    {
+      "file": "src/cli/commands/circular.ts",
+      "id": "registerCircularCommand > action()",
+      "maxLength": 105,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 18,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-21"
+    },
+    {
+      "file": "src/cli/commands/complexity.ts",
+      "id": "registerComplexityCommand",
+      "maxLength": 103,
+      "maxParams": 2,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-21"
+    },
+    {
+      "file": "src/cli/commands/complexity.ts",
+      "id": "registerComplexityCommand > action()",
+      "maxLength": 78,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 12,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-21"
+    },
+    {
+      "file": "src/cli/commands/graph.ts",
+      "id": "registerGraphCommand",
+      "maxLength": 109,
+      "maxParams": 2,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-21"
+    },
+    {
+      "file": "src/cli/commands/graph.ts",
+      "id": "registerGraphCommand > action()",
+      "maxLength": 89,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 15,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-21"
+    },
+    {
+      "file": "src/cli/commands/rules.ts",
+      "id": "registerRulesCommand",
+      "maxLength": 45,
+      "maxParams": 2,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-21"
+    },
+    {
+      "file": "src/cli/commands/visualize.ts",
+      "id": "emit",
+      "maxLength": 23,
+      "maxParams": 4,
+      "maxNesting": 1,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-21"
+    },
+    {
+      "file": "src/cli/commands/visualize.ts",
+      "id": "registerVisualizeCommand",
+      "maxLength": 44,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-21"
+    },
+    {
+      "file": "src/cli/commands/visualize.ts",
+      "id": "writeOutput",
+      "maxLength": 16,
+      "maxParams": 4,
+      "maxNesting": 0,
+      "maxComplexity": 3,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-21"
+    },
+    {
+      "file": "src/cli/index.ts",
+      "id": "run",
+      "maxLength": 72,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 3,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-21"
+    },
+    {
+      "file": "src/core/ast/source-location-map.ts",
+      "id": "generateLocationMap",
+      "maxLength": 55,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-03"
+    },
+    {
+      "file": "src/core/ast/source-location-map.ts",
+      "id": "generateLocationMap > visit",
+      "maxLength": 41,
+      "maxParams": 2,
+      "maxNesting": 2,
+      "maxComplexity": 9,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-03"
+    },
+    {
+      "file": "src/core/capabilities/capability-registry.ts",
+      "id": "createCapabilityRegistry",
+      "maxLength": 52,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-03"
+    },
+    {
+      "file": "src/core/diagnostics/legacy-mappers.ts",
+      "id": "ruleFailureToDiagnostic",
+      "maxLength": 41,
+      "maxParams": 2,
+      "maxNesting": 0,
+      "maxComplexity": 11,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-03"
+    },
+    {
+      "file": "src/core/logger.ts",
+      "id": "Logger > log",
+      "maxLength": 25,
+      "maxParams": 4,
+      "maxNesting": 1,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-03"
+    },
+    {
+      "file": "src/core/ports/memory-ports.ts",
+      "id": "createMemoryFileSystemPort",
+      "maxLength": 93,
+      "maxParams": 2,
+      "maxNesting": 1,
+      "maxComplexity": 3,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-03"
+    },
+    {
+      "file": "src/core/ports/memory-ports.ts",
+      "id": "listDirectChildren",
+      "maxLength": 35,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-03"
+    },
+    {
+      "file": "src/core/rules/rule-runner.ts",
+      "id": "buildDiagnosticFromReport",
+      "maxLength": 39,
+      "maxParams": 3,
+      "maxNesting": 0,
+      "maxComplexity": 12,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-03"
+    },
+    {
+      "file": "src/core/utils/stable-serialize.ts",
+      "id": "stableSerialize",
+      "maxLength": 82,
+      "maxParams": 3,
+      "maxNesting": 4,
+      "maxComplexity": 17,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-03"
+    },
+    {
+      "file": "src/frameworks/angular/detection/angular-workspace-detector.ts",
+      "id": "detectAngularWorkspace",
+      "maxLength": 52,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-05"
+    },
+    {
+      "file": "src/frameworks/angular/project/component-graph-builder.ts",
+      "id": "buildComponentGraph",
+      "maxLength": 48,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 13,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-05"
+    },
+    {
+      "file": "src/frameworks/angular/project/component-graph-builder.ts",
+      "id": "extractDecoratorAssetPaths",
+      "maxLength": 49,
+      "maxParams": 4,
+      "maxNesting": 4,
+      "maxComplexity": 17,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-05"
+    },
+    {
+      "file": "src/frameworks/angular/project/component-graph-builder.ts",
+      "id": "findComponentDecoratorArg",
+      "maxLength": 25,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 11,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-05"
+    },
+    {
+      "file": "src/frameworks/angular/project/import-graph-builder.ts",
+      "id": "buildImportGraphs",
+      "maxLength": 68,
+      "maxParams": 2,
+      "maxNesting": 5,
+      "maxComplexity": 12,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-05"
+    },
+    {
+      "file": "src/frameworks/angular/project/ngmodule-map-builder.ts",
+      "id": "buildClassToFileMap",
+      "maxLength": 27,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 9,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-05"
+    },
+    {
+      "file": "src/frameworks/angular/project/ngmodule-map-builder.ts",
+      "id": "buildNgModuleMap",
+      "maxLength": 74,
+      "maxParams": 2,
+      "maxNesting": 5,
+      "maxComplexity": 21,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-05"
+    },
+    {
+      "file": "src/frameworks/angular/project/project-context-builder.ts",
+      "id": "buildProjectContext",
+      "maxLength": 51,
+      "maxParams": 4,
+      "maxNesting": 0,
+      "maxComplexity": 2,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-05"
+    },
+    {
+      "file": "src/frameworks/angular/semantics/angular-type-index.ts",
+      "id": "createAngularTypeIndex",
+      "maxLength": 93,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 2,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-05"
+    },
+    {
+      "file": "src/frameworks/angular/semantics/semantic-providers.ts",
+      "id": "createAngularSemanticProviders",
+      "maxLength": 81,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-05"
+    },
+    {
+      "file": "src/frameworks/angular/semantics/type-aware-context.ts",
+      "id": "createTypeAwareAnalysisContext",
+      "maxLength": 81,
+      "maxParams": 5,
+      "maxNesting": 2,
+      "maxComplexity": 9,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-05"
+    },
+    {
+      "file": "src/frameworks/angular/semantics/type-aware-context.ts",
+      "id": "loadTypeScriptProgram",
+      "maxLength": 45,
+      "maxParams": 4,
+      "maxNesting": 1,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-05"
+    },
+    {
+      "file": "src/infrastructure/cache/caches/result-cache-metadata.ts",
+      "id": "createResultMetadataStore",
+      "maxLength": 71,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-06"
+    },
+    {
+      "file": "src/infrastructure/cache/caches/result-cache.ts",
+      "id": "createResultCache",
+      "maxLength": 208,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-06"
+    },
+    {
+      "file": "src/infrastructure/cache/caches/result-cache.ts",
+      "id": "createResultCache > hasMany",
+      "maxLength": 30,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-06"
+    },
+    {
+      "file": "src/infrastructure/cache/drivers/atomic.ts",
+      "id": "createAtomicDriver",
+      "maxLength": 112,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-06"
+    },
+    {
+      "file": "src/infrastructure/cache/drivers/disk.ts",
+      "id": "createDiskDriver",
+      "maxLength": 69,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-06"
+    },
+    {
+      "file": "src/infrastructure/cache/drivers/json-file.ts",
+      "id": "createJsonFileDriver",
+      "maxLength": 110,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-06"
+    },
+    {
+      "file": "src/infrastructure/cache/drivers/packed.ts",
+      "id": "createPackedFileDriver",
+      "maxLength": 88,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-06"
+    },
+    {
+      "file": "src/infrastructure/cache/runtime/context.ts",
+      "id": "collectCacheInfo",
+      "maxLength": 46,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-06"
+    },
+    {
+      "file": "src/infrastructure/cache/runtime/context.ts",
+      "id": "createCacheContext",
+      "maxLength": 81,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 2,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-06"
+    },
+    {
+      "file": "src/infrastructure/cache/runtime/context.ts",
+      "id": "createCacheDrivers",
+      "maxLength": 52,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 10,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-06"
+    },
+    {
+      "file": "src/infrastructure/fs/node-filesystem-port.ts",
+      "id": "createNodeFileSystemPort",
+      "maxLength": 48,
+      "maxParams": 0,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-06"
+    },
+    {
+      "file": "src/infrastructure/git/node-git-port.ts",
+      "id": "createNodeGitPort",
+      "maxLength": 58,
+      "maxParams": 0,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-06"
+    },
+    {
+      "file": "src/infrastructure/workers/node-worker-port.ts",
+      "id": "createNodeWorkerPort",
+      "maxLength": 77,
+      "maxParams": 0,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-06"
+    },
+    {
+      "file": "src/infrastructure/workers/node-worker-port.ts",
+      "id": "createNodeWorkerPort > run",
+      "maxLength": 66,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 2,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-06"
+    },
+    {
+      "file": "src/infrastructure/workers/node-worker-port.ts",
+      "id": "createNodeWorkerPort > run > <anon>",
+      "maxLength": 58,
+      "maxParams": 2,
+      "maxNesting": 1,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-06"
+    },
+    {
+      "file": "src/languages/analyzers/template-analyzer.ts",
+      "id": "visitAttributes",
+      "maxLength": 28,
+      "maxParams": 4,
+      "maxNesting": 2,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-04"
+    },
+    {
+      "file": "src/languages/analyzers/template-analyzer.ts",
+      "id": "visitBlock",
+      "maxLength": 36,
+      "maxParams": 4,
+      "maxNesting": 2,
+      "maxComplexity": 14,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-04"
+    },
+    {
+      "file": "src/languages/context/analysis-context.ts",
+      "id": "createAnalysisContext",
+      "maxLength": 85,
+      "maxParams": 2,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-04"
+    },
+    {
+      "file": "src/languages/parsers/template-extractor.ts",
+      "id": "extractStringValueWithOffset",
+      "maxLength": 31,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 11,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-04"
+    },
+    {
+      "file": "src/languages/parsers/template-extractor.ts",
+      "id": "tryExtractFromClass",
+      "maxLength": 24,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 11,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-04"
+    },
+    {
+      "file": "src/languages/visitor.ts",
+      "id": "walkProgram",
+      "maxLength": 37,
+      "maxParams": 2,
+      "maxNesting": 5,
+      "maxComplexity": 14,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-04"
+    },
+    {
+      "file": "src/reporters/console/console-reporter.ts",
+      "id": "ConsoleReporter > constructor",
+      "maxLength": 17,
+      "maxParams": 4,
+      "maxNesting": 0,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-19"
+    },
+    {
+      "file": "src/reporters/console/console-reporter.ts",
+      "id": "ConsoleReporter > report",
+      "maxLength": 71,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 12,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-19"
+    },
+    {
+      "file": "src/reporters/console/diagnostic-formatter.ts",
+      "id": "renderCompactBlocks",
+      "maxLength": 32,
+      "maxParams": 3,
+      "maxNesting": 3,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-19"
+    },
+    {
+      "file": "src/reporters/console/diagnostic-formatter.ts",
+      "id": "renderRichBlocks",
+      "maxLength": 30,
+      "maxParams": 4,
+      "maxNesting": 2,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-19"
+    },
+    {
+      "file": "src/reporters/factory.ts",
+      "id": "CompoundReporter > summary",
+      "maxLength": 48,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 12,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-20"
+    },
+    {
+      "file": "src/reporters/formatting/code-frame.ts",
+      "id": "renderCodeFrame",
+      "maxLength": 61,
+      "maxParams": 4,
+      "maxNesting": 1,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-19"
+    },
+    {
+      "file": "src/reporters/formatting/code-frame.ts",
+      "id": "renderCodeFrame > map() > replace()",
+      "maxLength": 3,
+      "maxParams": 4,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-19"
+    },
+    {
+      "file": "src/reporters/html/browser-launch.ts",
+      "id": "findWindowsBrowser",
+      "maxLength": 18,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-19"
+    },
+    {
+      "file": "src/reporters/html/charts.ts",
+      "id": "buildSeverityChart",
+      "maxLength": 71,
+      "maxParams": 2,
+      "maxNesting": 1,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-19"
+    },
+    {
+      "file": "src/reporters/html/html-reporter.ts",
+      "id": "HtmlReporter > constructor",
+      "maxLength": 22,
+      "maxParams": 4,
+      "maxNesting": 0,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-19"
+    },
+    {
+      "file": "src/reporters/html/script.ts",
+      "id": "buildScript",
+      "maxLength": 121,
+      "maxParams": 0,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-19"
+    },
+    {
+      "file": "src/reporters/html/sections.ts",
+      "id": "buildIssueRow",
+      "maxLength": 48,
+      "maxParams": 2,
+      "maxNesting": 0,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-19"
+    },
+    {
+      "file": "src/reporters/html/template.ts",
+      "id": "buildHtml",
+      "maxLength": 238,
+      "maxParams": 5,
+      "maxNesting": 0,
+      "maxComplexity": 41,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-19"
+    },
+    {
+      "file": "src/reporters/html/view-model.ts",
+      "id": "bucketFiles",
+      "maxLength": 49,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-19"
+    },
+    {
+      "file": "src/reporters/html/view-model.ts",
+      "id": "categoryForRule",
+      "maxLength": 45,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 17,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-19"
+    },
+    {
+      "file": "src/reporters/reporters/baseline.ts",
+      "id": "alignEnds",
+      "maxLength": 10,
+      "maxParams": 5,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-20"
+    },
+    {
+      "file": "src/reporters/reporters/cache.ts",
+      "id": "TextCacheReporter > renderCacheInfo",
+      "maxLength": 59,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-20"
+    },
+    {
+      "file": "src/reporters/reporters/cache.ts",
+      "id": "TextCacheReporter > renderClearResult",
+      "maxLength": 42,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 6,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-20"
+    },
+    {
+      "file": "src/reporters/reporters/json-reporter.ts",
+      "id": "groupMessagesByFile",
+      "maxLength": 21,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-20"
+    },
+    {
+      "file": "src/reporters/reporters/sarif-reporter.ts",
+      "id": "buildSarifReport",
+      "maxLength": 48,
+      "maxParams": 3,
+      "maxNesting": 0,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-20"
+    },
+    {
+      "file": "src/reporters/reporters/unit-diagram-reporter.ts",
+      "id": "buildScript",
+      "maxLength": 78,
+      "maxParams": 0,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-20"
+    },
+    {
+      "file": "src/reporters/reporters/unit-diagram-reporter.ts",
+      "id": "buildStyles",
+      "maxLength": 52,
+      "maxParams": 0,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-20"
+    },
+    {
+      "file": "src/rules/angular/correctness/component-no-manual-detect-changes/rule.ts",
+      "id": "classifyCdrCall",
+      "maxLength": 25,
+      "maxParams": 4,
+      "maxNesting": 1,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/correctness/lifecycle-hook-rule.ts",
+      "id": "defineLifecycleHookRule",
+      "maxLength": 56,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/correctness/no-ngzone/rule.ts",
+      "id": "create",
+      "maxLength": 70,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/correctness/no-ngzone/rule.ts",
+      "id": "create > onNode",
+      "maxLength": 60,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 5,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/correctness/no-ngzone/rule.ts",
+      "id": "create > onNode > visit",
+      "maxLength": 33,
+      "maxParams": 1,
+      "maxNesting": 4,
+      "maxComplexity": 16,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/correctness/signal-effect-must-be-destroy-scoped/rule.ts",
+      "id": "create > onNode",
+      "maxLength": 30,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 10,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/correctness/signal-effect-must-be-destroy-scoped/rule.ts",
+      "id": "hasExplicitLifecycleOwnership",
+      "maxLength": 25,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 13,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/correctness/signal-no-side-effects-in-computed/rule.ts",
+      "id": "classifyExpression",
+      "maxLength": 24,
+      "maxParams": 2,
+      "maxNesting": 1,
+      "maxComplexity": 12,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/correctness/signal-no-side-effects-in-computed/rule.ts",
+      "id": "create",
+      "maxLength": 48,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/correctness/signal-no-side-effects-in-computed/rule.ts",
+      "id": "create > onNode",
+      "maxLength": 38,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 12,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/modernization/no-content-decorator/rule.ts",
+      "id": "create",
+      "maxLength": 50,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/modernization/no-content-decorator/rule.ts",
+      "id": "create > onNode",
+      "maxLength": 43,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 12,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/modernization/no-view-decorator/rule.ts",
+      "id": "create",
+      "maxLength": 50,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/modernization/no-view-decorator/rule.ts",
+      "id": "create > onNode",
+      "maxLength": 43,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 12,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/modernization/prefer-inject-over-constructor-di/rule.ts",
+      "id": "create",
+      "maxLength": 50,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/modernization/signal-prefer-input-signal/rule.ts",
+      "id": "create",
+      "maxLength": 61,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/modernization/signal-prefer-input-signal/rule.ts",
+      "id": "create > onNode",
+      "maxLength": 53,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 15,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/modernization/signal-prefer-model/rule.ts",
+      "id": "create",
+      "maxLength": 58,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/modernization/signal-prefer-model/rule.ts",
+      "id": "create > onNode",
+      "maxLength": 51,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 15,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/modernization/signal-prefer-output-function/rule.ts",
+      "id": "create",
+      "maxLength": 53,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/modernization/signal-prefer-output-function/rule.ts",
+      "id": "create > onNode",
+      "maxLength": 36,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 11,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/performance/template-no-call-expression/rule.ts",
+      "id": "hasFlaggedCallExpression",
+      "maxLength": 24,
+      "maxParams": 3,
+      "maxNesting": 3,
+      "maxComplexity": 10,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/reactivity/rxjs-avoid-subject-as-event-bus/rule.ts",
+      "id": "collectBridgeSubjects",
+      "maxLength": 26,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 9,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/reactivity/rxjs-avoid-subject-as-event-bus/rule.ts",
+      "id": "create",
+      "maxLength": 78,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/reactivity/rxjs-avoid-subject-as-event-bus/rule.ts",
+      "id": "create > onNode",
+      "maxLength": 61,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 19,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/reactivity/rxjs-no-subscribe-in-component/rule.ts",
+      "id": "create",
+      "maxLength": 53,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/reactivity/rxjs-no-subscribe-in-component/rule.ts",
+      "id": "isFireAndForget",
+      "maxLength": 26,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 9,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/reactivity/rxjs-prefer-to-signal-for-template-state/rule.ts",
+      "id": "create",
+      "maxLength": 64,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/reactivity/rxjs-prefer-to-signal-for-template-state/rule.ts",
+      "id": "create > onNode",
+      "maxLength": 46,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 14,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/reactivity/rxjs-require-take-until-destroyed/rule.ts",
+      "id": "create",
+      "maxLength": 54,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/reactivity/signal-avoid-untracked-overuse/rule.ts",
+      "id": "collectRenderHookRanges",
+      "maxLength": 28,
+      "maxParams": 1,
+      "maxNesting": 4,
+      "maxComplexity": 9,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/reactivity/signal-avoid-untracked-overuse/rule.ts",
+      "id": "create",
+      "maxLength": 49,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/reactivity/signal-prefer-computed-over-sync-effect/rule.ts",
+      "id": "analyzeEffectBody",
+      "maxLength": 47,
+      "maxParams": 2,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/reactivity/signal-prefer-computed-over-sync-effect/rule.ts",
+      "id": "classifyCall",
+      "maxLength": 59,
+      "maxParams": 3,
+      "maxNesting": 2,
+      "maxComplexity": 15,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/reactivity/signal-prefer-computed-over-sync-effect/rule.ts",
+      "id": "create",
+      "maxLength": 52,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/reactivity/signal-prefer-computed-over-sync-effect/rule.ts",
+      "id": "create > onNode",
+      "maxLength": 35,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 13,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-16"
+    },
+    {
+      "file": "src/rules/angular/ssr/no-document-access/rule.ts",
+      "id": "collectBrowserGuardVars",
+      "maxLength": 39,
+      "maxParams": 1,
+      "maxNesting": 5,
+      "maxComplexity": 22,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-17"
+    },
+    {
+      "file": "src/rules/angular/ssr/no-document-access/rule.ts",
+      "id": "create",
+      "maxLength": 80,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-17"
+    },
+    {
+      "file": "src/rules/angular/ssr/no-document-access/rule.ts",
+      "id": "create > onNode",
+      "maxLength": 70,
+      "maxParams": 1,
+      "maxNesting": 5,
+      "maxComplexity": 28,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-17"
+    },
+    {
+      "file": "src/rules/angular/ssr/no-document-access/rule.ts",
+      "id": "detectGuardType",
+      "maxLength": 30,
+      "maxParams": 2,
+      "maxNesting": 3,
+      "maxComplexity": 16,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-17"
+    },
+    {
+      "file": "src/rules/angular/ssr/prefer-after-render-over-after-view-init/rule.ts",
+      "id": "bodyTouchesDom > visit",
+      "maxLength": 20,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 11,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-17"
+    },
+    {
+      "file": "src/rules/angular/ssr/prefer-after-render-over-after-view-init/rule.ts",
+      "id": "create",
+      "maxLength": 43,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-17"
+    },
+    {
+      "file": "src/rules/angular/ssr/prefer-after-render-over-after-view-init/rule.ts",
+      "id": "create > onNode",
+      "maxLength": 33,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 12,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-17"
+    },
+    {
+      "file": "src/rules/angular/template/template-no-async-pipe-duplication/rule.ts",
+      "id": "stringifyExpr",
+      "maxLength": 72,
+      "maxParams": 2,
+      "maxNesting": 2,
+      "maxComplexity": 33,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-17"
+    },
+    {
+      "file": "src/rules/inspection/ast-navigation.ts",
+      "id": "childNodes",
+      "maxLength": 27,
+      "maxParams": 1,
+      "maxNesting": 4,
+      "maxComplexity": 16,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-15"
+    },
+    {
+      "file": "src/rules/inspection/ast-navigation.ts",
+      "id": "getObjectProperty",
+      "maxLength": 23,
+      "maxParams": 2,
+      "maxNesting": 2,
+      "maxComplexity": 11,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-15"
+    },
+    {
+      "file": "src/rules/inspection/class-members.ts",
+      "id": "getParamIdentifierName",
+      "maxLength": 24,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 11,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-15"
+    },
+    {
+      "file": "src/rules/inspection/class-members.ts",
+      "id": "getParamTypeName",
+      "maxLength": 27,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 15,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-15"
+    },
+    {
+      "file": "src/rules/inspection/rxjs-patterns.ts",
+      "id": "collectAllRxjsAliases",
+      "maxLength": 42,
+      "maxParams": 2,
+      "maxNesting": 5,
+      "maxComplexity": 10,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-15"
+    },
+    {
+      "file": "src/rules/inspection/rxjs-patterns.ts",
+      "id": "collectRxjsAliases",
+      "maxLength": 33,
+      "maxParams": 2,
+      "maxNesting": 4,
+      "maxComplexity": 9,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-15"
+    },
+    {
+      "file": "src/rules/inspection/rxjs-patterns.ts",
+      "id": "isLikelyHttpObservable",
+      "maxLength": 36,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 14,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-15"
+    },
+    {
+      "file": "src/rules/inspection/signal-patterns.ts",
+      "id": "findEffectCalls",
+      "maxLength": 23,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-15"
+    },
+    {
+      "file": "src/rules/inspection/signal-patterns.ts",
+      "id": "isAllowedEffectCall",
+      "maxLength": 24,
+      "maxParams": 1,
+      "maxNesting": 1,
+      "maxComplexity": 11,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-15"
+    },
+    {
+      "file": "src/rules/inspection/type-resolution.ts",
+      "id": "hasManualTeardownInSourceFile",
+      "maxLength": 38,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 11,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-15"
+    },
+    {
+      "file": "src/rules/inspection/type-resolution.ts",
+      "id": "isAngularComponentOrDirectiveSource",
+      "maxLength": 32,
+      "maxParams": 3,
+      "maxNesting": 3,
+      "maxComplexity": 16,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-15"
+    },
+    {
+      "file": "src/rules/inspection/type-resolution.ts",
+      "id": "isLikelyAngularInjectableSymbol",
+      "maxLength": 30,
+      "maxParams": 1,
+      "maxNesting": 4,
+      "maxComplexity": 12,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-15"
+    },
+    {
+      "file": "src/rules/registry/rule-registry.ts",
+      "id": "deriveAstRequirements",
+      "maxLength": 24,
+      "maxParams": 1,
+      "maxNesting": 2,
+      "maxComplexity": 11,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-15"
+    },
+    {
+      "file": "src/rules/resolution/loader.ts",
+      "id": "resolveExtendsChain",
+      "maxLength": 40,
+      "maxParams": 4,
+      "maxNesting": 3,
+      "maxComplexity": 8,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-15"
+    },
+    {
+      "file": "src/rules/resolution/merger.ts",
+      "id": "mergeRulesConfigs",
+      "maxLength": 19,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 4,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-15"
+    },
+    {
+      "file": "src/rules/resolution/resolver.ts",
+      "id": "resolveRules",
+      "maxLength": 114,
+      "maxParams": 3,
+      "maxNesting": 3,
+      "maxComplexity": 12,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-15"
+    },
+    {
+      "file": "src/rules/shared/correctness/rxjs-no-nested-subscribe/rule.ts",
+      "id": "getHandlersFromObserver",
+      "maxLength": 19,
+      "maxParams": 1,
+      "maxNesting": 3,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-18"
+    },
+    {
+      "file": "src/rules/shared/testing/spec-no-focused-test/rule.ts",
+      "id": "create",
+      "maxLength": 42,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 1,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-18"
+    },
+    {
+      "file": "src/testing/fake-framework.ts",
+      "id": "createFakeFrameworkAdapter",
+      "maxLength": 44,
+      "maxParams": 1,
+      "maxNesting": 0,
+      "maxComplexity": 7,
+      "allowMissingExportedReturnType": false,
+      "targetTicket": "FNA-04"
+    }
+  ]
+}
