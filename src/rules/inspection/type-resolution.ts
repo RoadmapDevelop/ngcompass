@@ -12,23 +12,9 @@ import type { AstNode } from '../models/index.js';
 import { getNodeStart } from './ast-navigation.js';
 
 const INJECTABLE_SYMBOL_SUFFIXES: readonly string[] = [
-  'Service',
-  'Facade',
-  'Store',
-  'Client',
-  'Repository',
-  'Adapter',
-  'Controller',
-  'Provider',
-  'Registry',
-  'Logger',
-  'Router',
-  'Injector',
-  'Handler',
-  'Interceptor',
-  'Guard',
-  'Resolver',
-  'Validator',
+  'Service', 'Facade', 'Store', 'Client', 'Repository', 'Adapter',
+  'Controller', 'Provider', 'Registry', 'Logger', 'Router', 'Injector',
+  'Handler', 'Interceptor', 'Guard', 'Resolver', 'Validator',
 ];
 
 const TS_LIB_PATH_MARKER = '/typescript/lib/lib.';
@@ -120,6 +106,25 @@ export function getTsSymbolAtOxcNode(
   }
 }
 
+function isAngularComponentOrDirectiveDecorator(
+  decorator: ts.Decorator,
+  typeChecker: ts.TypeChecker,
+  angularTypes: AngularTypeIndex
+): boolean {
+  const expr = ts.isCallExpression(decorator.expression)
+    ? decorator.expression.expression
+    : decorator.expression;
+  if (!ts.isIdentifier(expr)) return false;
+  if (expr.text !== 'Component' && expr.text !== 'Directive') return false;
+
+  const symbol = typeChecker.getSymbolAtLocation(expr);
+  const resolved =
+    symbol && symbol.flags & ts.SymbolFlags.Alias
+      ? typeChecker.getAliasedSymbol(symbol)
+      : symbol;
+  return angularTypes.isFromAngularCore(resolved);
+}
+
 export function isAngularComponentOrDirectiveSource(
   sourceFile: ts.SourceFile | undefined,
   typeChecker: ts.TypeChecker | undefined,
@@ -131,26 +136,27 @@ export function isAngularComponentOrDirectiveSource(
     if (!ts.isClassDeclaration(statement) || !ts.canHaveDecorators(statement)) {
       continue;
     }
-
-    const decorators = ts.getDecorators(statement);
-    if (!decorators) continue;
-
-    for (const dec of decorators) {
-      const expr = ts.isCallExpression(dec.expression)
-        ? dec.expression.expression
-        : dec.expression;
-      if (!ts.isIdentifier(expr)) continue;
-      if (expr.text !== 'Component' && expr.text !== 'Directive') continue;
-
-      const symbol = typeChecker.getSymbolAtLocation(expr);
-      const resolved =
-        symbol && symbol.flags & ts.SymbolFlags.Alias
-          ? typeChecker.getAliasedSymbol(symbol)
-          : symbol;
-      if (angularTypes.isFromAngularCore(resolved)) return true;
-    }
+    const decorators = ts.getDecorators(statement) ?? [];
+    const matched = decorators.some((dec) =>
+      isAngularComponentOrDirectiveDecorator(dec, typeChecker, angularTypes)
+    );
+    if (matched) return true;
   }
   return false;
+}
+
+function isInjectableDecorator(decorator: ts.Decorator): boolean {
+  const expr = decorator.expression;
+  return (
+    ts.isCallExpression(expr) &&
+    ts.isIdentifier(expr.expression) &&
+    expr.expression.text === 'Injectable'
+  );
+}
+
+function hasInjectableDecorator(decl: ts.Declaration): boolean {
+  if (!ts.canHaveDecorators(decl)) return false;
+  return (ts.getDecorators(decl) ?? []).some(isInjectableDecorator);
 }
 
 export function isLikelyAngularInjectableSymbol(
@@ -163,47 +169,30 @@ export function isLikelyAngularInjectableSymbol(
     if (INJECTABLE_SYMBOL_SUFFIXES.some((suffix) => name.endsWith(suffix))) {
       return true;
     }
-
-    const decls = symbol.getDeclarations();
-    if (!decls || decls.length === 0) return false;
-
-    const decl = decls[0]!;
-    if (!ts.canHaveDecorators(decl)) return false;
-
-    const decorators = ts.getDecorators(decl) ?? [];
-    for (const dec of decorators) {
-      const expr = dec.expression;
-      if (ts.isCallExpression(expr) && ts.isIdentifier(expr.expression)) {
-        if (expr.expression.text === 'Injectable') return true;
-      }
-    }
-
-    return false;
+    const decl = symbol.getDeclarations()?.[0];
+    return decl ? hasInjectableDecorator(decl) : false;
   } catch {
     return false;
   }
 }
 
-export function isTypeScriptLibSymbol(symbol: ts.Symbol | undefined): boolean {
-  if (!symbol) return false;
-  const declarations = symbol.getDeclarations();
+function hasDeclarationPathMarker(
+  symbol: ts.Symbol | undefined,
+  marker: string
+): boolean {
+  const declarations = symbol?.getDeclarations();
   if (!declarations) return false;
-  for (const decl of declarations) {
-    const file = decl.getSourceFile().fileName.replace(/\\/g, '/');
-    if (file.includes(TS_LIB_PATH_MARKER)) return true;
-  }
-  return false;
+  return declarations.some((decl) =>
+    decl.getSourceFile().fileName.replace(/\\/g, '/').includes(marker)
+  );
+}
+
+export function isTypeScriptLibSymbol(symbol: ts.Symbol | undefined): boolean {
+  return hasDeclarationPathMarker(symbol, TS_LIB_PATH_MARKER);
 }
 
 export function isDomLibSymbol(symbol: ts.Symbol | undefined): boolean {
-  if (!symbol) return false;
-  const declarations = symbol.getDeclarations();
-  if (!declarations) return false;
-  for (const decl of declarations) {
-    const file = decl.getSourceFile().fileName.replace(/\\/g, '/');
-    if (file.includes(TS_DOM_LIB_PATH_MARKER)) return true;
-  }
-  return false;
+  return hasDeclarationPathMarker(symbol, TS_DOM_LIB_PATH_MARKER);
 }
 
 export function ensureRuleSourceFile(
@@ -245,41 +234,53 @@ export function isAngularComponentOrDirectiveFile(
   );
 }
 
+function isZeroArgUnsubscribeCall(node: ts.Node): boolean {
+  return (
+    ts.isCallExpression(node) &&
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === 'unsubscribe' &&
+    node.arguments.length === 0
+  );
+}
+
+function containsZeroArgUnsubscribeCall(root: ts.Node): boolean {
+  let found = false;
+  const visit = (node: ts.Node): void => {
+    if (found) return;
+    if (isZeroArgUnsubscribeCall(node)) {
+      found = true;
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(root);
+  return found;
+}
+
+function isNgOnDestroyWithBody(
+  member: ts.ClassElement
+): member is ts.MethodDeclaration & { readonly body: ts.Block } {
+  return (
+    ts.isMethodDeclaration(member) &&
+    member.body !== undefined &&
+    ts.isIdentifier(member.name) &&
+    member.name.text === 'ngOnDestroy'
+  );
+}
+
+function hasUnsubscribeInNgOnDestroy(classDecl: ts.ClassDeclaration): boolean {
+  return classDecl.members.some(
+    (member) =>
+      isNgOnDestroyWithBody(member) &&
+      containsZeroArgUnsubscribeCall(member.body)
+  );
+}
+
 export function hasManualTeardownInSourceFile(
   sourceFile: ts.SourceFile | undefined
 ): boolean {
   if (!sourceFile) return false;
-
-  for (const statement of sourceFile.statements) {
-    if (!ts.isClassDeclaration(statement)) continue;
-    for (const member of statement.members) {
-      if (!ts.isMethodDeclaration(member)) continue;
-      if (
-        !member.name ||
-        !ts.isIdentifier(member.name) ||
-        member.name.text !== 'ngOnDestroy'
-      ) {
-        continue;
-      }
-      if (!member.body) continue;
-
-      let found = false;
-      const visit = (node: ts.Node): void => {
-        if (found) return;
-        if (
-          ts.isCallExpression(node) &&
-          ts.isPropertyAccessExpression(node.expression) &&
-          node.expression.name.text === 'unsubscribe' &&
-          node.arguments.length === 0
-        ) {
-          found = true;
-          return;
-        }
-        ts.forEachChild(node, visit);
-      };
-      visit(member.body);
-      if (found) return true;
-    }
-  }
-  return false;
+  return sourceFile.statements.some(
+    (stmt) => ts.isClassDeclaration(stmt) && hasUnsubscribeInNgOnDestroy(stmt)
+  );
 }

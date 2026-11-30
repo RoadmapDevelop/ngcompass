@@ -44,77 +44,99 @@ function findAsyncExpression(
   return null;
 }
 
+function stringifyLiteral(node: AstNode): string | null {
+  const value = node.value;
+  if (value === null) return 'null';
+  const kind = typeof value;
+  if (
+    kind === 'string' ||
+    kind === 'number' ||
+    kind === 'boolean' ||
+    kind === 'bigint'
+  ) {
+    return String(value);
+  }
+  return null;
+}
+
+function stringifyCallExpr(node: AstNode, depth: number): string {
+  const callee = stringifyExpr(node.callee, depth + 1);
+  const rawArgs = Array.isArray(node.arguments) ? node.arguments : [];
+  const args = rawArgs.map((arg) => stringifyExpr(arg, depth + 1) ?? '?');
+  return `${callee}(${args.join(',')})`;
+}
+
+function stringifyMemberExpr(node: AstNode, depth: number): string | null {
+  const obj = stringifyExpr(node.object, depth + 1);
+  const prop = getStaticPropertyName(node);
+  return obj && prop ? `${obj}.${prop}` : null;
+}
+
+function stringifyBinaryLikeExpr(node: AstNode, depth: number): string | null {
+  if (node.type === 'BinaryExpression' && node.operator === '|') return null;
+  const left = stringifyExpr(node.left, depth + 1);
+  const right = stringifyExpr(node.right, depth + 1);
+  return left && right ? `${left}${node.operator}${right}` : null;
+}
+
+function stringifyArrayExpr(node: AstNode, depth: number): string {
+  const elements = (node.elements ?? []).map(
+    (el) => stringifyExpr(el, depth + 1) ?? '?'
+  );
+  return `[${elements.join(',')}]`;
+}
+
+function stringifyObjectExpr(node: AstNode, depth: number): string {
+  const props = (node.properties ?? []).map((prop) => {
+    const key = prop.key ? stringifyExpr(prop.key, depth + 1) : '?';
+    const val = prop.value
+      ? stringifyExpr(prop.value as AstNode, depth + 1)
+      : '?';
+    return `${key}:${val}`;
+  });
+  return `{${props.join(',')}}`;
+}
+
+type ExprStringifier = (node: AstNode, depth: number) => string | null;
+
+const EXPR_STRINGIFIERS: ReadonlyMap<string, ExprStringifier> = new Map([
+  ['Identifier', (node) => node.name as string],
+  ['ThisExpression', () => 'this'],
+  ['Literal', (node) => stringifyLiteral(node)],
+  ['CallExpression', stringifyCallExpr],
+  [
+    'UnaryExpression',
+    (node, depth) => `${node.operator}${stringifyExpr(node.argument, depth + 1)}`,
+  ],
+  [
+    'ConditionalExpression',
+    (node, depth) =>
+      `${stringifyExpr(node.test, depth + 1)}?${stringifyExpr(node.consequent, depth + 1)}:${stringifyExpr(node.alternate, depth + 1)}`,
+  ],
+  [
+    'OptionalExpression',
+    (node, depth) => stringifyExpr(node.expression, depth + 1),
+  ],
+  [
+    'ChainExpression',
+    (node, depth) => stringifyExpr(node.expression, depth + 1),
+  ],
+  ['LogicalExpression', stringifyBinaryLikeExpr],
+  ['BinaryExpression', stringifyBinaryLikeExpr],
+  ['AssignmentExpression', stringifyBinaryLikeExpr],
+  ['ArrayExpression', stringifyArrayExpr],
+  ['ObjectExpression', stringifyObjectExpr],
+  ['TemplateLiteral', () => '`tmpl`'],
+]);
+
 function stringifyExpr(
   node: AstNode | null | undefined,
   depth = 0
 ): string | null {
   if (!node || depth > 10) return null;
-
-  if (node.type === 'Identifier') return node.name as string;
-  if (node.type === 'ThisExpression') return 'this';
-  if (node.type === 'Literal') {
-    const v = node.value;
-    if (v === null) return 'null';
-    if (
-      typeof v === 'string' ||
-      typeof v === 'number' ||
-      typeof v === 'boolean' ||
-      typeof v === 'bigint'
-    ) {
-      return String(v);
-    }
-    return null;
-  }
-
-  if (node.type === 'CallExpression') {
-    const callee = stringifyExpr(node.callee, depth + 1);
-    const args = (Array.isArray(node.arguments) ? node.arguments : []).map(
-      (a) => stringifyExpr(a, depth + 1) ?? '?'
-    );
-    return `${callee}(${args.join(',')})`;
-  }
-
-  if (isMemberExpressionLike(node)) {
-    const obj = stringifyExpr(node.object, depth + 1);
-    const prop = getStaticPropertyName(node);
-    if (obj && prop) return `${obj}.${prop}`;
-  }
-
-  if (node.type === 'UnaryExpression') {
-    return `${node.operator}${stringifyExpr(node.argument, depth + 1)}`;
-  }
-  if (node.type === 'ConditionalExpression') {
-    return `${stringifyExpr(node.test, depth + 1)}?${stringifyExpr(node.consequent, depth + 1)}:${stringifyExpr(node.alternate, depth + 1)}`;
-  }
-  if (node.type === 'OptionalExpression' || node.type === 'ChainExpression') {
-    return stringifyExpr(node.expression, depth + 1);
-  }
-  if (
-    node.type === 'LogicalExpression' ||
-    (node.type === 'BinaryExpression' && node.operator !== '|') ||
-    node.type === 'AssignmentExpression'
-  ) {
-    const left = stringifyExpr(node.left, depth + 1);
-    const right = stringifyExpr(node.right, depth + 1);
-    if (left && right) return `${left}${node.operator}${right}`;
-  }
-  if (node.type === 'ArrayExpression') {
-    const elements = (node.elements ?? []).map(
-      (e) => stringifyExpr(e, depth + 1) ?? '?'
-    );
-    return `[${elements.join(',')}]`;
-  }
-  if (node.type === 'ObjectExpression') {
-    const props = (node.properties ?? []).map((p) => {
-      const key = p.key ? stringifyExpr(p.key, depth + 1) : '?';
-      const val = p.value ? stringifyExpr(p.value as AstNode, depth + 1) : '?';
-      return `${key}:${val}`;
-    });
-    return `{${props.join(',')}}`;
-  }
-  if (node.type === 'TemplateLiteral') return '`tmpl`';
-
-  return null;
+  if (isMemberExpressionLike(node)) return stringifyMemberExpr(node, depth);
+  const handler = node.type ? EXPR_STRINGIFIERS.get(node.type) : undefined;
+  return handler ? handler(node, depth) : null;
 }
 
 export const templateNoAsyncPipeDuplicationRule: RuleDefinition<

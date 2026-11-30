@@ -5,9 +5,11 @@ import {
   time,
   timeEnd,
   type NormalizedAnalyzerConfig,
+  type PresetConfig,
   type ResolvedRule,
   type ResolvedRulesMap,
   type Result,
+  type RuleConfigFull,
   type RuleResolutionResult,
   type RulesConfig,
 } from '../../core/index.js';
@@ -23,6 +25,182 @@ export interface ResolveRulesOptions {
   readonly registry?: RuleRegistry;
 }
 
+interface RuleEvaluationContext {
+  readonly registry: RuleRegistry;
+  readonly angularVersion: string | null;
+  readonly userConfiguredRules: Readonly<Record<string, unknown>>;
+}
+
+interface ResolutionBuildSummary {
+  readonly resolvedRules: Map<string, ResolvedRule>;
+  readonly skippedByVersion: string[];
+  readonly enabledCount: number;
+  readonly disabledCount: number;
+  readonly unknownRules: number;
+}
+
+type EvaluatedRule =
+  | { readonly status: 'unknown' }
+  | { readonly status: 'skipped-version' }
+  | {
+      readonly status: 'resolved';
+      readonly rule: ResolvedRule;
+      readonly enabled: boolean;
+    };
+
+function mergePresetAndUserRules(
+  presets: ReadonlyArray<PresetConfig>,
+  userRules: RulesConfig | undefined
+): ReadonlyMap<string, RuleConfigFull> {
+  const mergedPresetRules = mergeRulesConfigs(presets.map((p) => p.rules));
+  debug('loader', `Merged preset rules: ${mergedPresetRules.size} rules`);
+
+  const finalRules = applyOverrides(mergedPresetRules, userRules ?? {});
+  debug('loader', `Final merged rules: ${finalRules.size} rules`);
+  return finalRules;
+}
+
+function evaluateRuleEntry(
+  ruleName: string,
+  ruleConfig: RuleConfigFull,
+  ctx: RuleEvaluationContext
+): EvaluatedRule {
+  if (!ctx.registry.has(ruleName)) {
+    debug('loader', `Warning: Unknown rule "${ruleName}" (will be skipped)`);
+    return { status: 'unknown' };
+  }
+
+  const metadata = ctx.registry.getMetadata(ruleName)!;
+  const gate = decideVersionGate(
+    metadata,
+    ctx.angularVersion,
+    Object.hasOwn(ctx.userConfiguredRules, ruleName)
+  );
+
+  if (gate === 'skip') {
+    const msg = `Skipping "${ruleName}": requires Angular ${metadata.minAngularVersion}, detected ${ctx.angularVersion}`;
+    debug('loader', msg);
+    return { status: 'skipped-version' };
+  }
+
+  if (gate === 'invalid-floor') {
+    const msg = `Warning: Rule "${ruleName}" declares an unparseable minAngularVersion ("${metadata.minAngularVersion}") and will always run`;
+    debug('loader', msg);
+  }
+
+  return {
+    status: 'resolved',
+    rule: {
+      name: ruleName,
+      severity: ruleConfig.severity,
+      options: ruleConfig.options ?? {},
+      metadata,
+    },
+    enabled: isRuleEnabled(ruleConfig),
+  };
+}
+
+function buildResolvedRules(
+  finalRules: ReadonlyMap<string, RuleConfigFull>,
+  ctx: RuleEvaluationContext
+): ResolutionBuildSummary {
+  const resolvedRules = new Map<string, ResolvedRule>();
+  const skippedByVersion: string[] = [];
+  let enabledCount = 0;
+  let disabledCount = 0;
+  let unknownRules = 0;
+
+  for (const [ruleName, ruleConfig] of finalRules) {
+    const evaluated = evaluateRuleEntry(ruleName, ruleConfig, ctx);
+    if (evaluated.status === 'unknown') {
+      unknownRules++;
+      continue;
+    }
+    if (evaluated.status === 'skipped-version') {
+      skippedByVersion.push(ruleName);
+      continue;
+    }
+    resolvedRules.set(ruleName, evaluated.rule);
+    enabledCount += evaluated.enabled ? 1 : 0;
+    disabledCount += evaluated.enabled ? 0 : 1;
+  }
+
+  return {
+    resolvedRules,
+    skippedByVersion,
+    enabledCount,
+    disabledCount,
+    unknownRules,
+  };
+}
+
+function logResolutionSummary(
+  summary: ResolutionBuildSummary,
+  resolutionTime: number
+): void {
+  debug('loader', 'Rule resolution complete:');
+  debug('loader', `  Total rules: ${summary.resolvedRules.size}`);
+  debug('loader', `  Enabled: ${summary.enabledCount}`);
+  debug('loader', `  Disabled: ${summary.disabledCount}`);
+  debug('loader', `  Unknown (skipped): ${summary.unknownRules}`);
+  debug(
+    'loader',
+    `  Skipped by Angular version: ${summary.skippedByVersion.length}`
+  );
+  debug('loader', `  Resolution time: ${resolutionTime.toFixed(1)}ms`);
+}
+
+function buildResolutionResult(
+  summary: ResolutionBuildSummary,
+  presets: ReadonlyArray<PresetConfig>,
+  resolutionTime: number
+): RuleResolutionResult {
+  return {
+    rules: summary.resolvedRules,
+    metadata: {
+      totalRules: summary.resolvedRules.size,
+      enabledRules: summary.enabledCount,
+      disabledRules: summary.disabledCount,
+      presetsLoaded: presets.map((p) => p.name),
+      resolutionTime,
+      skippedByVersion: summary.skippedByVersion,
+    },
+  };
+}
+
+async function executeRuleResolution(
+  config: NormalizedAnalyzerConfig,
+  configDir: string,
+  options?: ResolveRulesOptions
+): Promise<Result<RuleResolutionResult>> {
+  debug('loader', `Resolving extends: ${JSON.stringify(config.extends)}`);
+  const presetsResult = await resolveExtendsChain(config.extends, {
+    configDir,
+    readPresetFile: options?.readPresetFile,
+  });
+  if (!presetsResult.ok) {
+    timeEnd('rule-resolution');
+    return presetsResult;
+  }
+
+  const presets = presetsResult.data;
+  debug('loader', `Loaded ${presets.length} preset(s)`);
+
+  const finalRules = mergePresetAndUserRules(
+    presets,
+    config.rules as RulesConfig | undefined
+  );
+  const summary = buildResolvedRules(finalRules, {
+    registry: options?.registry ?? createBuiltinRuleRegistry(),
+    angularVersion: config.angularVersion,
+    userConfiguredRules: config.rules ?? {},
+  });
+  const resolutionTime = timeEnd('rule-resolution');
+  logResolutionSummary(summary, resolutionTime);
+
+  return Ok(buildResolutionResult(summary, presets, resolutionTime));
+}
+
 export async function resolveRules(
   config: NormalizedAnalyzerConfig,
   configDir: string,
@@ -32,104 +210,7 @@ export async function resolveRules(
   debug('loader', 'Starting rule resolution');
 
   try {
-    debug('loader', `Resolving extends: ${JSON.stringify(config.extends)}`);
-    const presetsResult = await resolveExtendsChain(
-      config.extends,
-      configDir,
-      [],
-      options?.readPresetFile
-    );
-    if (!presetsResult.ok) {
-      timeEnd('rule-resolution');
-      return presetsResult;
-    }
-
-    const presets = presetsResult.data;
-    debug('loader', `Loaded ${presets.length} preset(s)`);
-
-    const mergedPresetRules = mergeRulesConfigs(presets.map((p) => p.rules));
-    debug('loader', `Merged preset rules: ${mergedPresetRules.size} rules`);
-
-    const finalRules = applyOverrides(
-      mergedPresetRules,
-      (config.rules ?? {}) as RulesConfig
-    );
-    debug('loader', `Final merged rules: ${finalRules.size} rules`);
-
-    const resolvedRules = new Map<string, ResolvedRule>();
-    const skippedByVersion: string[] = [];
-    const userConfiguredRules = config.rules ?? {};
-    let enabledCount = 0;
-    let disabledCount = 0;
-    let unknownRules = 0;
-
-    const registry = options?.registry ?? createBuiltinRuleRegistry();
-
-    for (const [ruleName, ruleConfig] of finalRules) {
-      if (!registry.has(ruleName)) {
-        debug(
-          'loader',
-          `Warning: Unknown rule "${ruleName}" (will be skipped)`
-        );
-        unknownRules++;
-        continue;
-      }
-
-      const metadata = registry.getMetadata(ruleName)!;
-      const gate = decideVersionGate(
-        metadata,
-        config.angularVersion,
-        Object.hasOwn(userConfiguredRules, ruleName)
-      );
-
-      if (gate === 'skip') {
-        debug(
-          'loader',
-          `Skipping "${ruleName}": requires Angular ${metadata.minAngularVersion}, detected ${config.angularVersion}`
-        );
-        skippedByVersion.push(ruleName);
-        continue;
-      }
-
-      if (gate === 'invalid-floor') {
-        debug(
-          'loader',
-          `Warning: Rule "${ruleName}" declares an unparseable minAngularVersion ("${metadata.minAngularVersion}") and will always run`
-        );
-      }
-
-      resolvedRules.set(ruleName, {
-        name: ruleName,
-        severity: ruleConfig.severity,
-        options: ruleConfig.options ?? {},
-        metadata,
-      });
-
-      if (isRuleEnabled(ruleConfig)) enabledCount++;
-      else disabledCount++;
-    }
-
-    const resolutionTime = timeEnd('rule-resolution');
-
-    debug('loader', 'Rule resolution complete:');
-    debug('loader', `  Total rules: ${resolvedRules.size}`);
-    debug('loader', `  Enabled: ${enabledCount}`);
-    debug('loader', `  Disabled: ${disabledCount}`);
-    debug('loader', `  Unknown (skipped): ${unknownRules}`);
-    debug('loader', `  Skipped by Angular version: ${skippedByVersion.length}`);
-    debug('loader', `  Resolution time: ${resolutionTime.toFixed(1)}ms`);
-
-    return Ok({
-      rules: resolvedRules,
-      metadata: {
-        totalRules: resolvedRules.size,
-        enabledRules: enabledCount,
-        disabledRules: disabledCount,
-        presetsLoaded: presets.map((p) => p.name),
-        resolutionTime,
-        skippedByVersion,
-      },
-    });
+    return await executeRuleResolution(config, configDir, options);
   } catch (error) {
     timeEnd('rule-resolution');
     return Err(

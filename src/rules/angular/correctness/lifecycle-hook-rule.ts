@@ -22,21 +22,45 @@ export interface LifecycleHookRuleConfig {
   readonly recommendation: string;
 }
 
+function collectLifecycleHookOffsets(
+  classNodeWrapper: AnyAngularClassNode,
+  hookName: string
+): readonly number[] {
+  if (
+    classNodeWrapper.decoratorName !== 'Component' &&
+    classNodeWrapper.decoratorName !== 'Directive'
+  ) {
+    return [];
+  }
+
+  const offsets: number[] = [];
+  for (const member of getClassBody(asAstNode(classNodeWrapper.node))) {
+    if (!isMethodDefinition(member)) continue;
+    if (getMethodName(member) !== hookName) continue;
+    offsets.push(getNodeStart(member));
+  }
+  return offsets;
+}
+
+function buildLifecycleHookMeta(config: LifecycleHookRuleConfig) {
+  return {
+    id: config.id,
+    description: `Disallow ${config.hookName} lifecycle hook in zoneless Angular components and directives.`,
+    category: 'correctness' as const,
+    defaultSeverity: 'error' as const,
+    tags: ['angular', 'correctness', 'zoneless', 'lifecycle'],
+    presets: ['zoneless', 'all'],
+    analysisKind: 'syntax' as const,
+    recommendation: config.recommendation,
+  };
+}
+
 export function defineLifecycleHookRule(
   config: LifecycleHookRuleConfig
 ): RuleDefinition<Readonly<Record<string, unknown>>, AnyAngularClassNode> {
   return defineRule<Readonly<Record<string, unknown>>, AnyAngularClassNode>({
     id: config.id,
-    meta: {
-      id: config.id,
-      description: `Disallow ${config.hookName} lifecycle hook in zoneless Angular components and directives.`,
-      category: 'correctness',
-      defaultSeverity: 'error',
-      tags: ['angular', 'correctness', 'zoneless', 'lifecycle'],
-      presets: ['zoneless', 'all'],
-      analysisKind: 'syntax',
-      recommendation: config.recommendation,
-    },
+    meta: buildLifecycleHookMeta(config),
     requirements: {
       capabilities: [
         requireCapability(SOURCE_TEXT_CAPABILITY),
@@ -46,27 +70,14 @@ export function defineLifecycleHookRule(
     },
     create(context) {
       const source = context.capabilities.require(SOURCE_TEXT_CAPABILITY);
-
       return {
         streamType: 'AnyAngularClass',
         onNode(classNodeWrapper: AnyAngularClassNode): void {
-          if (
-            classNodeWrapper.decoratorName !== 'Component' &&
-            classNodeWrapper.decoratorName !== 'Directive'
-          ) {
-            return;
-          }
-
-          const classBody = getClassBody(
-            asAstNode(classNodeWrapper.node)
-          );
-          for (const member of classBody) {
-            if (!isMethodDefinition(member)) continue;
-            if (getMethodName(member) !== config.hookName) continue;
-
-            const { line, column } = source.locator.location(
-              getNodeStart(member)
-            );
+          for (const offset of collectLifecycleHookOffsets(
+            classNodeWrapper,
+            config.hookName
+          )) {
+            const { line, column } = source.locator.location(offset);
             context.report({
               message: config.message,
               location: { file: context.filePath, line, column },

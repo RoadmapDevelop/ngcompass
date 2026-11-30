@@ -18,6 +18,11 @@ import type { AstNode } from '../../../models/index.js';
 const RULE_ID = 'no-content-decorator';
 const CONTENT_DECORATORS = new Set(['ContentChild', 'ContentChildren']);
 
+interface ContentDecoratorHit {
+  readonly decorator: string;
+  readonly offset: number;
+}
+
 function getDecoratorIdentifierName(node: AstNode): string {
   const expr = unwrapNode(node.expression ?? node);
   if (!expr) return '';
@@ -27,6 +32,44 @@ function getDecoratorIdentifierName(node: AstNode): string {
     if (callee?.type === 'Identifier') return (callee.name as string) ?? '';
   }
   return '';
+}
+
+function findContentDecorator(member: AstNode): ContentDecoratorHit | undefined {
+  const unwrapped = unwrapNode(member);
+  if (
+    !unwrapped ||
+    (unwrapped.type !== 'PropertyDefinition' &&
+      unwrapped.type !== 'AccessorProperty') ||
+    !Array.isArray(unwrapped.decorators)
+  ) {
+    return undefined;
+  }
+
+  for (const dec of unwrapped.decorators) {
+    const name = getDecoratorIdentifierName(dec);
+    if (CONTENT_DECORATORS.has(name)) {
+      return { decorator: name, offset: getNodeStart(unwrapped) };
+    }
+  }
+  return undefined;
+}
+
+function collectContentDecoratorHits(
+  classNodeWrapper: AnyAngularClassNode
+): readonly ContentDecoratorHit[] {
+  if (
+    classNodeWrapper.decoratorName !== 'Component' &&
+    classNodeWrapper.decoratorName !== 'Directive'
+  ) {
+    return [];
+  }
+
+  const hits: ContentDecoratorHit[] = [];
+  for (const member of getClassBody(asAstNode(classNodeWrapper.node))) {
+    const hit = findContentDecorator(member);
+    if (hit) hits.push(hit);
+  }
+  return hits;
 }
 
 export const noContentDecoratorRule: RuleDefinition<
@@ -57,43 +100,14 @@ export const noContentDecoratorRule: RuleDefinition<
     return {
       streamType: 'AnyAngularClass',
       onNode(classNodeWrapper: AnyAngularClassNode): void {
-        if (
-          classNodeWrapper.decoratorName !== 'Component' &&
-          classNodeWrapper.decoratorName !== 'Directive'
-        ) {
-          return;
-        }
-
-        const classBody = getClassBody(
-          asAstNode(classNodeWrapper.node)
-        );
-
-        for (const member of classBody) {
-          const unwrapped = unwrapNode(member);
-          if (
-            !unwrapped ||
-            (unwrapped.type !== 'PropertyDefinition' &&
-              unwrapped.type !== 'AccessorProperty') ||
-            !Array.isArray(unwrapped.decorators)
-          ) {
-            continue;
-          }
-
-          let matched: string | undefined;
-          for (const dec of unwrapped.decorators) {
-            const name = getDecoratorIdentifierName(dec);
-            if (CONTENT_DECORATORS.has(name)) {
-              matched = name;
-              break;
-            }
-          }
-          if (!matched) continue;
-
-          const { line, column } = source.locator.location(
-            getNodeStart(unwrapped)
-          );
+        for (const hit of collectContentDecoratorHits(classNodeWrapper)) {
+          const { line, column } = source.locator.location(hit.offset);
+          const replacement =
+            hit.decorator === 'ContentChild'
+              ? 'contentChild'
+              : 'contentChildren';
           context.report({
-            message: `Avoid @${matched}(); use the ${matched === 'ContentChild' ? 'contentChild' : 'contentChildren'}() signal version instead.`,
+            message: `Avoid @${hit.decorator}(); use the ${replacement}() signal version instead.`,
             location: { file: context.filePath, line, column },
             severity: 'error',
           });

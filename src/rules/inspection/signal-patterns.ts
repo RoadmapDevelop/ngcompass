@@ -11,17 +11,24 @@ import {
   unwrapNode,
 } from './ast-navigation.js';
 
+function getEffectOptionsObject(
+  callExprRaw: AstNode | null | undefined
+): AstNode | null {
+  const callExpr = unwrapNode(callExprRaw);
+  if (callExpr?.type !== 'CallExpression') return null;
+
+  const args = callExpr.arguments;
+  if (!Array.isArray(args) || args.length < 2) return null;
+
+  const options = unwrapNode(args[1]);
+  return options?.type === 'ObjectExpression' ? options : null;
+}
+
 export function isAllowedEffectCall(
   callExprRaw: AstNode | null | undefined
 ): boolean {
-  const callExpr = unwrapNode(callExprRaw);
-  if (!callExpr || callExpr.type !== 'CallExpression') return false;
-
-  const args = callExpr.arguments;
-  if (!Array.isArray(args) || args.length < 2) return false;
-
-  const options = unwrapNode(args[1]);
-  if (!options || options.type !== 'ObjectExpression') return false;
+  const options = getEffectOptionsObject(callExprRaw);
+  if (!options) return false;
 
   const injectorProp = getObjectProperty(options, 'injector');
   if (injectorProp && !isLiteralNullOrUndefined(injectorProp.value as AstNode)) {
@@ -29,11 +36,17 @@ export function isAllowedEffectCall(
   }
 
   const manualCleanupProp = getObjectProperty(options, 'manualCleanup');
-  if (manualCleanupProp && isLiteralTrue(manualCleanupProp.value as AstNode)) {
-    return true;
-  }
+  return Boolean(
+    manualCleanupProp && isLiteralTrue(manualCleanupProp.value as AstNode)
+  );
+}
 
-  return false;
+function isDisallowedEffectCall(node: AstNode): boolean {
+  return (
+    node.type === 'CallExpression' &&
+    isCalleeNamed(node.callee, 'effect') &&
+    !isAllowedEffectCall(node)
+  );
 }
 
 export function findEffectCalls(root: AstNode | null | undefined): AstNode[] {
@@ -41,18 +54,12 @@ export function findEffectCalls(root: AstNode | null | undefined): AstNode[] {
   const hits: AstNode[] = [];
   const stack: AstNode[] = [root];
 
-  while (stack.length) {
-    const node = stack.pop()!;
-    const n = unwrapNode(node);
-    if (!n) continue;
+  while (stack.length > 0) {
+    const node = unwrapNode(stack.pop());
+    if (!node) continue;
 
-    if (n.type === 'CallExpression') {
-      if (isCalleeNamed(n.callee, 'effect') && !isAllowedEffectCall(n)) {
-        hits.push(n);
-      }
-    }
-
-    for (const child of childNodes(n)) {
+    if (isDisallowedEffectCall(node)) hits.push(node);
+    for (const child of childNodes(node)) {
       stack.push(child);
     }
   }

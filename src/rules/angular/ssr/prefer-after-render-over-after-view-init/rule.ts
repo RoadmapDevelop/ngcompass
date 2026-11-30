@@ -50,30 +50,56 @@ function isPropertyName(id: ts.Identifier): boolean {
   return false;
 }
 
+function isDomIdentifier(
+  node: ts.Identifier,
+  typeChecker: ts.TypeChecker
+): boolean {
+  if (isPropertyName(node)) return false;
+  const symbol = typeChecker.getSymbolAtLocation(node);
+  const resolved =
+    symbol && symbol.flags & ts.SymbolFlags.Alias
+      ? typeChecker.getAliasedSymbol(symbol)
+      : symbol;
+  return isDomLibSymbol(resolved ?? undefined);
+}
+
+function nodeTouchesDom(node: ts.Node, typeChecker: ts.TypeChecker): boolean {
+  if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
+    return typeOriginatesInDom(typeChecker.getTypeAtLocation(node.expression));
+  }
+  if (ts.isIdentifier(node)) return isDomIdentifier(node, typeChecker);
+  return false;
+}
+
 function bodyTouchesDom(node: ts.Node, typeChecker: ts.TypeChecker): boolean {
   let found = false;
-  const visit = (n: ts.Node): void => {
+  const visit = (current: ts.Node): void => {
     if (found) return;
-    if (ts.isPropertyAccessExpression(n) || ts.isElementAccessExpression(n)) {
-      if (typeOriginatesInDom(typeChecker.getTypeAtLocation(n.expression))) {
-        found = true;
-        return;
-      }
-    } else if (ts.isIdentifier(n) && !isPropertyName(n)) {
-      const symbol = typeChecker.getSymbolAtLocation(n);
-      const resolved =
-        symbol && symbol.flags & ts.SymbolFlags.Alias
-          ? typeChecker.getAliasedSymbol(symbol)
-          : symbol;
-      if (isDomLibSymbol(resolved ?? undefined)) {
-        found = true;
-        return;
-      }
+    if (nodeTouchesDom(current, typeChecker)) {
+      found = true;
+      return;
     }
-    ts.forEachChild(n, visit);
+    ts.forEachChild(current, visit);
   };
   visit(node);
   return found;
+}
+
+function collectDomLifecycleHooks(
+  tsClass: ts.ClassLikeDeclaration,
+  typeChecker: ts.TypeChecker
+): Array<{ readonly hookName: string; readonly start: number }> {
+  const matches: Array<{ readonly hookName: string; readonly start: number }> = [];
+  for (const member of tsClass.members) {
+    if (!ts.isMethodDeclaration(member) || !member.body) continue;
+    if (!ts.isIdentifier(member.name)) continue;
+    const hookName = member.name.text;
+    if (!LIFECYCLE_HOOKS.has(hookName)) continue;
+    if (bodyTouchesDom(member.body, typeChecker)) {
+      matches.push({ hookName, start: member.getStart() });
+    }
+  }
+  return matches;
 }
 
 export const preferAfterRenderOverAfterViewInitRule: RuleDefinition<
@@ -112,13 +138,10 @@ export const preferAfterRenderOverAfterViewInitRule: RuleDefinition<
     return {
       streamType: 'AnyAngularClass',
       onNode(streamNode: AnyAngularClassNode): void {
-        if (
-          streamNode.decoratorName !== 'Component' &&
-          streamNode.decoratorName !== 'Directive'
-        ) {
-          return;
-        }
-        if (!typeInfo?.typeChecker) return;
+        const isComponentOrDirective =
+          streamNode.decoratorName === 'Component' ||
+          streamNode.decoratorName === 'Directive';
+        if (!isComponentOrDirective || !typeInfo?.typeChecker) return;
 
         if (cachedSourceFile === null) {
           cachedSourceFile = resolveSourceFile(source, tsAst);
@@ -129,14 +152,9 @@ export const preferAfterRenderOverAfterViewInitRule: RuleDefinition<
         );
         if (!tsClass) return;
 
-        for (const member of tsClass.members) {
-          if (!ts.isMethodDeclaration(member) || !member.body) continue;
-          if (!ts.isIdentifier(member.name)) continue;
-          const hookName = member.name.text;
-          if (!LIFECYCLE_HOOKS.has(hookName)) continue;
-          if (!bodyTouchesDom(member.body, typeInfo.typeChecker)) continue;
-
-          const { line, column } = source.locator.location(member.getStart());
+        const hooks = collectDomLifecycleHooks(tsClass, typeInfo.typeChecker);
+        for (const { hookName, start } of hooks) {
+          const { line, column } = source.locator.location(start);
           context.report({
             message: `\`${hookName}\` contains DOM access that can run before browser-only APIs are safe.`,
             location: { file: context.filePath, line, column },

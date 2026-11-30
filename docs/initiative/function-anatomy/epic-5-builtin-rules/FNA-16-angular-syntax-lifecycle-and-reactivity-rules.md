@@ -5,7 +5,7 @@
 | **Epic** | [Epic 5 — Built-in Rules](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P1 |
-| **Status** | Open |
+| **Status** | Done |
 | **Dependencies** | `FNA-15` |
 
 ## Context & Goal

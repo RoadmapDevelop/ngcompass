@@ -100,25 +100,27 @@ export function getCalleeName(callExprRaw: AstNode | null | undefined): string {
   return '';
 }
 
+function getPropertyKeyName(key: AstNode | null | undefined): string {
+  if (!key) return '';
+  if (key.type === 'Identifier') return (key.name as string) ?? '';
+  if (key.type === 'Literal' && typeof key.value === 'string') return key.value;
+  return '';
+}
+
 export function getObjectProperty(
   objExpr: AstNode | null | undefined,
   name: string
 ): AstNode | null {
-  if (!objExpr || objExpr.type !== 'ObjectExpression') return null;
+  if (
+    objExpr?.type !== 'ObjectExpression' ||
+    !Array.isArray(objExpr.properties)
+  ) {
+    return null;
+  }
 
-  const props = objExpr.properties;
-  if (!Array.isArray(props)) return null;
-
-  for (const prop of props) {
-    if (!prop || prop.type !== 'Property') continue;
-    const key = prop.key;
-    const keyName =
-      key?.type === 'Identifier'
-        ? key.name
-        : key?.type === 'Literal' && typeof key.value === 'string'
-          ? key.value
-          : '';
-    if (keyName === name) return prop;
+  for (const prop of objExpr.properties) {
+    if (prop?.type !== 'Property') continue;
+    if (getPropertyKeyName(prop.key) === name) return prop;
   }
 
   return null;
@@ -139,31 +141,35 @@ export function isLiteralNullOrUndefined(
   return false;
 }
 
+function* yieldObjectElements(items: readonly unknown[]): Iterable<AstNode> {
+  for (const el of items) {
+    if (el && typeof el === 'object') yield el as AstNode;
+  }
+}
+
+function* yieldPropertyChildren(value: unknown): Iterable<AstNode> {
+  if (!value) return;
+  if (Array.isArray(value)) {
+    yield* yieldObjectElements(value);
+    return;
+  }
+  if (typeof value === 'object' && (value as AstNode).type) {
+    yield value as AstNode;
+  }
+}
+
 export function* childNodes(
   node: AstNode | null | undefined
 ): Iterable<AstNode> {
   if (!node || typeof node !== 'object') return;
-
   if (Array.isArray(node)) {
-    for (const el of node) {
-      if (el && typeof el === 'object') yield el as AstNode;
-    }
+    yield* yieldObjectElements(node);
     return;
   }
 
   for (const key in node) {
     if (SKIP_CHILD_KEYS.has(key)) continue;
-
-    const value = (node as Record<string, unknown>)[key];
-    if (!value) continue;
-
-    if (Array.isArray(value)) {
-      for (const el of value) {
-        if (el && typeof el === 'object') yield el as AstNode;
-      }
-    } else if (typeof value === 'object' && (value as AstNode).type) {
-      yield value as AstNode;
-    }
+    yield* yieldPropertyChildren((node as Record<string, unknown>)[key]);
   }
 }
 

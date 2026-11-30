@@ -41,6 +41,19 @@ function getNodeEnd(node: AstNode): number {
   );
 }
 
+function getRenderHookCallbackRange(
+  node: AstNode
+): readonly [number, number] | undefined {
+  if (node.type !== 'CallExpression' || !RENDER_HOOKS.has(getCalleeName(node))) {
+    return undefined;
+  }
+  const callback = unwrapNode(node.arguments?.[0]);
+  if (!callback) return undefined;
+  const start = getNodeStart(callback);
+  const end = getNodeEnd(callback);
+  return end > start ? [start, end] : undefined;
+}
+
 function collectRenderHookRanges(
   program: AstNode
 ): ReadonlyArray<readonly [number, number]> {
@@ -54,20 +67,25 @@ function collectRenderHookRanges(
     const node = unwrapNode(stack.pop());
     if (!node) continue;
 
-    if (
-      node.type === 'CallExpression' &&
-      RENDER_HOOKS.has(getCalleeName(node))
-    ) {
-      const callback = unwrapNode(node.arguments?.[0]);
-      if (callback) {
-        const start = getNodeStart(callback);
-        const end = getNodeEnd(callback);
-        if (end > start) ranges.push([start, end]);
-      }
-    }
+    const range = getRenderHookCallbackRange(node);
+    if (range) ranges.push([range[0], range[1]]);
     for (const child of childNodes(node)) stack.push(child);
   }
   return ranges;
+}
+
+function hasRenderHookAncestor(node: AstNode): boolean {
+  let parent = node.parent;
+  while (parent) {
+    if (
+      parent.type === 'CallExpression' &&
+      RENDER_HOOKS.has(getCalleeName(parent))
+    ) {
+      return true;
+    }
+    parent = parent.parent;
+  }
+  return false;
 }
 
 export const signalAvoidUntrackedRule: RuleDefinition<
@@ -100,32 +118,18 @@ export const signalAvoidUntrackedRule: RuleDefinition<
   create(context) {
     const source = context.capabilities.require(SOURCE_TEXT_CAPABILITY);
     const tsAst = context.capabilities.get(TYPESCRIPT_AST_CAPABILITY);
-
     let cachedRanges: ReadonlyArray<readonly [number, number]> | undefined;
-
-    const getRanges = (): ReadonlyArray<readonly [number, number]> => {
-      if (cachedRanges !== undefined) return cachedRanges;
-      const program = tsAst?.program as AstNode | undefined;
-      cachedRanges = program ? collectRenderHookRanges(program) : [];
-      return cachedRanges;
-    };
 
     const isInsideHook = (node: AstNode): boolean => {
       if (!RENDER_HOOK_PATTERN.test(source.content)) return false;
+      if (hasRenderHookAncestor(node)) return true;
 
-      let parent = node.parent;
-      while (parent) {
-        if (
-          parent.type === 'CallExpression' &&
-          RENDER_HOOKS.has(getCalleeName(parent))
-        ) {
-          return true;
-        }
-        parent = parent.parent;
+      if (cachedRanges === undefined) {
+        const program = tsAst?.program as AstNode | undefined;
+        cachedRanges = program ? collectRenderHookRanges(program) : [];
       }
-
       const start = getNodeStart(node);
-      return getRanges().some(([s, e]) => start >= s && start < e);
+      return cachedRanges.some(([s, e]) => start >= s && start < e);
     };
 
     return {
@@ -135,7 +139,6 @@ export const signalAvoidUntrackedRule: RuleDefinition<
         if (!isCalleeNamed(astNode.callee, 'untracked') || isInsideHook(astNode)) {
           return;
         }
-
         const { line, column } = source.locator.location(getNodeStart(astNode));
         context.report({
           message:

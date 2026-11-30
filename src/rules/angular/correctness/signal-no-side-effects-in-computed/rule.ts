@@ -102,27 +102,27 @@ function classifyCall(
   return undefined;
 }
 
-function classifyExpression(
-  node: ts.Node,
-  env: TypeCheckEnv
-): Violation | undefined {
+function isPropertyWriteExpression(node: ts.Node): boolean {
   if (
     ts.isBinaryExpression(node) &&
     isAssignmentOperator(node.operatorToken.kind)
   ) {
-    return isPropertyTarget(node.left) ? { node, kind: 'write' } : undefined;
+    return isPropertyTarget(node.left);
   }
   if (ts.isPostfixUnaryExpression(node) || ts.isPrefixUnaryExpression(node)) {
     const isIncDec =
       node.operator === ts.SyntaxKind.PlusPlusToken ||
       node.operator === ts.SyntaxKind.MinusMinusToken;
-    return isIncDec && isPropertyTarget(node.operand)
-      ? { node, kind: 'write' }
-      : undefined;
+    return isIncDec && isPropertyTarget(node.operand);
   }
-  if (ts.isDeleteExpression(node) && isPropertyTarget(node.expression)) {
-    return { node, kind: 'write' };
-  }
+  return ts.isDeleteExpression(node) && isPropertyTarget(node.expression);
+}
+
+function classifyExpression(
+  node: ts.Node,
+  env: TypeCheckEnv
+): Violation | undefined {
+  if (isPropertyWriteExpression(node)) return { node, kind: 'write' };
   if (ts.isCallExpression(node)) return classifyCall(node, env);
   return undefined;
 }
@@ -144,6 +144,26 @@ function findFirstViolation(
   };
   visit(node);
   return found;
+}
+
+function findComputedViolation(
+  tsCall: ts.CallExpression,
+  env: TypeCheckEnv
+): Violation | undefined {
+  const callback = tsCall.arguments[0];
+  if (
+    !callback ||
+    !(ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))
+  ) {
+    return undefined;
+  }
+  return findFirstViolation(callback.body, env);
+}
+
+function formatViolationMessage(kind: ViolationKind): string {
+  return kind === 'write'
+    ? 'computed() writes to state, which can create reactive cycles.'
+    : 'computed() contains a side effect, so it is no longer a pure derivation.';
 }
 
 export const signalNoSideEffectsInComputedRule: RuleDefinition<
@@ -189,32 +209,21 @@ export const signalNoSideEffectsInComputedRule: RuleDefinition<
         if (cachedSourceFile === null) {
           cachedSourceFile = resolveSourceFile(source, tsAst);
         }
-        const tsCall = findTsCallAtPosition(cachedSourceFile, getNodeStart(call));
+        const callStart = getNodeStart(call);
+        const tsCall = findTsCallAtPosition(cachedSourceFile, callStart);
         if (!tsCall) return;
 
-        const callback = tsCall.arguments[0];
-        if (
-          !callback ||
-          !(ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))
-        ) {
-          return;
-        }
-
-        const violation = findFirstViolation(callback.body, {
+        const violation = findComputedViolation(tsCall, {
           typeChecker: typeInfo.typeChecker,
           angularTypes: typeInfo.angularTypes,
         });
         if (!violation) return;
 
-        const start = violation.node.getStart();
         const { line, column } = source.locator.location(
-          start || getNodeStart(call)
+          violation.node.getStart() || callStart
         );
         context.report({
-          message:
-            violation.kind === 'write'
-              ? 'computed() writes to state, which can create reactive cycles.'
-              : 'computed() contains a side effect, so it is no longer a pure derivation.',
+          message: formatViolationMessage(violation.kind),
           location: { file: context.filePath, line, column },
           severity: 'error',
         });

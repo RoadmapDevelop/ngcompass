@@ -21,23 +21,28 @@ export function mergeRuleConfig(
   };
 }
 
+function mergeConfigEntries(
+  target: Map<string, RuleConfigFull>,
+  config: RulesConfig
+): void {
+  for (const [ruleName, ruleConfig] of Object.entries(config)) {
+    const existing = target.get(ruleName);
+    target.set(
+      ruleName,
+      existing
+        ? mergeRuleConfig(existing, ruleConfig)
+        : normalizeRuleConfig(ruleConfig)
+    );
+  }
+}
+
 export function mergeRulesConfigs(
   configs: ReadonlyArray<RulesConfig>
 ): ReadonlyMap<string, RuleConfigFull> {
   const merged = new Map<string, RuleConfigFull>();
-
   for (const config of configs) {
-    for (const [ruleName, ruleConfig] of Object.entries(config)) {
-      const existing = merged.get(ruleName);
-
-      if (existing) {
-        merged.set(ruleName, mergeRuleConfig(existing, ruleConfig));
-      } else {
-        merged.set(ruleName, normalizeRuleConfig(ruleConfig));
-      }
-    }
+    mergeConfigEntries(merged, config);
   }
-
   return merged;
 }
 
@@ -46,16 +51,6 @@ export function applyOverrides(
   overrides: RulesConfig
 ): ReadonlyMap<string, RuleConfigFull> {
   const result = new Map(base);
-
-  for (const [ruleName, ruleConfig] of Object.entries(overrides)) {
-    const existing = result.get(ruleName);
-
-    if (existing) {
-      result.set(ruleName, mergeRuleConfig(existing, ruleConfig));
-    } else {
-      result.set(ruleName, normalizeRuleConfig(ruleConfig));
-    }
-  }
-
+  mergeConfigEntries(result, overrides);
   return result;
 }

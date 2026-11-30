@@ -51,11 +51,44 @@ export async function loadPreset(
   }
 }
 
+export interface ExtendsResolutionOptions {
+  readonly configDir: string;
+  readonly inheritancePath?: ReadonlyArray<string>;
+  readonly readPresetFile?: PresetFileReader;
+}
+
+async function resolveSinglePresetReference(
+  reference: string,
+  options: ExtendsResolutionOptions
+): Promise<Result<ReadonlyArray<PresetConfig>>> {
+  const inheritancePath = options.inheritancePath ?? [];
+  if (inheritancePath.includes(reference)) {
+    const chain = [...inheritancePath, reference].join(' -> ');
+    return Err(new Error(`Circular extends detected: ${chain}`));
+  }
+
+  const presetResult = await loadPreset(
+    reference,
+    options.configDir,
+    options.readPresetFile
+  );
+  if (!presetResult.ok) return presetResult;
+
+  const preset = presetResult.data;
+  if (!preset.extends) return Ok([preset]);
+
+  const chainResult = await resolveExtendsChain(preset.extends, {
+    ...options,
+    inheritancePath: [...inheritancePath, reference],
+  });
+  if (!chainResult.ok) return chainResult;
+
+  return Ok([...chainResult.data, preset]);
+}
+
 export async function resolveExtendsChain(
   extendsValue: string | ReadonlyArray<string> | undefined,
-  configDir: string,
-  inheritancePath: ReadonlyArray<string> = [],
-  readPresetFile?: PresetFileReader
+  options: ExtendsResolutionOptions
 ): Promise<Result<ReadonlyArray<PresetConfig>>> {
   if (!extendsValue) return Ok([]);
 
@@ -65,28 +98,9 @@ export async function resolveExtendsChain(
   const presets: PresetConfig[] = [];
 
   for (const reference of references) {
-    if (inheritancePath.includes(reference)) {
-      const chain = [...inheritancePath, reference].join(' -> ');
-      return Err(new Error(`Circular extends detected: ${chain}`));
-    }
-
-    const presetResult = await loadPreset(reference, configDir, readPresetFile);
-    if (!presetResult.ok) return presetResult;
-
-    const preset = presetResult.data;
-
-    if (preset.extends) {
-      const chainResult = await resolveExtendsChain(
-        preset.extends,
-        configDir,
-        [...inheritancePath, reference],
-        readPresetFile
-      );
-      if (!chainResult.ok) return chainResult;
-      presets.push(...chainResult.data);
-    }
-
-    presets.push(preset);
+    const resolved = await resolveSinglePresetReference(reference, options);
+    if (!resolved.ok) return resolved;
+    presets.push(...resolved.data);
   }
 
   return Ok(presets);

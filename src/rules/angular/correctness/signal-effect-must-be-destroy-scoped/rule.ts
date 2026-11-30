@@ -51,6 +51,26 @@ function isEffectCall(node: AstNode): boolean {
   return false;
 }
 
+interface UnscopedEffectHit {
+  readonly methodName: string;
+  readonly offset: number;
+}
+
+function isOwnershipOptionProperty(propNode: AstNode | null | undefined): boolean {
+  const prop = unwrapNode(propNode);
+  if (prop?.type !== 'Property') return false;
+  const keyNode = unwrapNode(prop.key);
+  const key =
+    keyNode?.type === 'Identifier'
+      ? (keyNode.name as string)
+      : getStaticPropertyName(keyNode) || '';
+
+  if (key === 'injector') return true;
+  if (key !== 'manualCleanup') return false;
+  const value = unwrapNode(prop.value as AstNode);
+  return value?.type === 'Literal' && value.value === true;
+}
+
 function hasExplicitLifecycleOwnership(node: AstNode): boolean {
   const args = Array.isArray(node.arguments) ? node.arguments : [];
   const options = unwrapNode(args[1]);
@@ -59,22 +79,26 @@ function hasExplicitLifecycleOwnership(node: AstNode): boolean {
   const properties = Array.isArray(options.properties)
     ? options.properties
     : [];
-  for (const propNode of properties) {
-    const prop = unwrapNode(propNode);
-    if (prop?.type !== 'Property') continue;
-    const keyNode = unwrapNode(prop.key);
-    const key =
-      keyNode?.type === 'Identifier'
-        ? (keyNode.name as string)
-        : getStaticPropertyName(keyNode) || '';
+  return properties.some(isOwnershipOptionProperty);
+}
 
-    if (key === 'injector') return true;
-    if (key === 'manualCleanup') {
-      const value = unwrapNode(prop.value as AstNode);
-      if (value?.type === 'Literal' && value.value === true) return true;
+function collectUnscopedEffectsInMethod(
+  member: AstNode
+): readonly UnscopedEffectHit[] {
+  if (!member || !isMethodDefinition(member) || isConstructorMethod(member)) {
+    return [];
+  }
+  const body = getMethodBody(member);
+  if (!body) return [];
+
+  const methodName = getMethodName(member);
+  const hits: UnscopedEffectHit[] = [];
+  for (const effectCall of findEffectCalls(body)) {
+    if (isEffectCall(effectCall) && !hasExplicitLifecycleOwnership(effectCall)) {
+      hits.push({ methodName, offset: getNodeStart(effectCall) });
     }
   }
-  return false;
+  return hits;
 }
 
 export const signalEffectDestroyScopedRule: RuleDefinition<
@@ -109,32 +133,15 @@ export const signalEffectDestroyScopedRule: RuleDefinition<
     return {
       streamType: 'AnyAngularClass',
       onNode(classNodeWrapper: AnyAngularClassNode): void {
-        const classNode = asAstNode(classNodeWrapper.node);
-        const classBody = getClassBody(classNode);
-        if (classBody.length === 0) return;
-
+        const classBody = getClassBody(asAstNode(classNodeWrapper.node));
         for (const member of classBody) {
-          if (!member || !isMethodDefinition(member) || isConstructorMethod(member)) {
-            continue;
-          }
-          const body = getMethodBody(member);
-          if (!body) continue;
-
-          const methodName = getMethodName(member);
-          for (const effectCall of findEffectCalls(body)) {
-            if (
-              isEffectCall(effectCall) &&
-              !hasExplicitLifecycleOwnership(effectCall)
-            ) {
-              const { line, column } = source.locator.location(
-                getNodeStart(effectCall)
-              );
-              context.report({
-                message: `effect() inside "${methodName}" has no explicit lifecycle owner, so cleanup can be unclear.`,
-                location: { file: context.filePath, line, column },
-                severity: 'error',
-              });
-            }
+          for (const hit of collectUnscopedEffectsInMethod(member)) {
+            const { line, column } = source.locator.location(hit.offset);
+            context.report({
+              message: `effect() inside "${hit.methodName}" has no explicit lifecycle owner, so cleanup can be unclear.`,
+              location: { file: context.filePath, line, column },
+              severity: 'error',
+            });
           }
         }
       },

@@ -10,29 +10,32 @@ import type { RegisterOptions, RulePlugin } from '../models/index.js';
 
 const DEFAULT_RULE_CONFIG = { severity: 'warn' as const, options: {} };
 
+type OptionalAstRequirementKey = Exclude<keyof RuleAstRequirements, 'tsAst'>;
+
+const CAPABILITY_REQUIREMENT_KEYS: ReadonlyMap<
+  string,
+  OptionalAstRequirementKey
+> = new Map([
+  ['angular.template.ast', 'htmlAst'],
+  ['style.ast', 'cssAst'],
+  ['angular.type-checker', 'typeChecker'],
+  ['angular.project', 'projectContext'],
+]);
+
 function deriveAstRequirements(
   definition: RuleDefinition<unknown, unknown>
 ): RuleAstRequirements {
-  let htmlAst = false;
-  let cssAst = false;
-  let typeChecker = false;
-  let projectContext = false;
+  const requirements: { -readonly [K in keyof RuleAstRequirements]?: boolean } & {
+    tsAst: boolean;
+  } = { tsAst: true };
 
   for (const req of definition.requirements.capabilities) {
     if (req.optional) continue;
-    if (req.token.id === 'angular.template.ast') htmlAst = true;
-    else if (req.token.id === 'style.ast') cssAst = true;
-    else if (req.token.id === 'angular.type-checker') typeChecker = true;
-    else if (req.token.id === 'angular.project') projectContext = true;
+    const key = CAPABILITY_REQUIREMENT_KEYS.get(req.token.id);
+    if (key) requirements[key] = true;
   }
 
-  return {
-    tsAst: true,
-    ...(htmlAst ? { htmlAst: true } : {}),
-    ...(cssAst ? { cssAst: true } : {}),
-    ...(typeChecker ? { typeChecker: true } : {}),
-    ...(projectContext ? { projectContext: true } : {}),
-  };
+  return requirements;
 }
 
 function definitionToRuleMetadata(

@@ -10,6 +10,7 @@ import {
   TYPESCRIPT_AST_CAPABILITY,
   defineRule,
   requireCapability,
+  type AngularTypeIndex,
   type RuleDefinition,
 } from '../../../../core/index.js';
 import {
@@ -19,6 +20,8 @@ import {
 import { asAstNode } from '../../../inspection/ast-navigation.js';
 
 const RULE_ID = 'no-ngzone';
+const NGZONE_MESSAGE =
+  'Do not inject NgZone; it is useless and does not work in a zoneless application.';
 
 const CODE_EXAMPLE = `// Before (NgZone injection is dead code in zoneless):
 @Component({ template: '' })
@@ -31,6 +34,65 @@ export class MyComponent {
 export class MyComponent {
   constructor() {}
 }`;
+
+interface TypeCheckEnv {
+  readonly checker: ts.TypeChecker;
+  readonly types: AngularTypeIndex;
+}
+
+function isNgZoneSymbol(
+  symbol: ts.Symbol | undefined,
+  types: AngularTypeIndex
+): boolean {
+  return (
+    !!symbol &&
+    symbol.name === 'NgZone' &&
+    types.isFromPackage(symbol, '@angular/core')
+  );
+}
+
+function isInjectNgZoneCall(
+  node: ts.CallExpression,
+  env: TypeCheckEnv
+): boolean {
+  const callee = node.expression;
+  if (!ts.isIdentifier(callee) || callee.text !== 'inject') return false;
+  const arg = node.arguments[0];
+  if (!arg) return false;
+
+  const symbol = env.checker.getSymbolAtLocation(arg);
+  const resolved =
+    symbol && symbol.flags & ts.SymbolFlags.Alias
+      ? env.checker.getAliasedSymbol(symbol)
+      : symbol;
+  return isNgZoneSymbol(resolved, env.types);
+}
+
+function isNgZoneParameter(
+  node: ts.ParameterDeclaration,
+  env: TypeCheckEnv
+): boolean {
+  if (!node.type) return false;
+  const type = env.checker.getTypeFromTypeNode(node.type);
+  return isNgZoneSymbol(type.aliasSymbol ?? type.symbol, env.types);
+}
+
+function collectNgZoneNodes(
+  tsClass: ts.Node,
+  env: TypeCheckEnv
+): readonly ts.Node[] {
+  const hits: ts.Node[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && isInjectNgZoneCall(node, env)) {
+      hits.push(node);
+    } else if (ts.isParameter(node) && isNgZoneParameter(node, env)) {
+      hits.push(node);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tsClass);
+  return hits;
+}
 
 export const noNgZoneRule: RuleDefinition<
   Readonly<Record<string, unknown>>,
@@ -67,9 +129,6 @@ export const noNgZoneRule: RuleDefinition<
       streamType: 'AnyAngularClass',
       onNode(classNodeWrapper: AnyAngularClassNode): void {
         if (!typeInfo?.typeChecker || !typeInfo.angularTypes) return;
-        const checker = typeInfo.typeChecker;
-        const types = typeInfo.angularTypes;
-
         if (cachedSourceFile === null) {
           cachedSourceFile = resolveSourceFile(source, tsAst);
         }
@@ -79,51 +138,18 @@ export const noNgZoneRule: RuleDefinition<
         );
         if (!tsClass) return;
 
-        const reportNgZone = (node: ts.Node): void => {
-          const { line, column } = source.locator.location(node.getStart());
+        const env: TypeCheckEnv = {
+          checker: typeInfo.typeChecker,
+          types: typeInfo.angularTypes,
+        };
+        for (const hit of collectNgZoneNodes(tsClass, env)) {
+          const { line, column } = source.locator.location(hit.getStart());
           context.report({
-            message:
-              'Do not inject NgZone; it is useless and does not work in a zoneless application.',
+            message: NGZONE_MESSAGE,
             location: { file: context.filePath, line, column },
             severity: 'error',
           });
-        };
-
-        const visit = (node: ts.Node): void => {
-          if (ts.isCallExpression(node)) {
-            const callee = node.expression;
-            if (ts.isIdentifier(callee) && callee.text === 'inject') {
-              const arg = node.arguments[0];
-              if (arg) {
-                const symbol = checker.getSymbolAtLocation(arg);
-                const resolved =
-                  symbol && symbol.flags & ts.SymbolFlags.Alias
-                    ? checker.getAliasedSymbol(symbol)
-                    : symbol;
-                if (
-                  resolved &&
-                  resolved.name === 'NgZone' &&
-                  types.isFromPackage(resolved, '@angular/core')
-                ) {
-                  reportNgZone(node);
-                }
-              }
-            }
-          } else if (ts.isParameter(node) && node.type) {
-            const type = checker.getTypeFromTypeNode(node.type);
-            const symbol = type.aliasSymbol ?? type.symbol;
-            if (
-              symbol &&
-              symbol.name === 'NgZone' &&
-              types.isFromPackage(symbol, '@angular/core')
-            ) {
-              reportNgZone(node);
-            }
-          }
-          ts.forEachChild(node, visit);
-        };
-
-        visit(tsClass);
+        }
       },
     };
   },

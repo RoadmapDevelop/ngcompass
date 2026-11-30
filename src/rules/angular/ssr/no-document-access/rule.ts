@@ -1,10 +1,6 @@
 import ts from 'typescript';
-import {
-  type AnyAngularClassNode,
-} from '../../../../languages/index.js';
-import {
-  ANGULAR_TYPE_CHECKER_CAPABILITY,
-} from '../../../../frameworks/angular/index.js';
+import { type AnyAngularClassNode } from '../../../../languages/index.js';
+import { ANGULAR_TYPE_CHECKER_CAPABILITY } from '../../../../frameworks/angular/index.js';
 import {
   SOURCE_TEXT_CAPABILITY,
   TYPESCRIPT_AST_CAPABILITY,
@@ -21,21 +17,12 @@ import {
   asAstNode,
 } from '../../../inspection/ast-navigation.js';
 import { getClassBody } from '../../../inspection/class-members.js';
-import {
-  isDomLibSymbol,
-  resolveSourceFile,
-} from '../../../inspection/type-resolution.js';
+import { isDomLibSymbol, resolveSourceFile } from '../../../inspection/type-resolution.js';
 import type { AstNode } from '../../../models/index.js';
 
 const RULE_ID = 'no-document-access';
-
 const CANDIDATE_NAMES: ReadonlySet<string> = new Set([
-  'document',
-  'window',
-  'localStorage',
-  'sessionStorage',
-  'navigator',
-  'location',
+  'document', 'window', 'localStorage', 'sessionStorage', 'navigator', 'location',
 ]);
 
 const CODE_EXAMPLE = `// Before:
@@ -52,73 +39,81 @@ afterNextRenderEffect = afterNextRender(() => {
   document.title = this.title;
 });`;
 
+function isPlatformCall(
+  node: AstNode | null | undefined,
+  name: string
+): boolean {
+  return (
+    node?.type === 'CallExpression' &&
+    Boolean(node.callee) &&
+    isCalleeNamed(node.callee!, name)
+  );
+}
+
+function isNegatedPlatformServer(node: AstNode): boolean {
+  if (node.type !== 'UnaryExpression' || node.operator !== '!' || !node.argument) {
+    return false;
+  }
+  return isPlatformCall(unwrapNode(node.argument), 'isPlatformServer');
+}
+
+function classifyGuardNode(
+  node: AstNode,
+  browserGuardVars: ReadonlySet<string>
+): 'browser' | 'server' | null {
+  if (isPlatformCall(node, 'isPlatformBrowser')) return 'browser';
+  if (isPlatformCall(node, 'isPlatformServer')) return 'server';
+  if (isNegatedPlatformServer(node)) return 'browser';
+  if (node.type === 'Identifier' && browserGuardVars.has(node.name as string)) {
+    return 'browser';
+  }
+  return null;
+}
+
 function detectGuardType(
   node: AstNode,
   browserGuardVars: ReadonlySet<string>
 ): 'browser' | 'server' | null {
   const stack = [node];
   while (stack.length) {
-    const n = unwrapNode(stack.pop());
-    if (!n) continue;
-
-    if (n.type === 'CallExpression' && n.callee) {
-      if (isCalleeNamed(n.callee, 'isPlatformBrowser')) return 'browser';
-      if (isCalleeNamed(n.callee, 'isPlatformServer')) return 'server';
-    }
-    if (n.type === 'UnaryExpression' && n.operator === '!' && n.argument) {
-      const arg = unwrapNode(n.argument);
-      if (
-        arg?.type === 'CallExpression' &&
-        arg.callee &&
-        isCalleeNamed(arg.callee, 'isPlatformServer')
-      ) {
-        return 'browser';
-      }
-    }
-    if (n.type === 'Identifier' && browserGuardVars.has(n.name as string)) {
-      return 'browser';
-    }
-    for (const child of childNodes(n)) stack.push(child);
+    const current = unwrapNode(stack.pop());
+    if (!current) continue;
+    const guard = classifyGuardNode(current, browserGuardVars);
+    if (guard) return guard;
+    for (const child of childNodes(current)) stack.push(child);
   }
   return null;
+}
+
+function extractDeclaredGuardVar(node: AstNode): string | null {
+  if (node.type !== 'VariableDeclarator' || !node.init) return null;
+  if (!isPlatformCall(unwrapNode(node.init as AstNode), 'isPlatformBrowser')) {
+    return null;
+  }
+  const id = (node.id as AstNode | undefined) ?? node.key;
+  return id?.type === 'Identifier' && id.name ? (id.name as string) : null;
+}
+
+function extractAssignedGuardVar(node: AstNode): string | null {
+  if (node.type !== 'AssignmentExpression' || !node.right) return null;
+  if (!isPlatformCall(unwrapNode(node.right), 'isPlatformBrowser')) return null;
+  const left = unwrapNode(node.left);
+  if (!left || !isMemberExpressionLike(left)) return null;
+  if (unwrapNode(left.object)?.type !== 'ThisExpression') return null;
+  const prop = left.property?.name;
+  return typeof prop === 'string' && prop ? prop : null;
 }
 
 function collectBrowserGuardVars(classBody: AstNode[]): Set<string> {
   const vars = new Set<string>();
   const stack: AstNode[] = [...classBody];
   while (stack.length) {
-    const n = unwrapNode(stack.pop());
-    if (!n) continue;
-    if (n.type === 'VariableDeclarator' && n.init) {
-      const init = unwrapNode(n.init as AstNode);
-      if (
-        init?.type === 'CallExpression' &&
-        init.callee &&
-        isCalleeNamed(init.callee, 'isPlatformBrowser')
-      ) {
-        const id = (n.id as AstNode | undefined) ?? n.key;
-        if (id?.type === 'Identifier' && id.name) vars.add(id.name);
-      }
-    }
-    if (n.type === 'AssignmentExpression' && n.right) {
-      const right = unwrapNode(n.right);
-      if (
-        right?.type === 'CallExpression' &&
-        right.callee &&
-        isCalleeNamed(right.callee, 'isPlatformBrowser')
-      ) {
-        const left = unwrapNode(n.left);
-        if (
-          left &&
-          isMemberExpressionLike(left) &&
-          unwrapNode(left.object)?.type === 'ThisExpression'
-        ) {
-          const prop = left.property?.name;
-          if (typeof prop === 'string' && prop) vars.add(prop);
-        }
-      }
-    }
-    for (const child of childNodes(n)) stack.push(child);
+    const current = unwrapNode(stack.pop());
+    if (!current) continue;
+    const varName =
+      extractDeclaredGuardVar(current) ?? extractAssignedGuardVar(current);
+    if (varName) vars.add(varName);
+    for (const child of childNodes(current)) stack.push(child);
   }
   return vars;
 }
@@ -161,6 +156,84 @@ function resolvesToDomGlobal(
   return isDomLibSymbol(resolved ?? undefined);
 }
 
+interface DomAccessFinding {
+  readonly name: string;
+  readonly start: number;
+}
+
+interface DomAccessScanContext {
+  readonly sourceFile: ts.SourceFile;
+  readonly typeChecker: ts.TypeChecker;
+  readonly browserGuardVars: ReadonlySet<string>;
+}
+
+function enqueueGuardedIfBranch(
+  node: AstNode,
+  browserGuardVars: ReadonlySet<string>,
+  stack: AstNode[]
+): boolean {
+  if (node.type !== 'IfStatement' || !node.test) return false;
+  const test = unwrapNode(node.test);
+  if (!test) return false;
+  const guardType = detectGuardType(test, browserGuardVars);
+  if (guardType === 'browser') {
+    if (node.alternate) stack.push(node.alternate);
+    return true;
+  }
+  if (guardType === 'server') {
+    if (node.consequent) stack.push(node.consequent);
+    return true;
+  }
+  return false;
+}
+
+function enqueueAfterRenderTrailingArgs(node: AstNode, stack: AstNode[]): boolean {
+  if (node.type !== 'CallExpression' || !node.callee) return false;
+  const callee = unwrapNode(node.callee);
+  const isRenderHook =
+    callee !== null &&
+    (isCalleeNamed(callee, 'afterNextRender') || isCalleeNamed(callee, 'afterRender'));
+  if (!isRenderHook) return false;
+  const args = node.arguments ?? [];
+  for (let i = 1; i < args.length; i++) stack.push(args[i]!);
+  return true;
+}
+
+function matchDomGlobalAccess(
+  node: AstNode,
+  scanCtx: DomAccessScanContext
+): DomAccessFinding | null {
+  if (!isMemberExpressionLike(node)) return null;
+  const root = getRootIdentifier(node);
+  const name = root?.name as string | undefined;
+  if (!root || !name || !CANDIDATE_NAMES.has(name)) return null;
+  if (!resolvesToDomGlobal(root, scanCtx.sourceFile, scanCtx.typeChecker)) return null;
+  return { name, start: getNodeStart(root) };
+}
+
+function findUnguardedDomAccesses(
+  classBody: AstNode[],
+  scanCtx: DomAccessScanContext
+): DomAccessFinding[] {
+  const findings: DomAccessFinding[] = [];
+  const reported = new Set<number>();
+  const stack: AstNode[] = [...classBody];
+
+  while (stack.length) {
+    const current = unwrapNode(stack.pop());
+    if (!current) continue;
+    if (enqueueGuardedIfBranch(current, scanCtx.browserGuardVars, stack)) continue;
+    if (enqueueAfterRenderTrailingArgs(current, stack)) continue;
+    const match = matchDomGlobalAccess(current, scanCtx);
+    if (match && !reported.has(match.start)) {
+      reported.add(match.start);
+      findings.push(match);
+    }
+    for (const child of childNodes(current)) stack.push(child);
+  }
+  return findings;
+}
+
 export const noDocumentAccessRule: RuleDefinition<
   Readonly<Record<string, unknown>>,
   AnyAngularClassNode
@@ -198,72 +271,24 @@ export const noDocumentAccessRule: RuleDefinition<
       streamType: 'AnyAngularClass',
       onNode(streamNode: AnyAngularClassNode): void {
         const classBody = getClassBody(asAstNode(streamNode.node));
-        if (classBody.length === 0) return;
-        if (!typeInfo?.typeChecker) return;
-
+        if (classBody.length === 0 || !typeInfo?.typeChecker) return;
         if (cachedSourceFile === null) {
           cachedSourceFile = resolveSourceFile(source, tsAst);
         }
         if (!cachedSourceFile) return;
 
-        const browserGuardVars = collectBrowserGuardVars(classBody);
-        const reported = new Set<number>();
-        const stack: AstNode[] = [...classBody];
-
-        while (stack.length) {
-          const n = unwrapNode(stack.pop());
-          if (!n) continue;
-
-          if (n.type === 'IfStatement' && n.test) {
-            const test = unwrapNode(n.test);
-            if (test) {
-              const guardType = detectGuardType(test, browserGuardVars);
-              if (guardType === 'browser') {
-                if (n.alternate) stack.push(n.alternate);
-                continue;
-              }
-              if (guardType === 'server') {
-                if (n.consequent) stack.push(n.consequent);
-                continue;
-              }
-            }
-          }
-
-          if (n.type === 'CallExpression' && n.callee) {
-            const callee = unwrapNode(n.callee);
-            if (
-              callee &&
-              (isCalleeNamed(callee, 'afterNextRender') ||
-                isCalleeNamed(callee, 'afterRender'))
-            ) {
-              const args = n.arguments ?? [];
-              for (let i = 1; i < args.length; i++) stack.push(args[i]!);
-              continue;
-            }
-          }
-
-          if (isMemberExpressionLike(n)) {
-            const root = getRootIdentifier(n);
-            const rootName = root?.name as string | undefined;
-            if (
-              root &&
-              rootName &&
-              CANDIDATE_NAMES.has(rootName) &&
-              resolvesToDomGlobal(root, cachedSourceFile, typeInfo.typeChecker)
-            ) {
-              const start = getNodeStart(root);
-              if (!reported.has(start)) {
-                reported.add(start);
-                const { line, column } = source.locator.location(start);
-                context.report({
-                  message: `Direct access to \`${rootName}\` can run during SSR where browser globals do not exist.`,
-                  location: { file: context.filePath, line, column },
-                  severity: 'error',
-                });
-              }
-            }
-          }
-          for (const child of childNodes(n)) stack.push(child);
+        const findings = findUnguardedDomAccesses(classBody, {
+          sourceFile: cachedSourceFile,
+          typeChecker: typeInfo.typeChecker,
+          browserGuardVars: collectBrowserGuardVars(classBody),
+        });
+        for (const { name, start } of findings) {
+          const { line, column } = source.locator.location(start);
+          context.report({
+            message: `Direct access to \`${name}\` can run during SSR where browser globals do not exist.`,
+            location: { file: context.filePath, line, column },
+            severity: 'error',
+          });
         }
       },
     };

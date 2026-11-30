@@ -145,6 +145,17 @@ function isSignalRead(
   return memberType ? typeInfo.angularTypes.isSignal(memberType) : false;
 }
 
+function isFlaggedCallNode(
+  node: AstNode,
+  projectArtifact: AngularProjectArtifact | undefined,
+  typeInfo: AngularTypeCheckerArtifact | undefined
+): boolean {
+  if (!isCallExpressionLike(node) || isAllowedCall(node)) return false;
+  if (getCallArguments(node).length > 0) return true;
+  const name = getCallName(node);
+  return !!name && !isSignalRead(name, projectArtifact, typeInfo);
+}
+
 function hasFlaggedCallExpression(
   root: MaybeAstNode,
   projectArtifact: AngularProjectArtifact | undefined,
@@ -155,13 +166,7 @@ function hasFlaggedCallExpression(
   while (stack.length > 0) {
     const node = unwrapNode(stack.pop()!);
     if (!node) continue;
-
-    if (isCallExpressionLike(node) && !isAllowedCall(node)) {
-      if (getCallArguments(node).length > 0) return true;
-
-      const name = getCallName(node);
-      if (name && !isSignalRead(name, projectArtifact, typeInfo)) return true;
-    }
+    if (isFlaggedCallNode(node, projectArtifact, typeInfo)) return true;
 
     for (const child of childNodes(node)) {
       stack.push(child);

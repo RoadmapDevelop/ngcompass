@@ -90,10 +90,37 @@ function isDiParameter(
   return angularTypes.isInjectableClass(typeSymbol);
 }
 
+interface ConstructorDiHit {
+  readonly offset: number;
+  readonly offenders: string;
+}
+
 function describeParameter(param: ts.ParameterDeclaration): DiParameter {
   const name = ts.isIdentifier(param.name) ? param.name.text : '<binding>';
   const typeText = param.type ? param.type.getText() : '<inferred>';
   return { name, typeText };
+}
+
+function findConstructorDiHit(
+  tsClass: ts.ClassLikeDeclaration,
+  typeChecker: ts.TypeChecker,
+  angularTypes: AngularTypeIndex
+): ConstructorDiHit | undefined {
+  const ctor = tsClass.members.find(ts.isConstructorDeclaration);
+  if (!ctor || ctor.parameters.length === 0) return undefined;
+
+  const diParams: DiParameter[] = [];
+  for (const param of ctor.parameters) {
+    if (isDiParameter(param, typeChecker, angularTypes)) {
+      diParams.push(describeParameter(param));
+    }
+  }
+  if (diParams.length === 0) return undefined;
+
+  return {
+    offset: ctor.getStart(),
+    offenders: diParams.map((p) => `${p.name}: ${p.typeText}`).join(', '),
+  };
 }
 
 export const preferInjectRule: RuleDefinition<
@@ -127,46 +154,31 @@ export const preferInjectRule: RuleDefinition<
     const source = context.capabilities.require(SOURCE_TEXT_CAPABILITY);
     const tsAst = context.capabilities.get(TYPESCRIPT_AST_CAPABILITY);
     const typeInfo = context.capabilities.get(ANGULAR_TYPE_CHECKER_CAPABILITY);
-
     let cachedSourceFile: ts.SourceFile | undefined | null = null;
-    const getSourceFile = (): ts.SourceFile | undefined => {
-      if (cachedSourceFile === null) {
-        cachedSourceFile = resolveSourceFile(source, tsAst);
-      }
-      return cachedSourceFile;
-    };
 
     return {
       streamType: 'AnyAngularClass',
       onNode(classNodeWrapper: AnyAngularClassNode): void {
-        const typeChecker = typeInfo?.typeChecker;
-        const angularTypes = typeInfo?.angularTypes;
-        if (!typeChecker || !angularTypes) return;
-
+        if (!typeInfo?.typeChecker || !typeInfo.angularTypes) return;
+        if (cachedSourceFile === null) {
+          cachedSourceFile = resolveSourceFile(source, tsAst);
+        }
         const tsClass = findTsClassAtOxcNode(
           asAstNode(classNodeWrapper.node),
-          getSourceFile()
+          cachedSourceFile
         );
         if (!tsClass) return;
 
-        const ctor = tsClass.members.find(ts.isConstructorDeclaration);
-        if (!ctor || ctor.parameters.length === 0) return;
+        const hit = findConstructorDiHit(
+          tsClass,
+          typeInfo.typeChecker,
+          typeInfo.angularTypes
+        );
+        if (!hit) return;
 
-        const diParams: DiParameter[] = [];
-        for (const param of ctor.parameters) {
-          if (isDiParameter(param, typeChecker, angularTypes)) {
-            diParams.push(describeParameter(param));
-          }
-        }
-        if (diParams.length === 0) return;
-
-        const { line, column } = source.locator.location(ctor.getStart());
-        const offenders = diParams
-          .map((p) => `${p.name}: ${p.typeText}`)
-          .join(', ');
-
+        const { line, column } = source.locator.location(hit.offset);
         context.report({
-          message: `Constructor dependency injection makes class setup less composable than inject(). Offending params: ${offenders}.`,
+          message: `Constructor dependency injection makes class setup less composable than inject(). Offending params: ${hit.offenders}.`,
           location: { file: context.filePath, line, column },
           severity: 'warn',
         });

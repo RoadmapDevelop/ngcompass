@@ -77,6 +77,19 @@ function isSpecFile(filePath: string): boolean {
   return filePath.endsWith('.spec.ts') || filePath.endsWith('.test.ts');
 }
 
+function resolveViolationMessage(callee: AstNode): string | null {
+  const focusedName = getFocusedName(callee);
+  if (focusedName) {
+    return SKIPPED_NAMES.has(focusedName)
+      ? `\`${focusedName}\` disables a test that may be forgotten.`
+      : `\`${focusedName}\` is a focused test helper that can skip the rest of the suite in CI.`;
+  }
+  if (getIdentifierName(callee) === 'pending') {
+    return '`pending()` disables the test body, so the committed suite can miss coverage.';
+  }
+  return null;
+}
+
 export const specNoFocusedTestRule: RuleDefinition<
   Readonly<Record<string, unknown>>,
   CallExpression
@@ -116,27 +129,10 @@ export const specNoFocusedTestRule: RuleDefinition<
         const callee = unwrapNode(astNode.callee);
         if (!callee) return;
 
-        const focusedName = getFocusedName(callee);
-        if (!focusedName) {
-          if (getIdentifierName(callee) === 'pending') {
-            const { line, column } = source.locator.location(
-              getNodeStart(astNode)
-            );
-            context.report({
-              message:
-                '`pending()` disables the test body, so the committed suite can miss coverage.',
-              location: { file: context.filePath, line, column },
-              severity: 'error',
-            });
-          }
-          return;
-        }
+        const message = resolveViolationMessage(callee);
+        if (!message) return;
 
         const { line, column } = source.locator.location(getNodeStart(astNode));
-        const message = SKIPPED_NAMES.has(focusedName)
-          ? `\`${focusedName}\` disables a test that may be forgotten.`
-          : `\`${focusedName}\` is a focused test helper that can skip the rest of the suite in CI.`;
-
         context.report({
           message,
           location: { file: context.filePath, line, column },

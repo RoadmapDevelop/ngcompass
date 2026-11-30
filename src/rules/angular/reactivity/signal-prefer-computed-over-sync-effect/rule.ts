@@ -45,24 +45,19 @@ const GLOBAL_ASYNC_NAMES = new Set([
 const PROMISE_INSTANCE_METHODS = new Set(['then', 'catch', 'finally']);
 const SIGNAL_WRITE_METHODS = new Set(['set', 'update', 'mutate']);
 
+type CallKind = 'signal-read' | 'signal-write' | 'async' | 'linked-signal';
+
 interface EffectShape {
-  readonly hasSignalRead: boolean;
-  readonly hasSignalWrite: boolean;
-  readonly hasAsync: boolean;
-  readonly hasLinkedSignal: boolean;
-  readonly firstWrite?: ts.Node;
+  hasSignalRead: boolean;
+  hasSignalWrite: boolean;
+  hasAsync: boolean;
+  hasLinkedSignal: boolean;
+  firstWrite?: ts.Node;
 }
 
 interface AnalysisContext {
   readonly typeChecker: ts.TypeChecker;
   readonly angularTypes: AngularTypeIndex;
-}
-
-interface CallHandlers {
-  readonly onSignalRead: () => void;
-  readonly onSignalWrite: () => void;
-  readonly onAsync: () => void;
-  readonly onLinkedSignal: () => void;
 }
 
 function isSignalTypedCallee(
@@ -90,112 +85,124 @@ function isGlobalLibSymbol(
   return isTypeScriptLibSymbol(typeChecker.getSymbolAtLocation(id));
 }
 
+function classifyPropertyCall(
+  expr: ts.PropertyAccessExpression,
+  ctx: AnalysisContext
+): CallKind | undefined {
+  const method = expr.name.text;
+  const receiverType = ctx.typeChecker.getTypeAtLocation(expr.expression);
+
+  if (
+    SIGNAL_WRITE_METHODS.has(method) &&
+    ctx.angularTypes.isWritableSignal(receiverType)
+  ) {
+    return 'signal-write';
+  }
+  if (
+    method === 'subscribe' &&
+    (ctx.angularTypes.isObservable(receiverType) ||
+      ctx.angularTypes.isSubjectLike(receiverType))
+  ) {
+    return 'async';
+  }
+  if (PROMISE_INSTANCE_METHODS.has(method) && isPromiseType(receiverType)) {
+    return 'async';
+  }
+  return undefined;
+}
+
+function classifyIdentifierCall(
+  call: ts.CallExpression,
+  id: ts.Identifier,
+  ctx: AnalysisContext
+): CallKind | undefined {
+  if (id.text === 'linkedSignal') return 'linked-signal';
+  if (
+    GLOBAL_ASYNC_NAMES.has(id.text) &&
+    isGlobalLibSymbol(id, ctx.typeChecker)
+  ) {
+    return 'async';
+  }
+  if (call.arguments.length === 0 && isSignalTypedCallee(id, ctx)) {
+    return 'signal-read';
+  }
+  return undefined;
+}
+
 function classifyCall(
   call: ts.CallExpression,
-  ctx: AnalysisContext,
-  handlers: CallHandlers
-): void {
+  ctx: AnalysisContext
+): CallKind | undefined {
   if (ts.isPropertyAccessExpression(call.expression)) {
-    const method = call.expression.name.text;
-    const receiver = call.expression.expression;
-    const receiverType = ctx.typeChecker.getTypeAtLocation(receiver);
-
-    if (
-      SIGNAL_WRITE_METHODS.has(method) &&
-      ctx.angularTypes.isWritableSignal(receiverType)
-    ) {
-      handlers.onSignalWrite();
-      return;
-    }
-
-    if (
-      method === 'subscribe' &&
-      (ctx.angularTypes.isObservable(receiverType) ||
-        ctx.angularTypes.isSubjectLike(receiverType))
-    ) {
-      handlers.onAsync();
-      return;
-    }
-
-    if (PROMISE_INSTANCE_METHODS.has(method) && isPromiseType(receiverType)) {
-      handlers.onAsync();
-      return;
-    }
-
-    return;
+    return classifyPropertyCall(call.expression, ctx);
   }
-
   if (ts.isIdentifier(call.expression)) {
-    const name = call.expression.text;
-
-    if (name === 'linkedSignal') {
-      handlers.onLinkedSignal();
-      return;
-    }
-
-    if (
-      GLOBAL_ASYNC_NAMES.has(name) &&
-      isGlobalLibSymbol(call.expression, ctx.typeChecker)
-    ) {
-      handlers.onAsync();
-      return;
-    }
-
-    if (
-      call.arguments.length === 0 &&
-      isSignalTypedCallee(call.expression, ctx)
-    ) {
-      handlers.onSignalRead();
-    }
+    return classifyIdentifierCall(call, call.expression, ctx);
   }
+  return undefined;
+}
+
+function recordCallKind(
+  shape: EffectShape,
+  kind: CallKind | undefined,
+  node: ts.CallExpression
+): void {
+  if (kind === 'signal-read') shape.hasSignalRead = true;
+  else if (kind === 'signal-write') {
+    shape.hasSignalWrite = true;
+    shape.firstWrite ??= node;
+  } else if (kind === 'async') shape.hasAsync = true;
+  else if (kind === 'linked-signal') shape.hasLinkedSignal = true;
 }
 
 function analyzeEffectBody(node: ts.Node, ctx: AnalysisContext): EffectShape {
-  let hasSignalRead = false;
-  let hasSignalWrite = false;
-  let hasAsync = false;
-  let hasLinkedSignal = false;
-  let firstWrite: ts.Node | undefined;
+  const shape: EffectShape = {
+    hasSignalRead: false,
+    hasSignalWrite: false,
+    hasAsync: false,
+    hasLinkedSignal: false,
+  };
 
   const visit = (current: ts.Node): void => {
-    if (hasAsync && hasLinkedSignal && hasSignalRead && hasSignalWrite) return;
-
+    if (
+      shape.hasAsync &&
+      shape.hasLinkedSignal &&
+      shape.hasSignalRead &&
+      shape.hasSignalWrite
+    ) {
+      return;
+    }
     if (
       current.kind === ts.SyntaxKind.AwaitExpression ||
       current.kind === ts.SyntaxKind.YieldExpression
     ) {
-      hasAsync = true;
+      shape.hasAsync = true;
     }
-
     if (ts.isCallExpression(current)) {
-      classifyCall(current, ctx, {
-        onSignalRead: () => {
-          hasSignalRead = true;
-        },
-        onSignalWrite: () => {
-          hasSignalWrite = true;
-          firstWrite ??= current;
-        },
-        onAsync: () => {
-          hasAsync = true;
-        },
-        onLinkedSignal: () => {
-          hasLinkedSignal = true;
-        },
-      });
+      recordCallKind(shape, classifyCall(current, ctx), current);
     }
-
     ts.forEachChild(current, visit);
   };
 
   visit(node);
-  return {
-    hasSignalRead,
-    hasSignalWrite,
-    hasAsync,
-    hasLinkedSignal,
-    firstWrite,
-  };
+  return shape;
+}
+
+function findSyncDerivedEffectAnchor(
+  tsCall: ts.CallExpression,
+  ctx: AnalysisContext
+): ts.Node | undefined {
+  const callback = tsCall.arguments[0];
+  if (
+    !callback ||
+    !(ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))
+  ) {
+    return undefined;
+  }
+  const shape = analyzeEffectBody(callback.body, ctx);
+  if (!shape.hasSignalRead || !shape.hasSignalWrite) return undefined;
+  if (shape.hasAsync || shape.hasLinkedSignal) return undefined;
+  return shape.firstWrite ?? tsCall;
 }
 
 export const signalPreferComputedRule: RuleDefinition<
@@ -230,44 +237,27 @@ export const signalPreferComputedRule: RuleDefinition<
     const source = context.capabilities.require(SOURCE_TEXT_CAPABILITY);
     const tsAst = context.capabilities.get(TYPESCRIPT_AST_CAPABILITY);
     const typeInfo = context.capabilities.get(ANGULAR_TYPE_CHECKER_CAPABILITY);
-
     let cachedSourceFile: ts.SourceFile | undefined | null = null;
-    const getSourceFile = (): ts.SourceFile | undefined => {
-      if (cachedSourceFile === null) {
-        cachedSourceFile = resolveSourceFile(source, tsAst);
-      }
-      return cachedSourceFile;
-    };
 
     return {
       streamType: 'CallExpression',
       onNode(node: CallExpression): void {
         const call = asAstNode(node);
         if (!isCalleeNamed(call.callee, 'effect')) return;
+        if (!typeInfo?.typeChecker || !typeInfo.angularTypes) return;
 
-        const typeChecker = typeInfo?.typeChecker;
-        const angularTypes = typeInfo?.angularTypes;
-        if (!typeChecker || !angularTypes) return;
-
-        const tsCall = findTsCallAtPosition(getSourceFile(), getNodeStart(call));
+        if (cachedSourceFile === null) {
+          cachedSourceFile = resolveSourceFile(source, tsAst);
+        }
+        const tsCall = findTsCallAtPosition(cachedSourceFile, getNodeStart(call));
         if (!tsCall) return;
 
-        const callback = tsCall.arguments[0];
-        if (
-          !callback ||
-          !(ts.isArrowFunction(callback) || ts.isFunctionExpression(callback))
-        ) {
-          return;
-        }
-
-        const shape = analyzeEffectBody(callback.body, {
-          typeChecker,
-          angularTypes,
+        const anchor = findSyncDerivedEffectAnchor(tsCall, {
+          typeChecker: typeInfo.typeChecker,
+          angularTypes: typeInfo.angularTypes,
         });
-        if (!shape.hasSignalRead || !shape.hasSignalWrite) return;
-        if (shape.hasAsync || shape.hasLinkedSignal) return;
+        if (!anchor) return;
 
-        const anchor = shape.firstWrite ?? tsCall;
         const { line, column } = source.locator.location(anchor.getStart());
         context.report({
           message:

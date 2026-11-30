@@ -28,6 +28,11 @@ const CODE_EXAMPLE = `// Before:
 title = input('');
 count = input.required<number>();`;
 
+interface InputDecoratorHit {
+  readonly name: string;
+  readonly offset: number;
+}
+
 function isInputDecorator(node: AstNode): boolean {
   const expr = unwrapNode(node.expression ?? node);
   if (!expr) return false;
@@ -37,6 +42,55 @@ function isInputDecorator(node: AstNode): boolean {
     return callee?.type === 'Identifier' && callee.name === 'Input';
   }
   return false;
+}
+
+function getPropertyName(member: AstNode): string {
+  const key = unwrapNode(member.key);
+  if (key?.type === 'Identifier') return key.name || '(unknown)';
+  if (key?.type === 'Literal') return String(key.value) || '(unknown)';
+  return '(unknown)';
+}
+
+function findInputDecoratorHit(member: AstNode): InputDecoratorHit | undefined {
+  const unwrapped = unwrapNode(member);
+  if (
+    !unwrapped ||
+    (unwrapped.type !== 'PropertyDefinition' &&
+      unwrapped.type !== 'AccessorProperty') ||
+    !Array.isArray(unwrapped.decorators) ||
+    !unwrapped.decorators.some(isInputDecorator)
+  ) {
+    return undefined;
+  }
+  return {
+    name: getPropertyName(unwrapped),
+    offset: getNodeStart(unwrapped),
+  };
+}
+
+function collectInputDecoratorHits(
+  classNodeWrapper: AnyAngularClassNode
+): readonly InputDecoratorHit[] {
+  if (
+    classNodeWrapper.decoratorName !== 'Component' &&
+    classNodeWrapper.decoratorName !== 'Directive'
+  ) {
+    return [];
+  }
+
+  const hits: InputDecoratorHit[] = [];
+  for (const member of getClassBody(asAstNode(classNodeWrapper.node))) {
+    const hit = findInputDecoratorHit(member);
+    if (hit) hits.push(hit);
+  }
+  return hits;
+}
+
+function formatInputMessage(name: string, isStandalone: boolean): string {
+  const base = `'${name}' uses @Input(), which keeps this input outside Angular's signal graph.`;
+  return isStandalone
+    ? `${base} Standalone declarations benefit most from signal inputs.`
+    : base;
 }
 
 export const signalPreferInputSignalRule: RuleDefinition<
@@ -72,56 +126,18 @@ export const signalPreferInputSignalRule: RuleDefinition<
     return {
       streamType: 'AnyAngularClass',
       onNode(classNodeWrapper: AnyAngularClassNode): void {
-        if (
-          classNodeWrapper.decoratorName !== 'Component' &&
-          classNodeWrapper.decoratorName !== 'Directive'
-        ) {
-          return;
-        }
-
-        const classBody = getClassBody(
-          asAstNode(classNodeWrapper.node)
-        );
         const isStandalone =
           projectInfo?.projectContext?.standaloneComponents?.has(
             context.filePath
           ) ?? false;
 
-        for (const member of classBody) {
-          const unwrapped = unwrapNode(member);
-          if (
-            !unwrapped ||
-            (unwrapped.type !== 'PropertyDefinition' &&
-              unwrapped.type !== 'AccessorProperty') ||
-            !Array.isArray(unwrapped.decorators)
-          ) {
-            continue;
-          }
-
-          if (unwrapped.decorators.some(isInputDecorator)) {
-            const { line, column } = source.locator.location(
-              getNodeStart(unwrapped)
-            );
-            const key = unwrapNode(unwrapped.key);
-            const name =
-              (key?.type === 'Identifier'
-                ? key.name
-                : key?.type === 'Literal'
-                  ? String(key.value)
-                  : '') || '(unknown)';
-
-            let message = `'${name}' uses @Input(), which keeps this input outside Angular's signal graph.`;
-            if (isStandalone) {
-              message +=
-                ' Standalone declarations benefit most from signal inputs.';
-            }
-
-            context.report({
-              message,
-              location: { file: context.filePath, line, column },
-              severity: isStandalone ? 'error' : 'warn',
-            });
-          }
+        for (const hit of collectInputDecoratorHits(classNodeWrapper)) {
+          const { line, column } = source.locator.location(hit.offset);
+          context.report({
+            message: formatInputMessage(hit.name, isStandalone),
+            location: { file: context.filePath, line, column },
+            severity: isStandalone ? 'error' : 'warn',
+          });
         }
       },
     };

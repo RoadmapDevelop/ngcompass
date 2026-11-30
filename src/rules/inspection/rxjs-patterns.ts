@@ -59,6 +59,43 @@ export function isSubscribeCall(node: AstNode | null | undefined): boolean {
   return getStaticPropertyName(callee) === 'subscribe';
 }
 
+const RXJS_IMPORT_PATTERNS: readonly RegExp[] = [
+  /import\s*\{\s*([^}]+)\s*\}\s*from\s*['"]rxjs['"]/g,
+  /import\s*\{\s*([^}]+)\s*\}\s*from\s*['"]rxjs\/[^'"]+['"]/g,
+];
+
+function splitImportSpecifiers(clause: string): string[] {
+  return clause
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+function extractRxjsImportSpecifiers(sourceText: string): string[] {
+  const specifiers: string[] = [];
+  for (const pattern of RXJS_IMPORT_PATTERNS) {
+    for (const match of sourceText.matchAll(pattern)) {
+      specifiers.push(...splitImportSpecifiers(match[1] ?? ''));
+    }
+  }
+  return specifiers;
+}
+
+function buildAliasPattern(exportedName: string): RegExp {
+  return new RegExp(`^${exportedName}(?:\\s+as\\s+([A-Za-z_$][\\w$]*))?$`);
+}
+
+function recordMatchingAliases(
+  specifier: string,
+  aliasPatterns: ReadonlyMap<string, RegExp>,
+  result: Map<string, Set<string>>
+): void {
+  for (const [exportedName, aliasPattern] of aliasPatterns) {
+    const match = aliasPattern.exec(specifier);
+    if (match) result.get(exportedName)!.add(match[1] ?? exportedName);
+  }
+}
+
 export function collectRxjsAliases(
   sourceText: string | undefined,
   exportedName: string
@@ -66,28 +103,10 @@ export function collectRxjsAliases(
   const names = new Set<string>([exportedName]);
   if (typeof sourceText !== 'string' || sourceText.length === 0) return names;
 
-  const patterns: RegExp[] = [
-    /import\s*\{\s*([^}]+)\s*\}\s*from\s*['"]rxjs['"]/g,
-    /import\s*\{\s*([^}]+)\s*\}\s*from\s*['"]rxjs\/[^'"]+['"]/g,
-  ];
-
-  for (const re of patterns) {
-    let match: RegExpExecArray | null;
-    while ((match = re.exec(sourceText)) !== null) {
-      const inside = match[1] ?? '';
-      const parts = inside
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-
-      for (const part of parts) {
-        const m = new RegExp(
-          `^${exportedName}(?:\\s+as\\s+([A-Za-z_$][\\w$]*))?$`
-        ).exec(part);
-        if (!m) continue;
-        names.add(m[1] ?? exportedName);
-      }
-    }
+  const aliasPattern = buildAliasPattern(exportedName);
+  for (const specifier of extractRxjsImportSpecifiers(sourceText)) {
+    const match = aliasPattern.exec(specifier);
+    if (match) names.add(match[1] ?? exportedName);
   }
 
   return names;
@@ -100,37 +119,14 @@ export function collectAllRxjsAliases(
   const result = new Map<string, Set<string>>(
     [...exportedNames].map((name) => [name, new Set([name])])
   );
-
   if (typeof sourceText !== 'string' || sourceText.length === 0) return result;
 
-  const aliasPatternsByName = new Map<string, RegExp>(
-    [...exportedNames].map((name) => [
-      name,
-      new RegExp(`^${name}(?:\\s+as\\s+([A-Za-z_$][\\w$]*))?$`),
-    ])
+  const aliasPatterns = new Map<string, RegExp>(
+    [...exportedNames].map((name) => [name, buildAliasPattern(name)])
   );
 
-  const importPatterns: RegExp[] = [
-    /import\s*\{\s*([^}]+)\s*\}\s*from\s*['"]rxjs['"]/g,
-    /import\s*\{\s*([^}]+)\s*\}\s*from\s*['"]rxjs\/[^'"]+['"]/g,
-  ];
-
-  for (const importPattern of importPatterns) {
-    let importMatch: RegExpExecArray | null;
-    while ((importMatch = importPattern.exec(sourceText)) !== null) {
-      const specifiers = (importMatch[1] ?? '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-
-      for (const specifier of specifiers) {
-        for (const [exportedName, aliasPattern] of aliasPatternsByName) {
-          const aliasMatch = aliasPattern.exec(specifier);
-          if (!aliasMatch) continue;
-          result.get(exportedName)!.add(aliasMatch[1] ?? exportedName);
-        }
-      }
-    }
+  for (const specifier of extractRxjsImportSpecifiers(sourceText)) {
+    recordMatchingAliases(specifier, aliasPatterns, result);
   }
 
   return result;
@@ -211,13 +207,31 @@ export function findObservableSourceCall(
   return null;
 }
 
+function isHttpClientVerbCall(
+  methodName: string,
+  receiverObj: AstNode | null
+): boolean {
+  if (
+    !HTTP_CLIENT_VERBS.has(methodName) ||
+    !isMemberExpressionLike(receiverObj)
+  ) {
+    return false;
+  }
+  return HTTP_CLIENT_PROP_NAMES.has(getStaticPropertyName(receiverObj));
+}
+
+function hasHttpActionPrefix(methodName: string): boolean {
+  const lower = methodName.toLowerCase();
+  return HTTP_ACTION_PREFIXES.some(
+    (prefix) => lower.startsWith(prefix) && methodName.length > prefix.length
+  );
+}
+
 export function isLikelyHttpObservable(
   sourceCall: AstNode | null | undefined
 ): boolean {
-  if (!sourceCall) return false;
-
   const node = unwrapNode(sourceCall);
-  if (!node || node.type !== 'CallExpression') return false;
+  if (node?.type !== 'CallExpression') return false;
 
   const callee = unwrapNode(node.callee);
   if (!isMemberExpressionLike(callee)) return false;
@@ -226,24 +240,8 @@ export function isLikelyHttpObservable(
   if (!methodName) return false;
 
   const receiverObj = unwrapNode(callee?.object);
-  const args = Array.isArray(node.arguments) ? node.arguments : [];
+  if (isHttpClientVerbCall(methodName, receiverObj)) return true;
 
-  if (
-    HTTP_CLIENT_VERBS.has(methodName) &&
-    isMemberExpressionLike(receiverObj)
-  ) {
-    const httpPropName = getStaticPropertyName(receiverObj);
-    if (HTTP_CLIENT_PROP_NAMES.has(httpPropName)) return true;
-  }
-
-  if (args.length > 0) {
-    const lower = methodName.toLowerCase();
-    for (const prefix of HTTP_ACTION_PREFIXES) {
-      if (lower.startsWith(prefix) && methodName.length > prefix.length) {
-        return true;
-      }
-    }
-  }
-
-  return false;
+  const hasArgs = Array.isArray(node.arguments) && node.arguments.length > 0;
+  return hasArgs && hasHttpActionPrefix(methodName);
 }

@@ -75,11 +75,42 @@ function memberIsEventEmitter(
   return false;
 }
 
+interface OutputEmitterHit {
+  readonly name: string;
+  readonly offset: number;
+}
+
 function getPropertyName(member: ts.PropertyDeclaration): string | undefined {
   const name = member.name;
   if (ts.isIdentifier(name)) return name.text;
   if (ts.isStringLiteral(name)) return name.text;
   return undefined;
+}
+
+function collectOutputEventEmitters(
+  tsClass: ts.ClassLikeDeclaration,
+  typeChecker: ts.TypeChecker,
+  angularTypes: AngularTypeIndex
+): readonly OutputEmitterHit[] {
+  const hits: OutputEmitterHit[] = [];
+  for (const member of tsClass.members) {
+    if (!ts.isPropertyDeclaration(member)) continue;
+    if (!hasAngularOutputDecorator(member, typeChecker, angularTypes)) continue;
+    if (!memberIsEventEmitter(member, typeChecker, angularTypes)) continue;
+
+    hits.push({
+      name: getPropertyName(member) ?? '(unknown)',
+      offset: member.getStart(),
+    });
+  }
+  return hits;
+}
+
+function isComponentOrDirective(wrapper: AnyAngularClassNode): boolean {
+  return (
+    wrapper.decoratorName === 'Component' ||
+    wrapper.decoratorName === 'Directive'
+  );
 }
 
 export const signalPreferOutputFunctionRule: RuleDefinition<
@@ -113,48 +144,30 @@ export const signalPreferOutputFunctionRule: RuleDefinition<
     const source = context.capabilities.require(SOURCE_TEXT_CAPABILITY);
     const tsAst = context.capabilities.get(TYPESCRIPT_AST_CAPABILITY);
     const typeInfo = context.capabilities.get(ANGULAR_TYPE_CHECKER_CAPABILITY);
-
     let cachedSourceFile: ts.SourceFile | undefined | null = null;
-    const getSourceFile = (): ts.SourceFile | undefined => {
-      if (cachedSourceFile === null) {
-        cachedSourceFile = resolveSourceFile(source, tsAst);
-      }
-      return cachedSourceFile;
-    };
 
     return {
       streamType: 'AnyAngularClass',
       onNode(classNodeWrapper: AnyAngularClassNode): void {
-        if (
-          classNodeWrapper.decoratorName !== 'Component' &&
-          classNodeWrapper.decoratorName !== 'Directive'
-        ) {
-          return;
+        if (!isComponentOrDirective(classNodeWrapper)) return;
+        if (!typeInfo?.typeChecker || !typeInfo.angularTypes) return;
+        if (cachedSourceFile === null) {
+          cachedSourceFile = resolveSourceFile(source, tsAst);
         }
-
-        const typeChecker = typeInfo?.typeChecker;
-        const angularTypes = typeInfo?.angularTypes;
-        if (!typeChecker || !angularTypes) return;
-
         const tsClass = findTsClassAtOxcNode(
           asAstNode(classNodeWrapper.node),
-          getSourceFile()
+          cachedSourceFile
         );
         if (!tsClass) return;
 
-        for (const member of tsClass.members) {
-          if (!ts.isPropertyDeclaration(member)) continue;
-          if (!hasAngularOutputDecorator(member, typeChecker, angularTypes)) {
-            continue;
-          }
-          if (!memberIsEventEmitter(member, typeChecker, angularTypes)) {
-            continue;
-          }
-
-          const name = getPropertyName(member) ?? '(unknown)';
-          const { line, column } = source.locator.location(member.getStart());
+        for (const hit of collectOutputEventEmitters(
+          tsClass,
+          typeInfo.typeChecker,
+          typeInfo.angularTypes
+        )) {
+          const { line, column } = source.locator.location(hit.offset);
           context.report({
-            message: `'${name}' uses @Output() EventEmitter, which adds boilerplate compared with output().`,
+            message: `'${hit.name}' uses @Output() EventEmitter, which adds boilerplate compared with output().`,
             location: { file: context.filePath, line, column },
             severity: 'warn',
           });

@@ -43,6 +43,17 @@ interface ComponentInfo {
   readonly isOnPush: boolean;
 }
 
+interface TypeCheckEnv {
+  readonly typeChecker: ts.TypeChecker;
+  readonly angularTypes: AngularTypeIndex;
+}
+
+interface CdrCallHit {
+  readonly message: string;
+  readonly severity: 'error' | 'warn';
+  readonly offset: number;
+}
+
 function describeComponent(classNode: AstNode): ComponentInfo {
   const metadata = analyzeComponent(classNode as never);
   if (metadata?.type !== 'Component') {
@@ -56,20 +67,19 @@ function describeComponent(classNode: AstNode): ComponentInfo {
 
 function classifyCdrCall(
   call: ts.CallExpression,
-  typeChecker: ts.TypeChecker,
-  angularTypes: AngularTypeIndex,
+  env: TypeCheckEnv,
   info: ComponentInfo
-): { readonly message: string; readonly severity: 'error' | 'warn'; readonly offset: number } | null {
+): CdrCallHit | null {
   if (!ts.isPropertyAccessExpression(call.expression)) return null;
 
   const methodName = call.expression.name.text;
   if (!DISCOURAGED_CDR_METHODS.has(methodName)) return null;
   if (info.isOnPush && methodName === 'markForCheck') return null;
 
-  const receiverType = typeChecker.getTypeAtLocation(
+  const receiverType = env.typeChecker.getTypeAtLocation(
     call.expression.expression
   );
-  if (!angularTypes.isChangeDetectorRef(receiverType)) return null;
+  if (!env.angularTypes.isChangeDetectorRef(receiverType)) return null;
 
   return {
     message: info.isOnPush
@@ -78,6 +88,23 @@ function classifyCdrCall(
     severity: info.isOnPush ? 'warn' : 'error',
     offset: call.getStart(),
   };
+}
+
+function collectCdrCallHits(
+  tsClass: ts.Node,
+  env: TypeCheckEnv,
+  info: ComponentInfo
+): readonly CdrCallHit[] {
+  const hits: CdrCallHit[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node)) {
+      const hit = classifyCdrCall(node, env, info);
+      if (hit) hits.push(hit);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tsClass);
+  return hits;
 }
 
 export const componentNoManualDetectChangesRule: RuleDefinition<
@@ -118,9 +145,7 @@ export const componentNoManualDetectChangesRule: RuleDefinition<
         const oxcClass = asAstNode(classNodeWrapper.node);
         const info = describeComponent(oxcClass);
         if (!info.isComponent) return;
-
         if (!typeInfo?.typeChecker || !typeInfo.angularTypes) return;
-        const { typeChecker, angularTypes } = typeInfo;
 
         if (cachedSourceFile === null) {
           cachedSourceFile = resolveSourceFile(source, tsAst);
@@ -128,21 +153,18 @@ export const componentNoManualDetectChangesRule: RuleDefinition<
         const tsClass = findTsClassAtOxcNode(oxcClass, cachedSourceFile);
         if (!tsClass) return;
 
-        const visit = (node: ts.Node): void => {
-          if (ts.isCallExpression(node)) {
-            const hit = classifyCdrCall(node, typeChecker, angularTypes, info);
-            if (hit) {
-              const { line, column } = source.locator.location(hit.offset);
-              context.report({
-                message: hit.message,
-                location: { file: context.filePath, line, column },
-                severity: hit.severity,
-              });
-            }
-          }
-          ts.forEachChild(node, visit);
+        const env: TypeCheckEnv = {
+          typeChecker: typeInfo.typeChecker,
+          angularTypes: typeInfo.angularTypes,
         };
-        visit(tsClass);
+        for (const hit of collectCdrCallHits(tsClass, env, info)) {
+          const { line, column } = source.locator.location(hit.offset);
+          context.report({
+            message: hit.message,
+            location: { file: context.filePath, line, column },
+            severity: hit.severity,
+          });
+        }
       },
     };
   },

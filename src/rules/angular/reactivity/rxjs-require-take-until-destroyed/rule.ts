@@ -30,6 +30,8 @@ import {
   resolveSourceFile,
 } from '../../../inspection/type-resolution.js';
 
+import type { AstNode } from '../../../models/index.js';
+
 const RULE_ID = 'rxjs-require-takeUntilDestroyed';
 
 const CODE_EXAMPLE = `// Before:
@@ -41,6 +43,14 @@ this.data$.pipe(
 ).subscribe(val => this.process(val));`;
 
 export { hasManualTeardownInSourceFile };
+
+function isUnguardedSubscribeCall(astNode: AstNode): boolean {
+  if (!isSubscribeCall(astNode)) return false;
+  const callee = unwrapNode(astNode.callee);
+  const receiver = isMemberExpressionLike(callee) ? callee?.object : null;
+  if (receiver && hasTeardownInReceiverChain(receiver)) return false;
+  return !isLikelyHttpObservable(findObservableSourceCall(receiver));
+}
 
 export const rxjsRequireTakeUntilDestroyedRule: RuleDefinition<
   Readonly<Record<string, unknown>>,
@@ -73,44 +83,24 @@ export const rxjsRequireTakeUntilDestroyedRule: RuleDefinition<
     const source = context.capabilities.require(SOURCE_TEXT_CAPABILITY);
     const tsAst = context.capabilities.get(TYPESCRIPT_AST_CAPABILITY);
     const typeInfo = context.capabilities.get(ANGULAR_TYPE_CHECKER_CAPABILITY);
-
-    let cachedSourceFile: ts.SourceFile | undefined | null = null;
+    let sourceFile: ts.SourceFile | undefined | null = null;
     let isComponentFile: boolean | undefined;
     let hasManualTeardown: boolean | undefined;
-
-    const getSourceFile = (): ts.SourceFile | undefined => {
-      if (cachedSourceFile === null) {
-        cachedSourceFile = resolveSourceFile(source, tsAst);
-      }
-      return cachedSourceFile;
-    };
 
     return {
       streamType: 'CallExpression',
       onNode(node: CallExpression): void {
-        if (isComponentFile === undefined) {
-          isComponentFile = isAngularComponentOrDirectiveSource(
-            getSourceFile(),
-            typeInfo?.typeChecker,
-            typeInfo?.angularTypes
-          );
-        }
+        if (sourceFile === null) sourceFile = resolveSourceFile(source, tsAst);
+        isComponentFile ??= isAngularComponentOrDirectiveSource(
+          sourceFile,
+          typeInfo?.typeChecker,
+          typeInfo?.angularTypes
+        );
         if (!isComponentFile) return;
 
         const astNode = asAstNode(node);
-        if (!isSubscribeCall(astNode)) return;
-
-        const callee = unwrapNode(astNode.callee);
-        const receiver = isMemberExpressionLike(callee) ? callee?.object : null;
-
-        if (receiver && hasTeardownInReceiverChain(receiver)) return;
-
-        const sourceCall = findObservableSourceCall(receiver);
-        if (isLikelyHttpObservable(sourceCall)) return;
-
-        if (hasManualTeardown === undefined) {
-          hasManualTeardown = hasManualTeardownInSourceFile(getSourceFile());
-        }
+        if (!isUnguardedSubscribeCall(astNode)) return;
+        hasManualTeardown ??= hasManualTeardownInSourceFile(sourceFile);
         if (hasManualTeardown) return;
 
         const { line, column } = source.locator.location(getNodeStart(astNode));

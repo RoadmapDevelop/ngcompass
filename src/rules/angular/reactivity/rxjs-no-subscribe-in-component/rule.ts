@@ -51,31 +51,40 @@ onSave() {
     .subscribe(res => this.notify(res));
 }`;
 
+function hasSingleEmissionPipeOperator(receiver: AstNode): boolean {
+  if (receiver.type !== 'CallExpression') return false;
+  const pipeCallee = unwrapNode(receiver.callee);
+  if (
+    !isMemberExpressionLike(pipeCallee) ||
+    getStaticPropertyName(pipeCallee) !== 'pipe'
+  ) {
+    return false;
+  }
+  const args = Array.isArray(receiver.arguments) ? receiver.arguments : [];
+  return args.some((arg) => {
+    const call = unwrapNode(arg);
+    if (call?.type !== 'CallExpression') return false;
+    const name = unwrapNode(call.callee)?.name;
+    return name === 'take' || name === 'first';
+  });
+}
+
 function isFireAndForget(node: AstNode): boolean {
   const callee = unwrapNode(node.callee);
   if (!callee || !isMemberExpressionLike(callee)) return false;
 
   const receiver = unwrapNode(callee.object);
   if (!receiver) return false;
-
-  if (receiver.type === 'CallExpression') {
-    const pipeCallee = unwrapNode(receiver.callee);
-    if (
-      isMemberExpressionLike(pipeCallee) &&
-      getStaticPropertyName(pipeCallee) === 'pipe'
-    ) {
-      const args = Array.isArray(receiver.arguments) ? receiver.arguments : [];
-      const hasSingleEmission = args.some((arg) => {
-        const call = unwrapNode(arg);
-        if (call?.type !== 'CallExpression') return false;
-        const name = unwrapNode(call.callee)?.name;
-        return name === 'take' || name === 'first';
-      });
-      if (hasSingleEmission) return true;
-    }
-  }
+  if (hasSingleEmissionPipeOperator(receiver)) return true;
 
   return isLikelyHttpObservable(findObservableSourceCall(receiver));
+}
+
+function isOpenEndedSubscribeCall(astNode: AstNode): boolean {
+  if (!isSubscribeCall(astNode) || isFireAndForget(astNode)) return false;
+  const callee = unwrapNode(astNode.callee);
+  const receiver = unwrapNode(callee?.object);
+  return !(receiver && hasTeardownInReceiverChain(receiver));
 }
 
 function getFailureMessage(
@@ -132,48 +141,30 @@ export const rxjsNoSubscribeInComponentRule: RuleDefinition<
     const tsAst = context.capabilities.get(TYPESCRIPT_AST_CAPABILITY);
     const typeInfo = context.capabilities.get(ANGULAR_TYPE_CHECKER_CAPABILITY);
     const projectInfo = context.capabilities.get(ANGULAR_PROJECT_CAPABILITY);
-
-    let cachedSourceFile: ts.SourceFile | undefined | null = null;
+    let sourceFile: ts.SourceFile | undefined | null = null;
     let isComponentFile: boolean | undefined;
     let hasManualTeardown: boolean | undefined;
-
-    const getSourceFile = (): ts.SourceFile | undefined => {
-      if (cachedSourceFile === null) {
-        cachedSourceFile = resolveSourceFile(source, tsAst);
-      }
-      return cachedSourceFile;
-    };
 
     return {
       streamType: 'CallExpression',
       onNode(node: CallExpression): void {
-        if (isComponentFile === undefined) {
-          isComponentFile = isAngularComponentOrDirectiveSource(
-            getSourceFile(),
-            typeInfo?.typeChecker,
-            typeInfo?.angularTypes
-          );
-        }
+        if (sourceFile === null) sourceFile = resolveSourceFile(source, tsAst);
+        isComponentFile ??= isAngularComponentOrDirectiveSource(
+          sourceFile,
+          typeInfo?.typeChecker,
+          typeInfo?.angularTypes
+        );
         if (!isComponentFile) return;
 
         const astNode = asAstNode(node);
-        if (!isSubscribeCall(astNode) || isFireAndForget(astNode)) return;
-
-        const callee = unwrapNode(astNode.callee);
-        const receiver = unwrapNode(callee?.object);
-        if (receiver && hasTeardownInReceiverChain(receiver)) return;
-
-        if (hasManualTeardown === undefined) {
-          hasManualTeardown = hasManualTeardownInSourceFile(getSourceFile());
-        }
+        if (!isOpenEndedSubscribeCall(astNode)) return;
+        hasManualTeardown ??= hasManualTeardownInSourceFile(sourceFile);
         if (hasManualTeardown) return;
 
         const { line, column } = source.locator.location(getNodeStart(astNode));
+        const templateRefs = projectInfo?.crossRef?.templateReferences;
         context.report({
-          message: getFailureMessage(
-            astNode,
-            projectInfo?.crossRef?.templateReferences
-          ),
+          message: getFailureMessage(astNode, templateRefs),
           location: { file: context.filePath, line, column },
           severity: 'error',
         });

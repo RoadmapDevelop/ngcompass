@@ -65,6 +65,67 @@ function getMemberName(member: AstNode): string | null {
       : null;
 }
 
+interface TwoWayPairHit {
+  readonly base: string;
+  readonly outputName: string;
+  readonly offset: number;
+}
+
+function indexInputOutputMembers(classBody: readonly AstNode[]): {
+  readonly inputs: Map<string, AstNode>;
+  readonly outputs: Map<string, AstNode>;
+} {
+  const inputs = new Map<string, AstNode>();
+  const outputs = new Map<string, AstNode>();
+
+  for (const member of classBody) {
+    const unwrapped = unwrapNode(member);
+    if (
+      !unwrapped ||
+      (unwrapped.type !== 'PropertyDefinition' &&
+        unwrapped.type !== 'AccessorProperty')
+    ) {
+      continue;
+    }
+
+    const name = getMemberName(unwrapped);
+    if (!name) continue;
+
+    if (hasNamedDecorator(unwrapped, 'Input') || hasSignalCall(unwrapped, 'input')) {
+      inputs.set(name, unwrapped);
+    }
+    if (hasNamedDecorator(unwrapped, 'Output') || hasSignalCall(unwrapped, 'output')) {
+      outputs.set(name, unwrapped);
+    }
+  }
+  return { inputs, outputs };
+}
+
+function collectTwoWayPairs(
+  classNodeWrapper: AnyAngularClassNode
+): readonly TwoWayPairHit[] {
+  if (
+    classNodeWrapper.decoratorName !== 'Component' &&
+    classNodeWrapper.decoratorName !== 'Directive'
+  ) {
+    return [];
+  }
+
+  const { inputs, outputs } = indexInputOutputMembers(
+    getClassBody(asAstNode(classNodeWrapper.node))
+  );
+  const hits: TwoWayPairHit[] = [];
+  for (const [outputName] of outputs) {
+    if (!outputName.endsWith('Change')) continue;
+    const base = outputName.slice(0, -6);
+    const inputNode = inputs.get(base);
+    if (inputNode) {
+      hits.push({ base, outputName, offset: getNodeStart(inputNode) });
+    }
+  }
+  return hits;
+}
+
 export const signalPreferModelRule: RuleDefinition<
   Readonly<Record<string, unknown>>,
   AnyAngularClassNode
@@ -95,54 +156,13 @@ export const signalPreferModelRule: RuleDefinition<
     return {
       streamType: 'AnyAngularClass',
       onNode(classNodeWrapper: AnyAngularClassNode): void {
-        if (
-          classNodeWrapper.decoratorName !== 'Component' &&
-          classNodeWrapper.decoratorName !== 'Directive'
-        ) {
-          return;
-        }
-
-        const classBody = getClassBody(
-          asAstNode(classNodeWrapper.node)
-        );
-        const inputs = new Map<string, AstNode>();
-        const outputs = new Map<string, AstNode>();
-
-        for (const member of classBody) {
-          const unwrapped = unwrapNode(member);
-          if (
-            !unwrapped ||
-            (unwrapped.type !== 'PropertyDefinition' &&
-              unwrapped.type !== 'AccessorProperty')
-          ) {
-            continue;
-          }
-
-          const name = getMemberName(unwrapped);
-          if (!name) continue;
-
-          if (hasNamedDecorator(unwrapped, 'Input') || hasSignalCall(unwrapped, 'input')) {
-            inputs.set(name, unwrapped);
-          }
-          if (hasNamedDecorator(unwrapped, 'Output') || hasSignalCall(unwrapped, 'output')) {
-            outputs.set(name, unwrapped);
-          }
-        }
-
-        for (const [name] of outputs) {
-          if (!name.endsWith('Change')) continue;
-          const base = name.slice(0, -6);
-          const inputNode = inputs.get(base);
-          if (inputNode) {
-            const { line, column } = source.locator.location(
-              getNodeStart(inputNode)
-            );
-            context.report({
-              message: `The \`${base}\` / \`${name}\` pair implements two-way binding with extra wiring that model() avoids.`,
-              location: { file: context.filePath, line, column },
-              severity: 'warn',
-            });
-          }
+        for (const hit of collectTwoWayPairs(classNodeWrapper)) {
+          const { line, column } = source.locator.location(hit.offset);
+          context.report({
+            message: `The \`${hit.base}\` / \`${hit.outputName}\` pair implements two-way binding with extra wiring that model() avoids.`,
+            location: { file: context.filePath, line, column },
+            severity: 'warn',
+          });
         }
       },
     };

@@ -83,6 +83,25 @@ export function getParamsArray(
   return [];
 }
 
+function getIdentifierName(node: AstNode | null | undefined): string {
+  const unwrapped = unwrapNode(node);
+  return unwrapped?.type === 'Identifier'
+    ? ((unwrapped.name as string) ?? '')
+    : '';
+}
+
+function extractTypeReferenceName(typeName: unknown): string {
+  if (typeof typeName === 'string') return typeName;
+  if (!typeName || typeof typeName !== 'object') return '';
+
+  const node = typeName as AstNode;
+  if (node.type === 'Identifier') return (node.name as string) ?? '';
+  if (node.type === 'TSQualifiedName') {
+    return ((node.right as AstNode)?.name as string) ?? '';
+  }
+  return '';
+}
+
 export function getParamIdentifierName(
   param: AstNode | null | undefined
 ): string {
@@ -90,48 +109,29 @@ export function getParamIdentifierName(
   if (!p) return '';
 
   if (p.type === 'Identifier') return (p.name as string) ?? '';
-
   if (p.type === 'TSParameterProperty') {
     return getParamIdentifierName(p.parameter as AstNode);
   }
-
-  if (p.type === 'AssignmentPattern') {
-    const left = unwrapNode(p.left);
-    return left?.type === 'Identifier' ? ((left.name as string) ?? '') : '';
-  }
-
-  if (p.type === 'RestElement') {
-    const arg = unwrapNode(p.argument);
-    return arg?.type === 'Identifier' ? ((arg.name as string) ?? '') : '';
-  }
-
+  if (p.type === 'AssignmentPattern') return getIdentifierName(p.left);
+  if (p.type === 'RestElement') return getIdentifierName(p.argument);
   return '';
 }
 
 export function getParamTypeName(param: AstNode | null | undefined): string {
   const p = unwrapNode(param);
   if (!p) return '';
-
   if (p.type === 'TSParameterProperty') {
     return getParamTypeName(p.parameter as AstNode);
   }
 
   const typeAnnotation = p.typeAnnotation;
-  const typeNode = typeAnnotation?.typeAnnotation ?? typeAnnotation;
-  const t = unwrapNode(typeNode);
-  if (!t) return '';
-
-  if (t.type === 'TSTypeReference' || t.type === 'TypeReference') {
-    const typeName = t.typeName ?? t.name;
-    if (typeName && typeof typeName === 'object') {
-      const tn = typeName;
-      if (tn.type === 'Identifier') return (tn.name as string) ?? '';
-      if (tn.type === 'TSQualifiedName') {
-        return ((tn.right as AstNode)?.name as string) ?? '';
-      }
-    }
-    if (typeof typeName === 'string') return typeName;
+  const typeNode = unwrapNode(typeAnnotation?.typeAnnotation ?? typeAnnotation);
+  if (
+    !typeNode ||
+    (typeNode.type !== 'TSTypeReference' && typeNode.type !== 'TypeReference')
+  ) {
+    return '';
   }
 
-  return '';
+  return extractTypeReferenceName(typeNode.typeName ?? typeNode.name);
 }

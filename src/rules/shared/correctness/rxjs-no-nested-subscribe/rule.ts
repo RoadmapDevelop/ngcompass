@@ -91,12 +91,13 @@ function getHandlersFromObserver(observer: AstNode): AstNode[] {
   for (const propertyNode of properties) {
     const property = unwrapNode(propertyNode);
     if (
-      property?.type === 'Property' &&
-      OBSERVER_HANDLER_NAMES.has(getObjectPropertyName(property))
+      property?.type !== 'Property' ||
+      !OBSERVER_HANDLER_NAMES.has(getObjectPropertyName(property))
     ) {
-      const value = unwrapNode(property.value as AstNode);
-      if (isSubscribeHandler(value)) handlers.push(value);
+      continue;
     }
+    const value = unwrapNode(property.value as AstNode);
+    if (isSubscribeHandler(value)) handlers.push(value);
   }
   return handlers;
 }

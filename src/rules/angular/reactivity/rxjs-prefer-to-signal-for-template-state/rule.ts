@@ -63,6 +63,60 @@ function hasAngularOutputDecorator(
   return false;
 }
 
+interface TypeCheckEnv {
+  readonly typeChecker: ts.TypeChecker;
+  readonly angularTypes: AngularTypeIndex;
+}
+
+interface TemplateObservableHit {
+  readonly name: string;
+  readonly offset: number;
+}
+
+function isTemplateObservableMember(
+  member: ts.PropertyDeclaration,
+  templateRefs: ReadonlySet<string>,
+  env: TypeCheckEnv
+): string | undefined {
+  const name = getMemberName(member);
+  if (!name) return undefined;
+  if (!templateRefs.has(name) && !templateRefs.has(stripDollar(name))) {
+    return undefined;
+  }
+  if (hasAngularOutputDecorator(member, env.typeChecker, env.angularTypes)) {
+    return undefined;
+  }
+  const memberType = env.typeChecker.getTypeAtLocation(member);
+  if (
+    !env.angularTypes.isObservable(memberType) &&
+    !env.angularTypes.isSubjectLike(memberType)
+  ) {
+    return undefined;
+  }
+  return name;
+}
+
+function collectTemplateObservableHits(
+  tsClass: ts.ClassLikeDeclaration,
+  templateRefs: ReadonlySet<string>,
+  env: TypeCheckEnv
+): readonly TemplateObservableHit[] {
+  const hits: TemplateObservableHit[] = [];
+  for (const member of tsClass.members) {
+    if (!ts.isPropertyDeclaration(member)) continue;
+    const name = isTemplateObservableMember(member, templateRefs, env);
+    if (name) hits.push({ name, offset: member.getStart() });
+  }
+  return hits;
+}
+
+function isComponentClassNode(streamNode: AnyAngularClassNode): boolean {
+  const meta = (
+    streamNode as { readonly metadata?: { readonly type?: string } }
+  ).metadata;
+  return meta?.type === 'Component';
+}
+
 export const rxjsPreferToSignalRule: RuleDefinition<
   Readonly<Record<string, unknown>>,
   AnyAngularClassNode
@@ -98,58 +152,32 @@ export const rxjsPreferToSignalRule: RuleDefinition<
     const tsAst = context.capabilities.get(TYPESCRIPT_AST_CAPABILITY);
     const typeInfo = context.capabilities.get(ANGULAR_TYPE_CHECKER_CAPABILITY);
     const projectInfo = context.capabilities.get(ANGULAR_PROJECT_CAPABILITY);
-
-    let cachedSourceFile: ts.SourceFile | undefined | null = null;
-    const getSourceFile = (): ts.SourceFile | undefined => {
-      if (cachedSourceFile === null) {
-        cachedSourceFile = resolveSourceFile(source, tsAst);
-      }
-      return cachedSourceFile;
-    };
+    let sourceFile: ts.SourceFile | undefined | null = null;
 
     return {
       streamType: 'AnyAngularClass',
       onNode(streamNode: AnyAngularClassNode): void {
-        const meta = (
-          streamNode as { readonly metadata?: { readonly type?: string } }
-        ).metadata;
-        if (meta?.type !== 'Component') return;
-
         const templateRefs = projectInfo?.crossRef?.templateReferences;
-        if (templateRefs === undefined) return;
-
-        const typeChecker = typeInfo?.typeChecker;
-        const angularTypes = typeInfo?.angularTypes;
-        if (!typeChecker || !angularTypes) return;
+        if (!isComponentClassNode(streamNode) || templateRefs === undefined) {
+          return;
+        }
+        if (!typeInfo?.typeChecker || !typeInfo.angularTypes) return;
+        if (sourceFile === null) sourceFile = resolveSourceFile(source, tsAst);
 
         const tsClass = findTsClassAtOxcNode(
           asAstNode(streamNode.node),
-          getSourceFile()
+          sourceFile
         );
         if (!tsClass) return;
 
-        for (const member of tsClass.members) {
-          if (!ts.isPropertyDeclaration(member)) continue;
-          const name = getMemberName(member);
-          if (!name) continue;
-          if (!templateRefs.has(name) && !templateRefs.has(stripDollar(name))) {
-            continue;
-          }
-          if (hasAngularOutputDecorator(member, typeChecker, angularTypes)) {
-            continue;
-          }
-
-          const memberType = typeChecker.getTypeAtLocation(member);
-          if (
-            !angularTypes.isObservable(memberType) &&
-            !angularTypes.isSubjectLike(memberType)
-          ) {
-            continue;
-          }
-
-          const { line, column } = source.locator.location(member.getStart());
+        const env: TypeCheckEnv = {
+          typeChecker: typeInfo.typeChecker,
+          angularTypes: typeInfo.angularTypes,
+        };
+        for (const hit of collectTemplateObservableHits(tsClass, templateRefs, env)) {
+          const { line, column } = source.locator.location(hit.offset);
           context.report({
-            message: `Observable "${name}" is read by the template, which can add async-pipe churn and weaker signal integration.`,
+            message: `Observable "${hit.name}" is read by the template, which can add async-pipe churn and weaker signal integration.`,
             location: { file: context.filePath, line, column },
             severity: 'warn',
           });
