@@ -54,19 +54,21 @@ export interface TypeAwareChildChunkParams {
   readonly childTimeoutMs?: number;
 }
 
+type InProcessTypeAwareParams = Pick<
+  TypeAwareChildChunkParams,
+  | 'tasks'
+  | 'rootDir'
+  | 'files'
+  | 'programRootFiles'
+  | 'buildProjectContext'
+  | 'fileConcurrency'
+  | 'options'
+  | 'signal'
+  | 'onFileProgress'
+>;
+
 export async function executeTypeAwareInProcess(
-  params: Pick<
-    TypeAwareChildChunkParams,
-    | 'tasks'
-    | 'rootDir'
-    | 'files'
-    | 'programRootFiles'
-    | 'buildProjectContext'
-    | 'fileConcurrency'
-    | 'options'
-    | 'signal'
-    | 'onFileProgress'
-  >
+  params: InProcessTypeAwareParams
 ): Promise<RuleResult[]> {
   if (!params.options.createTypeAwareContext) {
     throw new Error(
@@ -103,24 +105,172 @@ export async function executeTypeAwareInProcess(
   }
 }
 
+interface ChildRunState {
+  settled: boolean;
+  inFlightFile: string | undefined;
+  observedFiles: number;
+  maxObservedMs: number;
+  readonly streamed: RuleResult[];
+  readonly completedFiles: Set<string>;
+}
+
+interface ChildRunControls {
+  readonly state: ChildRunState;
+  readonly armFileWatchdog: () => void;
+  readonly failFast: (message: string, reason: TypeAwareChildFailureReason) => void;
+  readonly complete: () => void;
+  readonly onFileProgress?: (event: AnalysisFileProgress) => void;
+}
+
+function handleChildIpcMessage(message: unknown, controls: ChildRunControls): void {
+  const { state, armFileWatchdog, failFast, complete, onFileProgress } = controls;
+  if (hasIpcKind(message, 'ready')) {
+    armFileWatchdog();
+  } else if (isTypeAwareFileStart(message)) {
+    state.inFlightFile = message.filePath;
+    armFileWatchdog();
+  } else if (isAnalysisFileProgress(message)) {
+    state.observedFiles++;
+    state.maxObservedMs = Math.max(state.maxObservedMs, message.duration);
+    onFileProgress?.(message);
+    armFileWatchdog();
+  } else if (isTypeAwareFileResult(message)) {
+    state.streamed.push(...message.results);
+    state.completedFiles.add(message.filePath);
+    if (state.inFlightFile === message.filePath) state.inFlightFile = undefined;
+    armFileWatchdog();
+  } else if (hasIpcKind(message, 'complete')) {
+    complete();
+  } else if (isTypeAwareChildError(message)) {
+    failFast(message.error, 'reported');
+  }
+}
+
+function toAbortMessage(signal: AbortSignal | undefined): string {
+  const reason = signal?.reason;
+  if (reason instanceof Error) return reason.message;
+  return reason ? String(reason) : 'Type-aware analysis aborted';
+}
+
+function bindChildProcessStreams(
+  child: TypeAwareChildProcessLike,
+  controls: ChildRunControls
+): void {
+  child.stdout?.on('data', (data) =>
+    debug('engine', `[type-aware-child] ${String(data).trim()}`)
+  );
+  child.stderr?.on('data', (data) =>
+    debug('engine', `[type-aware-child:stderr] ${String(data).trim()}`)
+  );
+  child.on('message', (message: unknown) => handleChildIpcMessage(message, controls));
+  child.on('error', (error) => controls.failFast(error.message, 'spawn'));
+  child.on('exit', (code) =>
+    controls.failFast(
+      `Type-aware child process exited before completion with code ${code}`,
+      'crash'
+    )
+  );
+}
+
+interface ChildExecutionSetup {
+  readonly child: TypeAwareChildProcessLike;
+  readonly params: TypeAwareChildChunkParams;
+  readonly timeoutPolicy: ReturnType<typeof createTimeoutPolicy>;
+  readonly resolve: (results: RuleResult[]) => void;
+  readonly reject: (error: Error) => void;
+}
+
+function createChildRunState(): ChildRunState {
+  return {
+    settled: false,
+    inFlightFile: undefined,
+    observedFiles: 0,
+    maxObservedMs: 0,
+    streamed: [],
+    completedFiles: new Set(),
+  };
+}
+
+function wireChildProcessExecution(setup: ChildExecutionSetup): void {
+  const { child, params, timeoutPolicy, resolve, reject } = setup;
+  const watchdog = timeoutPolicy.createWatchdog();
+  const state = createChildRunState();
+  const onAbort = (): void => failFast(toAbortMessage(params.signal), 'aborted');
+  const cleanup = (): void => {
+    watchdog.disarm();
+    params.signal?.removeEventListener('abort', onAbort);
+    child.removeAllListeners();
+  };
+  const failFast = (message: string, reason: TypeAwareChildFailureReason): void => {
+    if (state.settled) return;
+    state.settled = true;
+    cleanup();
+    child.kill();
+    reject(new TypeAwareChildFailure(message, { reason, partialResults: state.streamed.slice(), completedFiles: state.completedFiles }));
+  };
+  const armWatchdog = (budgetMs: number, phase: string): void =>
+    watchdog.arm(budgetMs, () => {
+      const where = state.inFlightFile ? ` while analyzing "${state.inFlightFile}"` : '';
+      failFast(`Type-aware ${phase} exceeded ${budgetMs / 1000}s${where}`, 'timeout');
+    });
+
+  if (params.signal?.aborted) { onAbort(); return; }
+  params.signal?.addEventListener('abort', onAbort, { once: true });
+  armWatchdog(timeoutPolicy.childBuildTimeoutMs, 'program build');
+  bindChildProcessStreams(child, {
+    state,
+    armFileWatchdog: () => armWatchdog(timeoutPolicy.computeFileBudgetMs(state.observedFiles, state.maxObservedMs), 'file analysis'),
+    failFast,
+    complete: () => {
+      if (state.settled) return;
+      state.settled = true;
+      cleanup();
+      resolve(state.streamed);
+    },
+    onFileProgress: params.onFileProgress,
+  });
+}
+
+function sendChunkPayload(
+  child: TypeAwareChildProcessLike,
+  params: TypeAwareChildChunkParams
+): void {
+  child.send({
+    rootDir: params.rootDir,
+    tasks: params.tasks,
+    files: params.files,
+    programRootFiles: params.programRootFiles,
+    parserOptions: params.options.parserOptions,
+    buildProjectContext: params.buildProjectContext,
+    fileConcurrency: params.fileConcurrency,
+  });
+}
+
+function runSpawnedTypeAwareChild(
+  child: TypeAwareChildProcessLike,
+  params: TypeAwareChildChunkParams,
+  timeoutPolicy: ReturnType<typeof createTimeoutPolicy>
+): Promise<RuleResult[]> {
+  return new Promise<RuleResult[]>((resolve, reject) => {
+    wireChildProcessExecution({ child, params, timeoutPolicy, resolve, reject });
+    if (!params.signal?.aborted) sendChunkPayload(child, params);
+  });
+}
+
 export async function executeTypeAwareChunkInChildProcess(
   params: TypeAwareChildChunkParams
 ): Promise<RuleResult[]> {
   const workerPath = params.options.typeAwareWorkerPath;
   if (!workerPath) {
-    debug(
-      'engine',
-      'Type-aware child worker not found; falling back to in-process execution'
-    );
+    debug('engine', 'Type-aware child worker not found; falling back to in-process execution');
     return executeTypeAwareInProcess(params);
   }
 
-  const memoryPolicy = createMemoryPolicy();
+  const execArgv = createMemoryPolicy().resolveChildExecArgv();
   const timeoutPolicy = createTimeoutPolicy({
     explicitFileTimeoutMs: params.options.typeAwarePerFileTimeoutMs,
     childBuildTimeoutMs: params.childTimeoutMs,
   });
-  const execArgv = memoryPolicy.resolveChildExecArgv();
   const spawnChild: TypeAwareChildFactory =
     params.childFactory ??
     ((path, cwd, argv) =>
@@ -130,121 +280,9 @@ export async function executeTypeAwareChunkInChildProcess(
         stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       }) as unknown as TypeAwareChildProcessLike);
 
-  return new Promise<RuleResult[]>((resolve, reject) => {
-    const child = spawnChild(workerPath, params.rootDir, execArgv);
-    const watchdog = timeoutPolicy.createWatchdog();
-    let settled = false;
-    let inFlightFile: string | undefined;
-    let observedFiles = 0;
-    let maxObservedMs = 0;
-    const streamed: RuleResult[] = [];
-    const completedFiles = new Set<string>();
-
-    const nextFileBudgetMs = (): number =>
-      timeoutPolicy.computeFileBudgetMs(observedFiles, maxObservedMs);
-
-    const cleanup = (): void => {
-      watchdog.disarm();
-      params.signal?.removeEventListener('abort', onAbort);
-      child.removeAllListeners();
-    };
-
-    const failFast = (
-      message: string,
-      reason: TypeAwareChildFailureReason
-    ): void => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      child.kill();
-      reject(
-        new TypeAwareChildFailure(
-          message,
-          reason,
-          streamed.slice(),
-          completedFiles
-        )
-      );
-    };
-
-    const onAbort = (): void => {
-      const reason = params.signal?.reason;
-      const msg =
-        reason instanceof Error
-          ? reason.message
-          : reason
-            ? String(reason)
-            : 'Type-aware analysis aborted';
-      failFast(msg, 'aborted');
-    };
-
-    if (params.signal?.aborted) {
-      onAbort();
-      return;
-    }
-    params.signal?.addEventListener('abort', onAbort, { once: true });
-
-    const armWatchdog = (budgetMs: number, phase: string): void => {
-      watchdog.arm(budgetMs, () => {
-        const where = inFlightFile ? ` while analyzing "${inFlightFile}"` : '';
-        failFast(
-          `Type-aware ${phase} exceeded ${budgetMs / 1000}s${where}`,
-          'timeout'
-        );
-      });
-    };
-
-    armWatchdog(timeoutPolicy.childBuildTimeoutMs, 'program build');
-
-    child.stdout?.on('data', (data) =>
-      debug('engine', `[type-aware-child] ${String(data).trim()}`)
-    );
-    child.stderr?.on('data', (data) =>
-      debug('engine', `[type-aware-child:stderr] ${String(data).trim()}`)
-    );
-
-    child.on('message', (message: unknown) => {
-      if (hasIpcKind(message, 'ready')) {
-        armWatchdog(nextFileBudgetMs(), 'file analysis');
-      } else if (isTypeAwareFileStart(message)) {
-        inFlightFile = message.filePath;
-        armWatchdog(nextFileBudgetMs(), 'file analysis');
-      } else if (isAnalysisFileProgress(message)) {
-        observedFiles++;
-        maxObservedMs = Math.max(maxObservedMs, message.duration);
-        params.onFileProgress?.(message);
-        armWatchdog(nextFileBudgetMs(), 'file analysis');
-      } else if (isTypeAwareFileResult(message)) {
-        streamed.push(...message.results);
-        completedFiles.add(message.filePath);
-        if (inFlightFile === message.filePath) inFlightFile = undefined;
-        armWatchdog(nextFileBudgetMs(), 'file analysis');
-      } else if (hasIpcKind(message, 'complete')) {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        resolve(streamed);
-      } else if (isTypeAwareChildError(message)) {
-        failFast(message.error, 'reported');
-      }
-    });
-
-    child.on('error', (error) => failFast(error.message, 'spawn'));
-    child.on('exit', (code) =>
-      failFast(
-        `Type-aware child process exited before completion with code ${code}`,
-        'crash'
-      )
-    );
-
-    child.send({
-      rootDir: params.rootDir,
-      tasks: params.tasks,
-      files: params.files,
-      programRootFiles: params.programRootFiles,
-      parserOptions: params.options.parserOptions,
-      buildProjectContext: params.buildProjectContext,
-      fileConcurrency: params.fileConcurrency,
-    });
-  });
+  return runSpawnedTypeAwareChild(
+    spawnChild(workerPath, params.rootDir, execArgv),
+    params,
+    timeoutPolicy
+  );
 }

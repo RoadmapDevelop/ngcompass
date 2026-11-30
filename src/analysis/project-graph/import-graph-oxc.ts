@@ -20,17 +20,71 @@ import {
 const DEFAULT_CONCURRENCY = 32;
 const PROGRESS_BATCH = 100;
 
+interface GraphWorkerContext {
+  readonly tsLikeFiles: readonly string[];
+  readonly importGraph: Map<string, Set<string>>;
+  readonly resolution: ResolutionContext;
+  readonly options: OxcGraphOptions;
+  readonly fs: FileSystemPort;
+}
+
+function collectProjectFiles(
+  files: ReadonlyArray<string>,
+  rootDir: string
+): Set<string> {
+  const projectFiles = new Set<string>();
+  for (const file of files) {
+    projectFiles.add(normalizeGraphPath(path.resolve(rootDir, file)));
+  }
+  return projectFiles;
+}
+
+function collectTsLikeFiles(projectFiles: ReadonlySet<string>): string[] {
+  const tsLikeFiles: string[] = [];
+  for (const file of projectFiles) {
+    if (isTsLike(file)) tsLikeFiles.push(file);
+  }
+  return tsLikeFiles;
+}
+
+async function populateFileEdges(
+  file: string,
+  ctx: GraphWorkerContext
+): Promise<void> {
+  const specifiers = await readAndExtractSpecifiers(file, ctx.fs);
+  const edges = ctx.importGraph.get(file)!;
+  for (const specifier of specifiers) {
+    const resolved = resolveSpecifier(specifier, file, ctx.resolution);
+    if (resolved && resolved !== file) edges.add(resolved);
+  }
+}
+
+async function populateImportGraph(ctx: GraphWorkerContext): Promise<void> {
+  const total = ctx.tsLikeFiles.length;
+  const concurrency = ctx.options.concurrency ?? DEFAULT_CONCURRENCY;
+  let cursor = 0;
+  let completed = 0;
+
+  const worker = async (): Promise<void> => {
+    while (cursor < total) {
+      await populateFileEdges(ctx.tsLikeFiles[cursor++], ctx);
+      completed++;
+      if (ctx.options.onProgress && completed % PROGRESS_BATCH === 0) {
+        ctx.options.onProgress(completed, total);
+      }
+    }
+  };
+
+  const workerCount = Math.min(concurrency, total);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+}
+
 export async function buildImportGraphOxc(
   files: ReadonlyArray<string>,
   options: OxcGraphOptions
 ): Promise<ImportGraphResult> {
   const start = performance.now();
-
-  const projectFiles = new Set<string>();
-  for (const f of files) {
-    projectFiles.add(normalizeGraphPath(path.resolve(options.rootDir, f)));
-  }
-
+  const projectFiles = collectProjectFiles(files, options.rootDir);
   const { baseUrl, paths } = loadTsconfigAliases(
     options.rootDir,
     options.parserOptions
@@ -38,60 +92,23 @@ export async function buildImportGraphOxc(
   const aliases = compileAliases(paths, baseUrl ?? options.rootDir);
   const resolution: ResolutionContext = { projectFiles, aliases, baseUrl };
 
-  const tsLikeFiles: string[] = [];
-  for (const file of projectFiles) {
-    if (isTsLike(file)) tsLikeFiles.push(file);
-  }
-
+  const tsLikeFiles = collectTsLikeFiles(projectFiles);
   const importGraph = new Map<string, Set<string>>();
   for (const file of tsLikeFiles) importGraph.set(file, new Set());
 
-  const concurrency = options.concurrency ?? DEFAULT_CONCURRENCY;
   const fs = options.fs ?? createMemoryFileSystemPort();
-  let cursor = 0;
-  let completed = 0;
-  const total = tsLikeFiles.length;
+  await populateImportGraph({ tsLikeFiles, importGraph, resolution, options, fs });
 
-  const worker = async (): Promise<void> => {
-    while (true) {
-      const idx = cursor++;
-      if (idx >= total) return;
-      const file = tsLikeFiles[idx];
-
-      const specifiers = await readAndExtractSpecifiers(file, fs);
-      const edges = importGraph.get(file)!;
-      for (const specifier of specifiers) {
-        const resolved = resolveSpecifier(specifier, file, resolution);
-        if (resolved && resolved !== file) edges.add(resolved);
-      }
-
-      completed++;
-      if (options.onProgress && completed % PROGRESS_BATCH === 0) {
-        options.onProgress(completed, total);
-      }
-    }
-  };
-
-  const workers: Promise<void>[] = [];
-  for (let i = 0; i < Math.min(concurrency, total); i++) {
-    workers.push(worker());
-  }
-  await Promise.all(workers);
-
-  if (options.onProgress) options.onProgress(total, total);
+  if (options.onProgress) options.onProgress(tsLikeFiles.length, tsLikeFiles.length);
 
   debug(
     'engine',
     `Oxc import graph built in ${(performance.now() - start).toFixed(2)}ms` +
-      ` — ${total} files, ${countEdges(importGraph)} edges,` +
+      ` — ${tsLikeFiles.length} files, ${countEdges(importGraph)} edges,` +
       ` ${aliases.length} path aliases`
   );
 
-  return {
-    importGraph,
-    projectFiles,
-    rootDir: options.rootDir,
-  };
+  return { importGraph, projectFiles, rootDir: options.rootDir };
 }
 
 async function readAndExtractSpecifiers(

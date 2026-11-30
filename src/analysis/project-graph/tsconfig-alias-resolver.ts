@@ -103,17 +103,46 @@ export function compileAliases(
   return entries;
 }
 
+function isRelativeSpecifier(specifier: string): boolean {
+  return (
+    specifier.startsWith('./') ||
+    specifier.startsWith('../') ||
+    specifier === '.' ||
+    specifier === '..'
+  );
+}
+
+function findFirstMatchingTarget(
+  targets: readonly string[],
+  projectFiles: ReadonlySet<string>
+): string | undefined {
+  for (const target of targets) {
+    const candidate = tryExtensions(target, projectFiles);
+    if (candidate) return candidate;
+  }
+  return undefined;
+}
+
+function resolveViaAliases(
+  specifier: string,
+  ctx: ResolutionContext
+): string | undefined {
+  for (const alias of ctx.aliases) {
+    const candidate = findFirstMatchingTarget(
+      applyAlias(specifier, alias),
+      ctx.projectFiles
+    );
+    if (candidate) return candidate;
+  }
+  return undefined;
+}
+
 export function resolveSpecifier(
   specifier: string,
   fromFile: string,
   ctx: ResolutionContext
 ): string | undefined {
-  if (
-    specifier.startsWith('./') ||
-    specifier.startsWith('../') ||
-    specifier === '.' ||
-    specifier === '..'
-  ) {
+  if (isRelativeSpecifier(specifier)) {
     const base = path.resolve(path.dirname(fromFile), specifier);
     return tryExtensions(base, ctx.projectFiles);
   }
@@ -122,23 +151,11 @@ export function resolveSpecifier(
     return tryExtensions(specifier, ctx.projectFiles);
   }
 
-  for (const alias of ctx.aliases) {
-    const targets = applyAlias(specifier, alias);
-    for (const target of targets) {
-      const candidate = tryExtensions(target, ctx.projectFiles);
-      if (candidate) return candidate;
-    }
-  }
+  const aliasMatch = resolveViaAliases(specifier, ctx);
+  if (aliasMatch) return aliasMatch;
 
-  if (ctx.baseUrl) {
-    const candidate = tryExtensions(
-      path.resolve(ctx.baseUrl, specifier),
-      ctx.projectFiles
-    );
-    if (candidate) return candidate;
-  }
-
-  return undefined;
+  if (!ctx.baseUrl) return undefined;
+  return tryExtensions(path.resolve(ctx.baseUrl, specifier), ctx.projectFiles);
 }
 
 function applyAlias(specifier: string, alias: AliasEntry): string[] {

@@ -11,6 +11,7 @@ import type {
   FileComplexity,
   ProjectComplexityOptions,
 } from '../models/index.js';
+
 const DEFAULT_CONCURRENCY = 32;
 const PROGRESS_BATCH = 100;
 const TS_LIKE_EXTENSIONS: ReadonlySet<string> = new Set([
@@ -57,37 +58,32 @@ async function analyzeFile(
   }
 }
 
-export async function computeProjectComplexity(
+function collectTsLikeFiles(
   files: readonly string[],
-  options: ProjectComplexityOptions
-): Promise<readonly FileComplexity[]> {
-  const start = performance.now();
-  const fs = options.fs ?? createMemoryFileSystemPort();
-
+  rootDir: string
+): string[] {
   const tsLikeFiles: string[] = [];
   for (const file of files) {
-    if (isTsLike(file)) tsLikeFiles.push(path.resolve(options.rootDir, file));
+    if (isTsLike(file)) tsLikeFiles.push(path.resolve(rootDir, file));
   }
+  return tsLikeFiles;
+}
 
+async function runComplexityPool(
+  tsLikeFiles: readonly string[],
+  options: ProjectComplexityOptions,
+  fs: FileSystemPort
+): Promise<FileComplexity[]> {
   const total = tsLikeFiles.length;
   const results: FileComplexity[] = [];
   const concurrency = options.concurrency ?? DEFAULT_CONCURRENCY;
-
   let cursor = 0;
   let completed = 0;
 
   const worker = async (): Promise<void> => {
-    while (true) {
-      const index = cursor++;
-      if (index >= total) return;
-
-      const fileResult = await analyzeFile(
-        tsLikeFiles[index],
-        options.rootDir,
-        fs
-      );
+    while (cursor < total) {
+      const fileResult = await analyzeFile(tsLikeFiles[cursor++], options.rootDir, fs);
       if (fileResult) results.push(fileResult);
-
       completed++;
       if (options.onProgress && completed % PROGRESS_BATCH === 0) {
         options.onProgress(completed, total);
@@ -95,18 +91,26 @@ export async function computeProjectComplexity(
     }
   };
 
-  const workers: Promise<void>[] = [];
-  for (let i = 0; i < Math.min(concurrency, total); i++) {
-    workers.push(worker());
-  }
-  await Promise.all(workers);
+  const workerCount = Math.min(concurrency, total);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+  return results;
+}
 
-  if (options.onProgress) options.onProgress(total, total);
+export async function computeProjectComplexity(
+  files: readonly string[],
+  options: ProjectComplexityOptions
+): Promise<readonly FileComplexity[]> {
+  const start = performance.now();
+  const fs = options.fs ?? createMemoryFileSystemPort();
+  const tsLikeFiles = collectTsLikeFiles(files, options.rootDir);
+  const results = await runComplexityPool(tsLikeFiles, options, fs);
+
+  if (options.onProgress) options.onProgress(tsLikeFiles.length, tsLikeFiles.length);
 
   debug(
     'engine',
     `Complexity computed in ${(performance.now() - start).toFixed(2)}ms` +
-      ` — ${total} files, ${results.length} with functions`
+      ` — ${tsLikeFiles.length} files, ${results.length} with functions`
   );
 
   return results;

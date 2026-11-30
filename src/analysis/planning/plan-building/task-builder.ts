@@ -57,24 +57,36 @@ export const groupRulesByDependencyType = (
   return groups;
 };
 
+export interface BuildTaskInput {
+  readonly filePath: string;
+  readonly fileType: FileType;
+  readonly rule: ResolvedRule;
+  readonly context?: TaskBuilderContext;
+}
+
+export interface BuildTasksForFileInput {
+  readonly filePath: string;
+  readonly fileType: FileType;
+  readonly rules: ReadonlyMap<string, ResolvedRule>;
+  readonly context?: TaskBuilderContext;
+}
+
 export const buildTask = async (
-  filePath: string,
-  fileType: FileType,
-  rule: ResolvedRule,
-  context?: TaskBuilderContext
+  input: BuildTaskInput
 ): Promise<Task | null> => {
+  const { filePath, fileType, rule, context } = input;
   if (!isRuleApplicable(rule, fileType)) {
     return null;
   }
 
   const requirements = resolveAstRequirements(rule);
   const inputs = await buildTaskInputsWithHashes(filePath, rule, context);
-  const taskId = calculateTaskId(
-    rule.name,
+  const taskId = calculateTaskId({
+    ruleName: rule.name,
     inputs,
-    rule.options,
-    context?.cacheKeyCtx
-  );
+    options: rule.options,
+    ctx: context?.cacheKeyCtx,
+  });
 
   return {
     taskId,
@@ -89,14 +101,16 @@ export const buildTask = async (
 };
 
 export const buildTasksForFileTaskCentric = async (
-  filePath: string,
-  fileType: FileType,
-  rules: ReadonlyMap<string, ResolvedRule>,
-  context?: TaskBuilderContext
+  input: BuildTasksForFileInput
 ): Promise<ReadonlyArray<Task>> => {
   const tasks: Task[] = [];
-  for (const rule of rules.values()) {
-    const task = await buildTask(filePath, fileType, rule, context);
+  for (const rule of input.rules.values()) {
+    const task = await buildTask({
+      filePath: input.filePath,
+      fileType: input.fileType,
+      rule,
+      context: input.context,
+    });
     if (task) tasks.push(task);
   }
   return tasks;
@@ -126,6 +140,15 @@ const resolveAstRequirements = (rule: ResolvedRule) => {
   };
 };
 
+interface ResolvedInputContext {
+  readonly filePath: string;
+  readonly discovered: TaskInputs;
+  readonly rule: ResolvedRule;
+  readonly requirements: ReturnType<typeof resolveAstRequirements>;
+  readonly tsHash: string;
+  readonly context?: TaskBuilderContext;
+}
+
 const buildTaskInputsWithHashes = async (
   filePath: string,
   rule: ResolvedRule,
@@ -133,36 +156,47 @@ const buildTaskInputsWithHashes = async (
 ): Promise<TaskInputs> => {
   const requirements = resolveAstRequirements(rule);
   const discovered = await getOrDiscoverResources(filePath, context);
-
-  const inputs: TaskInputs = {
-    typescript: await buildHashedInput(
-      discovered.typescript.path,
-      requirements.needsTsAst,
-      context
-    ),
-  };
-
-  const template = buildTemplateInput(
+  const typescript = await buildHashedInput(
+    discovered.typescript.path,
+    requirements.needsTsAst,
+    context
+  );
+  const inputs: TaskInputs = { typescript };
+  const inputCtx: ResolvedInputContext = {
     filePath,
     discovered,
     rule,
     requirements,
-    inputs,
-    context
-  );
+    tsHash: typescript.hash,
+    context,
+  };
+
+  const template = buildTemplateInput(inputCtx);
   if (template) inputs.template = template;
 
-  const styles = await buildStyleInputs(
-    discovered,
-    rule,
-    requirements,
-    context
-  );
+  const styles = await buildStyleInputs(inputCtx);
   if (styles) inputs.styles = styles;
 
   const spec = await buildSpecInput(discovered, requirements, context);
   if (spec) inputs.spec = spec;
 
+  return inputs;
+};
+
+const buildInputsFromGraphNode = (
+  filePath: string,
+  node: { readonly templatePath?: string; readonly stylePaths: readonly string[]; readonly specPath?: string }
+): TaskInputs => {
+  const inputs: TaskInputs = {
+    typescript: { path: filePath, hash: '', needsAst: false },
+    styles: node.stylePaths.map((p) => ({ path: p, hash: '', needsAst: false })),
+  };
+  if (node.templatePath) {
+    inputs.template = { path: node.templatePath, hash: '', needsAst: false };
+  }
+  if (node.specPath) {
+    inputs.spec = { path: node.specPath, hash: '', needsAst: false };
+  }
   return inputs;
 };
 
@@ -173,43 +207,25 @@ const getOrDiscoverResources = async (
   const cached = context?.resourceCache?.get(filePath);
   if (cached) return cached;
 
-  if (context?.componentGraph) {
-    const node = context.componentGraph.getResources(filePath);
-    if (node) {
-      if (context.graphStats) context.graphStats.hits++;
-      const inputs: TaskInputs = {
-        typescript: { path: filePath, hash: '', needsAst: false },
-        styles: node.stylePaths.map((p) => ({
-          path: p,
-          hash: '',
-          needsAst: false,
-        })),
-      };
-      if (node.templatePath)
-        inputs.template = {
-          path: node.templatePath,
-          hash: '',
-          needsAst: false,
-        };
-      if (node.specPath)
-        inputs.spec = { path: node.specPath, hash: '', needsAst: false };
-      context.resourceCache?.set(filePath, inputs);
-      return inputs;
-    }
-    if (context.graphStats) context.graphStats.misses++;
+  const node = context?.componentGraph?.getResources(filePath);
+  if (node) {
+    if (context?.graphStats) context.graphStats.hits++;
+    const inputs = buildInputsFromGraphNode(filePath, node);
+    context?.resourceCache?.set(filePath, inputs);
+    return inputs;
   }
-
+  if (context?.componentGraph && context.graphStats) context.graphStats.misses++;
   if (context?.graphStats) context.graphStats.fallbacks++;
 
-  const discovered = await discoverResources(
-    filePath,
-    true,
-    true,
-    true,
-    true,
-    context?.directoryCache,
-    context?.fs
-  );
+  const discovered = await discoverResources({
+    tsFilePath: filePath,
+    needsTsAst: true,
+    needsHtmlAst: true,
+    needsCssAst: true,
+    needsSpecAst: true,
+    directoryCache: context?.directoryCache,
+    fs: context?.fs,
+  });
   context?.resourceCache?.set(filePath, discovered);
   return discovered;
 };
@@ -225,47 +241,39 @@ const buildHashedInput = async (
 });
 
 const buildTemplateInput = (
-  filePath: string,
-  discovered: TaskInputs,
-  rule: ResolvedRule,
-  requirements: { needsHtmlAst: boolean },
-  inputs: TaskInputs,
-  context?: TaskBuilderContext
+  ctx: ResolvedInputContext
 ): FileInput | undefined => {
-  const { dependencyType } = rule.metadata;
+  const { dependencyType } = ctx.rule.metadata;
   const needsAst =
-    requirements.needsHtmlAst &&
+    ctx.requirements.needsHtmlAst &&
     (dependencyType === 'component' || dependencyType === 'styles');
 
-  if (discovered.template) {
+  if (ctx.discovered.template) {
     return {
-      path: discovered.template.path,
+      path: ctx.discovered.template.path,
       hash:
-        context?.hashCache?.get(discovered.template.path) ??
-        discovered.template.hash ??
+        ctx.context?.hashCache?.get(ctx.discovered.template.path) ??
+        ctx.discovered.template.hash ??
         '',
       needsAst,
     };
   }
 
-  if (dependencyType === 'component' && requirements.needsHtmlAst) {
-    return { path: filePath, hash: inputs.typescript.hash, needsAst: true };
+  if (dependencyType === 'component' && ctx.requirements.needsHtmlAst) {
+    return { path: ctx.filePath, hash: ctx.tsHash, needsAst: true };
   }
 
   return undefined;
 };
 
 const buildStyleInputs = async (
-  discovered: TaskInputs,
-  rule: ResolvedRule,
-  requirements: { needsCssAst: boolean },
-  context?: TaskBuilderContext
+  ctx: ResolvedInputContext
 ): Promise<FileInput[] | undefined> => {
-  if (!discovered.styles || discovered.styles.length === 0) return undefined;
+  if (!ctx.discovered.styles || ctx.discovered.styles.length === 0) return undefined;
   const needsAst =
-    requirements.needsCssAst && rule.metadata.dependencyType === 'styles';
+    ctx.requirements.needsCssAst && ctx.rule.metadata.dependencyType === 'styles';
   return Promise.all(
-    discovered.styles.map((s) => buildHashedInput(s.path, needsAst, context))
+    ctx.discovered.styles.map((s) => buildHashedInput(s.path, needsAst, ctx.context))
   );
 };
 

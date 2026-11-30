@@ -32,6 +32,43 @@ function injectedPropertyName(
   return byProperty.has(propertyName) ? propertyName : undefined;
 }
 
+interface DependencyRefContext {
+  readonly members: readonly MemberSpan[];
+  readonly byProperty: ReadonlyMap<string, string>;
+  readonly tally: Map<string, DependencyAccumulator>;
+}
+
+function recordDependencyRef(
+  node: AstNodeLike,
+  ctx: DependencyRefContext
+): void {
+  if (!MEMBER_TYPES.has(node.type) || node.computed === true) return;
+
+  const propertyName = injectedPropertyName(node.object, ctx.byProperty);
+  if (!propertyName) return;
+
+  const typeName = ctx.byProperty.get(propertyName);
+  if (!typeName) return;
+
+  const owner = ownerOfOffset(ctx.members, spanOffset(node, 'start'));
+  if (!owner) return;
+
+  const memberName = keyName(node.property);
+  const key = `${typeName}.${memberName}|${owner.name}@${owner.line}`;
+  const existing = ctx.tally.get(key);
+  if (existing) {
+    existing.weight++;
+    return;
+  }
+  ctx.tally.set(key, {
+    typeName,
+    memberName,
+    ownerName: owner.name,
+    ownerLine: owner.line,
+    weight: 1,
+  });
+}
+
 export function collectDependencyRefs(
   program: AstNodeLike,
   members: readonly MemberSpan[],
@@ -40,36 +77,7 @@ export function collectDependencyRefs(
   if (byProperty.size === 0) return [];
 
   const tally = new Map<string, DependencyAccumulator>();
-
-  walkWithParent(program, undefined, (node) => {
-    if (!MEMBER_TYPES.has(node.type)) return;
-    if (node.computed === true) return;
-
-    const propertyName = injectedPropertyName(node.object, byProperty);
-    if (!propertyName) return;
-
-    const typeName = byProperty.get(propertyName);
-    if (!typeName) return;
-
-    const offset = spanOffset(node, 'start');
-    const owner = ownerOfOffset(members, offset);
-    if (!owner) return;
-
-    const memberName = keyName(node.property);
-    const key = `${typeName}.${memberName}|${owner.name}@${owner.line}`;
-    const existing = tally.get(key);
-    if (existing) {
-      existing.weight++;
-      return;
-    }
-    tally.set(key, {
-      typeName,
-      memberName,
-      ownerName: owner.name,
-      ownerLine: owner.line,
-      weight: 1,
-    });
-  });
-
+  const ctx: DependencyRefContext = { members, byProperty, tally };
+  walkWithParent(program, undefined, (node) => recordDependencyRef(node, ctx));
   return Array.from(tally.values());
 }

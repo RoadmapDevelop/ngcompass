@@ -1,15 +1,23 @@
+function addReverseEdge(
+  reverse: Map<string, Set<string>>,
+  from: string,
+  to: string
+): void {
+  let incoming = reverse.get(to);
+  if (!incoming) {
+    incoming = new Set<string>();
+    reverse.set(to, incoming);
+  }
+  incoming.add(from);
+}
+
 export function buildReverseAdjacency(
   graph: ReadonlyMap<string, ReadonlySet<string>>
 ): Map<string, Set<string>> {
   const reverse = new Map<string, Set<string>>();
   for (const [from, targets] of graph) {
     for (const to of targets) {
-      let incoming = reverse.get(to);
-      if (!incoming) {
-        incoming = new Set<string>();
-        reverse.set(to, incoming);
-      }
-      incoming.add(from);
+      addReverseEdge(reverse, from, to);
     }
   }
   return reverse;
@@ -51,20 +59,25 @@ function expandInto(
   }
 }
 
+function filterTargetsToNodes(
+  targets: ReadonlySet<string> | undefined,
+  nodes: ReadonlySet<string>
+): Set<string> {
+  const kept = new Set<string>();
+  if (!targets) return kept;
+  for (const target of targets) {
+    if (nodes.has(target)) kept.add(target);
+  }
+  return kept;
+}
+
 export function scopeGraphToNodes(
   graph: ReadonlyMap<string, ReadonlySet<string>>,
   nodes: ReadonlySet<string>
 ): Map<string, Set<string>> {
   const scoped = new Map<string, Set<string>>();
   for (const node of nodes) {
-    const targets = graph.get(node);
-    const kept = new Set<string>();
-    if (targets) {
-      for (const target of targets) {
-        if (nodes.has(target)) kept.add(target);
-      }
-    }
-    scoped.set(node, kept);
+    scoped.set(node, filterTargetsToNodes(graph.get(node), nodes));
   }
   return scoped;
 }
@@ -75,11 +88,8 @@ export function filterCyclesByNeighborhood(
 ): string[][] {
   const result: string[][] = [];
   for (const cycle of cycles) {
-    for (const node of cycle) {
-      if (neighborhood.has(node)) {
-        result.push(cycle.slice());
-        break;
-      }
+    if (cycle.some((node) => neighborhood.has(node))) {
+      result.push(cycle.slice());
     }
   }
   return result;

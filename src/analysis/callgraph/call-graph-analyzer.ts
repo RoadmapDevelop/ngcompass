@@ -51,17 +51,24 @@ function calleeName(callee: unknown): string | undefined {
   return undefined;
 }
 
+function resolveCallbackDefinition(
+  node: AstNodeLike,
+  parent: AstNodeLike
+): NamedFunction | undefined {
+  const own = identifierName(node.id);
+  if (own) return { name: own, kind: baseKind(node.type) };
+  if (parent.callee === node) return undefined;
+  const callee = calleeName(parent.callee);
+  return callee ? { name: `${callee} callback`, kind: baseKind(node.type) } : undefined;
+}
+
 function resolveDefinition(
   node: AstNodeLike,
   parent: AstNodeLike | undefined
 ): NamedFunction {
   if (parent && CALL_TYPES.has(parent.type)) {
-    const own = identifierName(node.id);
-    if (own) return { name: own, kind: baseKind(node.type) };
-    if (parent.callee !== node) {
-      const callee = calleeName(parent.callee);
-      if (callee) return { name: `${callee} callback`, kind: baseKind(node.type) };
-    }
+    const resolved = resolveCallbackDefinition(node, parent);
+    if (resolved) return resolved;
   }
   return resolveFunctionName(node, parent);
 }
@@ -97,9 +104,8 @@ function enclosingId(
 ): string | null {
   let innermost: Definition | undefined;
   for (const def of definitions) {
-    if (def.start <= offset && offset < def.end) {
-      if (!innermost || def.start > innermost.start) innermost = def;
-    }
+    if (offset < def.start || offset >= def.end) continue;
+    if (!innermost || def.start > innermost.start) innermost = def;
   }
   return innermost ? innermost.id : null;
 }
@@ -119,44 +125,37 @@ function buildNameIndex(
   return index;
 }
 
-function collectCalls(
-  program: AstNodeLike,
-  definitions: readonly Definition[],
-  nameIndex: ReadonlyMap<string, readonly string[]>,
-  locator: Locator,
-  edges: CallGraphEdge[],
-  externalCalls: ExternalCall[]
-): void {
+interface CallCollectionContext {
+  readonly definitions: readonly Definition[];
+  readonly nameIndex: ReadonlyMap<string, readonly string[]>;
+  readonly locator: Locator;
+  readonly edges: CallGraphEdge[];
+  readonly externalCalls: ExternalCall[];
+}
+
+function recordCallNode(node: AstNodeLike, ctx: CallCollectionContext): void {
+  const name = calleeName(node.callee);
+  if (name === undefined) return;
+
+  const offset = spanOffset(node, 'start');
+  const at = ctx.locator.location(offset);
+  const from = enclosingId(ctx.definitions, offset);
+  const targets = ctx.nameIndex.get(name);
+
+  if (!targets || targets.length === 0) {
+    ctx.externalCalls.push({ from, callName: name, line: at.line, column: at.column });
+    return;
+  }
+
+  const ambiguous = targets.length > 1;
+  for (const to of targets) {
+    ctx.edges.push({ from, to, callName: name, line: at.line, column: at.column, ambiguous });
+  }
+}
+
+function collectCalls(program: AstNodeLike, ctx: CallCollectionContext): void {
   walkWithParent(program, undefined, (node) => {
-    if (!CALL_TYPES.has(node.type)) return;
-    const name = calleeName(node.callee);
-    if (name === undefined) return;
-
-    const offset = spanOffset(node, 'start');
-    const at = locator.location(offset);
-    const from = enclosingId(definitions, offset);
-    const targets = nameIndex.get(name);
-
-    if (targets && targets.length > 0) {
-      const ambiguous = targets.length > 1;
-      for (let i = 0; i < targets.length; i++) {
-        edges.push({
-          from,
-          to: targets[i],
-          callName: name,
-          line: at.line,
-          column: at.column,
-          ambiguous,
-        });
-      }
-    } else {
-      externalCalls.push({
-        from,
-        callName: name,
-        line: at.line,
-        column: at.column,
-      });
-    }
+    if (CALL_TYPES.has(node.type)) recordCallNode(node, ctx);
   });
 }
 
@@ -174,7 +173,7 @@ export function computeFileCallGraph(
   const nameIndex = buildNameIndex(definitions);
   const edges: CallGraphEdge[] = [];
   const externalCalls: ExternalCall[] = [];
-  collectCalls(program, definitions, nameIndex, locator, edges, externalCalls);
+  collectCalls(program, { definitions, nameIndex, locator, edges, externalCalls });
 
   const nodes: CallGraphNode[] = definitions.map((def) => ({
     id: def.id,

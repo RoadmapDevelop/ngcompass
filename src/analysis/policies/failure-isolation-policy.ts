@@ -54,56 +54,68 @@ export function classifyExecutionError(error: unknown): ExecutionErrorCategory {
   return 'internal-infrastructure';
 }
 
+function recordBatchFailureEvent(
+  errorCollector: InfrastructureErrorCollector | undefined,
+  filePath: string | undefined,
+  error: unknown
+): void {
+  const msg = error instanceof Error ? error.message : String(error);
+  errorCollector?.record(
+    createInfrastructureError('IOError', {
+      filePath,
+      cause: `Batch execution failed: ${msg}`,
+      phase: 'engine',
+      recoverable: true,
+    })
+  );
+}
+
+function recordCacheWriteFailureEvent(
+  errorCollector: InfrastructureErrorCollector | undefined,
+  error: unknown
+): void {
+  const msg = error instanceof Error ? error.message : String(error);
+  errorCollector?.record(
+    createInfrastructureError('IOError', {
+      cause: `Failed to write analysis cache: ${msg}`,
+      phase: 'engine',
+      recoverable: true,
+    })
+  );
+}
+
+function recordQuarantinedFileEvent(
+  options: FailureIsolationPolicyOptions,
+  input: QuarantineReportInput
+): string {
+  const cause =
+    input.reason === 'timeout' ? 'type-check timed out' : 'type-check failed';
+  const relativePath =
+    relative(input.rootDir, input.filePath) || input.filePath;
+  const message = `Skipped ${relativePath} (${cause})`;
+  options.onFileSkipped?.(input.filePath);
+  options.onNotice?.(message);
+  options.errorCollector?.record(
+    createInfrastructureError('WorkerCrash', {
+      filePath: input.filePath,
+      cause: message,
+      phase: 'engine',
+      recoverable: true,
+    })
+  );
+  return message;
+}
+
 export function createFailureIsolationPolicy(
   options: FailureIsolationPolicyOptions = {}
 ): FailureIsolationPolicy {
-  const { errorCollector, onFileSkipped, onNotice } = options;
-
   return {
     classify: classifyExecutionError,
-
-    recordBatchFailure(filePath: string | undefined, error: unknown): void {
-      const msg = error instanceof Error ? error.message : String(error);
-      errorCollector?.record(
-        createInfrastructureError('IOError', {
-          filePath,
-          cause: `Batch execution failed: ${msg}`,
-          phase: 'engine',
-          recoverable: true,
-        })
-      );
-    },
-
-    recordCacheWriteFailure(error: unknown): void {
-      const msg = error instanceof Error ? error.message : String(error);
-      errorCollector?.record(
-        createInfrastructureError('IOError', {
-          cause: `Failed to write analysis cache: ${msg}`,
-          phase: 'engine',
-          recoverable: true,
-        })
-      );
-    },
-
-    recordQuarantinedFile(input: QuarantineReportInput): string {
-      const cause =
-        input.reason === 'timeout'
-          ? 'type-check timed out'
-          : 'type-check failed';
-      const relativePath =
-        relative(input.rootDir, input.filePath) || input.filePath;
-      const message = `Skipped ${relativePath} (${cause})`;
-      onFileSkipped?.(input.filePath);
-      onNotice?.(message);
-      errorCollector?.record(
-        createInfrastructureError('WorkerCrash', {
-          filePath: input.filePath,
-          cause: message,
-          phase: 'engine',
-          recoverable: true,
-        })
-      );
-      return message;
-    },
+    recordBatchFailure: (filePath, error) =>
+      recordBatchFailureEvent(options.errorCollector, filePath, error),
+    recordCacheWriteFailure: (error) =>
+      recordCacheWriteFailureEvent(options.errorCollector, error),
+    recordQuarantinedFile: (input) =>
+      recordQuarantinedFileEvent(options, input),
   };
 }

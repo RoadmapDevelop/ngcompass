@@ -73,59 +73,78 @@ function countsAsReference(
   return isNode(parent.object) && parent.object.type === 'ThisExpression';
 }
 
+interface ExpressionTallyContext {
+  readonly memberNames: ReadonlySet<string>;
+  readonly direction: EdgeDirection;
+  readonly fallback: { readonly line: number; readonly column: number };
+  readonly tally: Map<string, RefAccumulator>;
+}
+
+interface EventTallyContext {
+  readonly memberNames: ReadonlySet<string>;
+  readonly locator: Locator;
+  readonly tally: Map<string, RefAccumulator>;
+}
+
+function recordIdentifierRef(name: string, ctx: ExpressionTallyContext): void {
+  const key = `${ctx.direction}|${name}`;
+  const existing = ctx.tally.get(key);
+  if (existing) {
+    existing.weight++;
+    return;
+  }
+  ctx.tally.set(key, {
+    memberName: name,
+    direction: ctx.direction,
+    line: ctx.fallback.line,
+    column: ctx.fallback.column,
+    weight: 1,
+  });
+}
+
 function tallyExpression(
   expression: AstNodeLike,
-  memberNames: ReadonlySet<string>,
-  direction: EdgeDirection,
-  fallback: { readonly line: number; readonly column: number },
-  tally: Map<string, RefAccumulator>
+  ctx: ExpressionTallyContext
 ): void {
   walkWithParent(expression, undefined, (node, parent) => {
-    if (node.type !== 'Identifier') return;
-    if (typeof node.name !== 'string') return;
-    if (!memberNames.has(node.name)) return;
+    if (node.type !== 'Identifier' || typeof node.name !== 'string') return;
+    if (!ctx.memberNames.has(node.name)) return;
     if (!countsAsReference(node, parent)) return;
-
-    const key = `${direction}|${node.name}`;
-    const existing = tally.get(key);
-    if (existing) {
-      existing.weight++;
-      return;
-    }
-    tally.set(key, {
-      memberName: node.name,
-      direction,
-      line: fallback.line,
-      column: fallback.column,
-      weight: 1,
-    });
+    recordIdentifierRef(node.name, ctx);
   });
+}
+
+function tallySingleEventAttribute(
+  attribute: TemplateAnalysis['attributes'][number],
+  ctx: EventTallyContext
+): void {
+  const value = attribute.value;
+  if (!value || value.trim().length === 0) return;
+
+  try {
+    const { program } = parseTs(value, 'template-event.ts');
+    if (!isNode(program)) return;
+    tallyExpression(program, {
+      memberNames: ctx.memberNames,
+      direction: 'control-up',
+      fallback: ctx.locator.location(attribute.sourceSpan.start),
+      tally: ctx.tally,
+    });
+  } catch (error: unknown) {
+    debug(
+      'engine',
+      `Visualize could not parse event binding ${attribute.name}: ${String(error)}`
+    );
+  }
 }
 
 function tallyEventAttributes(
   analysis: TemplateAnalysis,
-  memberNames: ReadonlySet<string>,
-  locator: Locator,
-  tally: Map<string, RefAccumulator>
+  ctx: EventTallyContext
 ): void {
   for (const attribute of analysis.attributes) {
     if (attributeDirection(attribute.name) !== 'control-up') continue;
-    const value = attribute.value;
-    if (!value || value.trim().length === 0) continue;
-
-    try {
-      const { program } = parseTs(value, 'template-event.ts');
-      if (!isNode(program)) continue;
-      tallyExpression(
-        program,
-        memberNames,
-        'control-up',
-        locator.location(attribute.sourceSpan.start),
-        tally
-      );
-    } catch (error: unknown) {
-      debug('engine', `Visualize could not parse event binding ${attribute.name}: ${String(error)}`);
-    }
+    tallySingleEventAttribute(attribute, ctx);
   }
 }
 
@@ -142,17 +161,14 @@ export function collectTemplateRefs(
   for (const entry of analysis.expressions) {
     if (!isNode(entry.expression)) continue;
     const start = entry.sourceSpan.start;
-    const direction = directionAt(ranges, start);
-    tallyExpression(
-      entry.expression,
+    tallyExpression(entry.expression, {
       memberNames,
-      direction,
-      locator.location(start),
-      tally
-    );
+      direction: directionAt(ranges, start),
+      fallback: locator.location(start),
+      tally,
+    });
   }
 
-  tallyEventAttributes(analysis, memberNames, locator, tally);
-
+  tallyEventAttributes(analysis, { memberNames, locator, tally });
   return Array.from(tally.values());
 }

@@ -26,12 +26,17 @@ export interface PersistentKeyNamespace {
   readonly projectConfigHash: string;
 }
 
+export interface BuildPersistentArtifactKeyInput {
+  readonly namespace: PersistentKeyNamespace;
+  readonly provider: ArtifactProvider<unknown>;
+  readonly subjectKey: string;
+  readonly depHashes: readonly string[];
+}
+
 export function buildPersistentArtifactKey(
-  ns: PersistentKeyNamespace,
-  provider: ArtifactProvider<unknown>,
-  subjectKey: string,
-  depHashes: readonly string[]
+  input: BuildPersistentArtifactKeyInput
 ): string {
+  const { namespace: ns, provider, subjectKey, depHashes } = input;
   return buildVersionedArtifactCacheKey({
     frameworkAdapterId: ns.frameworkAdapterId,
     frameworkAdapterVersion: ns.frameworkAdapterVersion,
@@ -100,53 +105,64 @@ function isPersistedEnvelope(value: unknown): value is PersistedArtifactEnvelope
   );
 }
 
-/**
- * Reads and validates a persisted artifact envelope from CachePort.
- * On corruption or schema mismatch, evicts the entry, records a recoverable
- * CacheCorruption error, and returns undefined so callers rebuild cleanly.
- */
-export async function readPersistedArtifact<T>(params: {
+export interface ReadPersistedArtifactParams<T> {
   readonly cache: CachePort<unknown>;
   readonly capability: CapabilityToken<T>;
   readonly cacheKey: string;
   readonly codec: ArtifactCacheCodec<unknown>;
   readonly metrics: ArtifactMetricsCollector;
   readonly errorCollector?: InfrastructureErrorCollector;
-}): Promise<PersistentReadResult<T> | undefined> {
-  const { cache, capability, cacheKey, codec, metrics, errorCollector } = params;
-  const raw = await cache.get(cacheKey);
+}
+
+async function handleCorruptedArtifactEntry<T>(
+  params: ReadPersistedArtifactParams<T>,
+  err: unknown
+): Promise<void> {
+  const { cache, capability, cacheKey, metrics, errorCollector } = params;
+  metrics.recordCorruption(capability.id);
+  const cause = err instanceof Error ? err.message : String(err);
+  debug(
+    'cache',
+    `Corrupted artifact cache entry for ${capability.id} (${cacheKey}): ${cause}`
+  );
+  errorCollector?.record(
+    createInfrastructureError('CacheCorruption', {
+      cause,
+      phase: 'engine',
+      recoverable: true,
+      details: { capabilityId: capability.id, cacheKey },
+    })
+  );
+  try {
+    await cache.delete(cacheKey);
+  } catch {
+    // Best-effort cleanup of corrupted entry.
+  }
+}
+
+/**
+ * Reads and validates a persisted artifact envelope from CachePort.
+ * On corruption or schema mismatch, evicts the entry, records a recoverable
+ * CacheCorruption error, and returns undefined so callers rebuild cleanly.
+ */
+export async function readPersistedArtifact<T>(
+  params: ReadPersistedArtifactParams<T>
+): Promise<PersistentReadResult<T> | undefined> {
+  const raw = await params.cache.get(params.cacheKey);
   if (raw === undefined) return undefined;
 
   try {
     if (
       !isPersistedEnvelope(raw) ||
-      raw.capabilityId !== capability.id ||
-      raw.capabilityVersion !== capability.version
+      raw.capabilityId !== params.capability.id ||
+      raw.capabilityVersion !== params.capability.version
     ) {
       throw new Error('Invalid or incompatible persisted artifact envelope');
     }
-    const value = codec.deserialize(raw.payload) as T;
+    const value = params.codec.deserialize(raw.payload) as T;
     return { value, contentHash: raw.contentHash };
   } catch (err) {
-    metrics.recordCorruption(capability.id);
-    const cause = err instanceof Error ? err.message : String(err);
-    debug(
-      'cache',
-      `Corrupted artifact cache entry for ${capability.id} (${cacheKey}): ${cause}`
-    );
-    errorCollector?.record(
-      createInfrastructureError('CacheCorruption', {
-        cause,
-        phase: 'engine',
-        recoverable: true,
-        details: { capabilityId: capability.id, cacheKey },
-      })
-    );
-    try {
-      await cache.delete(cacheKey);
-    } catch {
-      // Best-effort cleanup of corrupted entry.
-    }
+    await handleCorruptedArtifactEntry(params, err);
     return undefined;
   }
 }

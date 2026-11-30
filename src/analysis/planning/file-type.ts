@@ -4,27 +4,31 @@ import type { FileType } from './models/index.js';
 export const ANGULAR_DECORATOR_RE =
   /@(Component|Directive|Pipe|Injectable|NgModule)\s*[({]/;
 
+const SUFFIX_FILE_TYPES: ReadonlyArray<readonly [string, FileType]> = [
+  ['.component.ts', 'component'],
+  ['.directive.ts', 'directive'],
+  ['.pipe.ts', 'pipe'],
+  ['.service.ts', 'service'],
+  ['.module.ts', 'module'],
+  ['.guard.ts', 'guard'],
+  ['.config.ts', 'config'],
+  ['.spec.ts', 'spec'],
+  ['.test.ts', 'spec'],
+];
+
+const STYLE_EXTENSIONS = new Set(['.css', '.scss', '.sass', '.less']);
+
 export const detectFileType = (filePath: string): FileType => {
   const basename = path.basename(filePath);
+  for (const [suffix, fileType] of SUFFIX_FILE_TYPES) {
+    if (basename.endsWith(suffix)) return fileType;
+  }
+
   const ext = path.extname(filePath);
-
-  if (basename.endsWith('.component.ts')) return 'component';
-  if (basename.endsWith('.directive.ts')) return 'directive';
-  if (basename.endsWith('.pipe.ts')) return 'pipe';
-  if (basename.endsWith('.service.ts')) return 'service';
-  if (basename.endsWith('.module.ts')) return 'module';
-  if (basename.endsWith('.guard.ts')) return 'guard';
-
   if (ext === '.html') return 'template';
-  if (ext === '.css' || ext === '.scss' || ext === '.sass' || ext === '.less')
-    return 'style';
-  if (basename.endsWith('.config.ts') || ext === '.json') return 'config';
-
-  if (basename.endsWith('.spec.ts') || basename.endsWith('.test.ts'))
-    return 'spec';
-
+  if (STYLE_EXTENSIONS.has(ext)) return 'style';
+  if (ext === '.json') return 'config';
   if (ext === '.ts') return 'logic';
-
   return 'unknown';
 };
 

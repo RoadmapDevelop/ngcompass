@@ -47,6 +47,17 @@ export interface TypeAwareProcessStrategyOptions {
   readonly failureIsolationPolicy?: FailureIsolationPolicy;
 }
 
+interface ChunkRunSettings {
+  readonly rootDir: string;
+  readonly projectFiles: ReadonlyArray<string> | undefined;
+  readonly buildProjectContext: boolean;
+  readonly fileConcurrency: number;
+  readonly options: AnalysisOptions;
+  readonly signal: AbortSignal;
+  readonly isolation: FailureIsolationPolicy;
+  readonly onFileProgress?: (event: AnalysisFileProgress) => void;
+}
+
 /**
  * Executes type-aware (TypeScript Program / TypeChecker) task slices in isolated
  * child processes using dedicated MemoryPolicy, RetryPolicy, and FailureIsolationPolicy.
@@ -90,115 +101,94 @@ export class TypeAwareProcessStrategy implements ExecutionStrategy {
   ): Promise<ExecutionStrategyResult> {
     const start = performance.now();
     context.session.throwIfAborted();
-
     if (slice.tasks.length === 0 || context.options.skipTypeCheck) {
       return this.buildResult(slice, [], start);
     }
 
     const tasksByFile = groupTasksByFile(slice.tasks);
-    const advisory = this.memoryPolicy.evaluatePreflightAdvisory(
-      tasksByFile.size
-    );
+    const advisory = this.memoryPolicy.evaluatePreflightAdvisory(tasksByFile.size);
     if (advisory) context.options.onNotice?.(advisory);
 
-    const programRootFiles =
-      slice.programRootFiles ?? getTypeScriptRootFiles(slice.tasks);
+    const programRootFiles = slice.programRootFiles ?? getTypeScriptRootFiles(slice.tasks);
     if (programRootFiles.length === 0) {
-      debug(
-        'engine',
-        `Type-aware: no TypeScript roots among ${tasksByFile.size} files; nothing to type-check`
-      );
+      debug('engine', `Type-aware: no TypeScript roots among ${tasksByFile.size} files; nothing to type-check`);
       return this.buildResult(slice, [], start);
     }
 
-    const buildProjectContext =
-      slice.buildProjectContext ??
-      slice.tasks.some((t) => !!t.needsProjectContext);
-    const fileConcurrency = getTypeAwareFileConcurrency(
-      context.options.typeAwareFileConcurrency,
-      context.effectiveMaxWorkers
-    );
-    const projectFiles =
-      slice.files && slice.files.length > 0
-        ? slice.files
-        : context.options.files && context.options.files.length > 0
-          ? context.options.files
-          : undefined;
-    const isolation =
-      this.failureIsolationPolicy ??
-      createFailureIsolationPolicy({
-        errorCollector: context.options.errorCollector,
-        onFileSkipped: context.options.onFileSkipped,
-        onNotice: context.options.onNotice,
-      });
-
+    const runSettings = this.resolveRunSettings(slice, context);
     const fileEntries = Array.from(tasksByFile.entries());
     const allResults: RuleResult[] = [];
 
     for (let i = 0; i < fileEntries.length; i += this.chunkSize) {
       context.session.throwIfAborted();
-      const chunkEntries = fileEntries.slice(i, i + this.chunkSize);
-      const chunkIndex = Math.floor(i / this.chunkSize) + 1;
       const chunk = buildSubChunk(
-        chunkIndex,
-        chunkEntries,
-        buildProjectContext
+        Math.floor(i / this.chunkSize) + 1,
+        fileEntries.slice(i, i + this.chunkSize),
+        runSettings.buildProjectContext
       );
-
-      debug(
-        'engine',
-        `Type-aware chunk ${chunk.index}: ${chunk.tasks.length} tasks across ${chunk.files.length} files`
-      );
-
-      const chunkResults = await this.runChunkWithResume(
-        chunk,
-        slice.rootDir,
-        projectFiles,
-        fileConcurrency,
-        context.options,
-        context.session.signal,
-        isolation,
-        context.onFileProgress
-      );
-      allResults.push(...chunkResults);
+      debug('engine', `Type-aware chunk ${chunk.index}: ${chunk.tasks.length} tasks across ${chunk.files.length} files`);
+      allResults.push(...(await this.runChunkWithResume(chunk, runSettings)));
       context.notifyProgress?.(chunk.tasks.length);
     }
 
     return this.buildResult(slice, allResults, start);
   }
 
+  private resolveRunSettings(
+    slice: ExecutionPlanSlice,
+    context: ExecutionStrategyContext
+  ): ChunkRunSettings {
+    const projectFiles =
+      slice.files && slice.files.length > 0
+        ? slice.files
+        : context.options.files && context.options.files.length > 0
+          ? context.options.files
+          : undefined;
+    return {
+      rootDir: slice.rootDir,
+      projectFiles,
+      buildProjectContext:
+        slice.buildProjectContext ?? slice.tasks.some((t) => !!t.needsProjectContext),
+      fileConcurrency: getTypeAwareFileConcurrency(
+        context.options.typeAwareFileConcurrency,
+        context.effectiveMaxWorkers
+      ),
+      options: context.options,
+      signal: context.session.signal,
+      isolation:
+        this.failureIsolationPolicy ??
+        createFailureIsolationPolicy({
+          errorCollector: context.options.errorCollector,
+          onFileSkipped: context.options.onFileSkipped,
+          onNotice: context.options.onNotice,
+        }),
+      onFileProgress: context.onFileProgress,
+    };
+  }
+
   private async runChunkWithResume(
     chunk: TypeAwareChunkWork,
-    rootDir: string,
-    projectFiles: ReadonlyArray<string> | undefined,
-    fileConcurrency: number,
-    options: AnalysisOptions,
-    signal: AbortSignal,
-    isolation: FailureIsolationPolicy,
-    onFileProgress?: (event: AnalysisFileProgress) => void
+    settings: ChunkRunSettings
   ): Promise<RuleResult[]> {
     const collected: RuleResult[] = [];
     const excluded = new Set<string>();
     let pending: TypeAwareChunkWork | null = chunk;
 
     while (pending) {
-      if (signal.aborted) {
-        throw signal.reason ?? new Error('Type-aware analysis aborted');
+      if (settings.signal.aborted) {
+        throw settings.signal.reason ?? new Error('Type-aware analysis aborted');
       }
-      const current = pending;
-      const contextFiles = resolveTypeAwareContextFiles(projectFiles, current);
-
       try {
         const results = await executeTypeAwareChunkInChildProcess({
-          tasks: current.tasks,
-          rootDir,
-          files: contextFiles,
-          programRootFiles: current.programRootFiles,
-          buildProjectContext: current.buildProjectContext,
-          fileConcurrency,
-          options,
-          signal,
-          onFileProgress,
+          tasks: pending.tasks,
+          rootDir: settings.rootDir,
+          files: resolveTypeAwareContextFiles(settings.projectFiles, pending),
+          programRootFiles: pending.programRootFiles,
+          buildProjectContext: pending.buildProjectContext,
+          fileConcurrency: settings.fileConcurrency,
+          options: settings.options,
+          signal: settings.signal,
+          onFileProgress: settings.onFileProgress,
           childFactory: this.childFactory,
           childTimeoutMs: this.childTimeoutMs,
         });
@@ -206,41 +196,53 @@ export class TypeAwareProcessStrategy implements ExecutionStrategy {
         this.memoryPolicy.checkPressureAndCollect();
         return collected;
       } catch (error) {
-        const failure =
-          error instanceof TypeAwareChildFailure ? error : undefined;
-        if (failure) {
-          collected.push(...failure.partialResults);
-          for (const file of failure.completedFiles) excluded.add(file);
-        }
-
-        const remaining = filterChunkToRemainingFiles(chunk, excluded);
-        const decision = this.retryPolicy.decideChunkRecovery({
-          aborted: failure?.reason === 'aborted' || signal.aborted,
-          fileConcurrency,
-          madeProgress: failure ? failure.completedFiles.size > 0 : false,
-          remainingFiles: remaining?.files ?? [],
-        });
-
-        if (decision.kind === 'abort') throw error;
-        if (decision.kind === 'done' || !remaining) return collected;
-
-        if (decision.kind === 'quarantine-first') {
-          excluded.add(decision.filePath);
-          isolation.recordQuarantinedFile({
-            filePath: decision.filePath,
-            rootDir,
-            reason: failure?.reason ?? 'crash',
-          });
-          pending = filterChunkToRemainingFiles(chunk, excluded);
-        } else {
-          pending = remaining;
-        }
-
+        pending = this.recoverFromChunkError(error, { chunk, settings, collected, excluded });
         this.memoryPolicy.checkPressureAndCollect();
       }
     }
-
     return collected;
+  }
+
+  private collectPartialFailure(
+    error: unknown,
+    collected: RuleResult[],
+    excluded: Set<string>
+  ): TypeAwareChildFailure | undefined {
+    if (!(error instanceof TypeAwareChildFailure)) return undefined;
+    collected.push(...error.partialResults);
+    for (const file of error.completedFiles) excluded.add(file);
+    return error;
+  }
+
+  private recoverFromChunkError(
+    error: unknown,
+    state: {
+      readonly chunk: TypeAwareChunkWork;
+      readonly settings: ChunkRunSettings;
+      readonly collected: RuleResult[];
+      readonly excluded: Set<string>;
+    }
+  ): TypeAwareChunkWork | null {
+    const failure = this.collectPartialFailure(error, state.collected, state.excluded);
+    const remaining = filterChunkToRemainingFiles(state.chunk, state.excluded);
+    const decision = this.retryPolicy.decideChunkRecovery({
+      aborted: failure?.reason === 'aborted' || state.settings.signal.aborted,
+      fileConcurrency: state.settings.fileConcurrency,
+      madeProgress: Boolean(failure && failure.completedFiles.size > 0),
+      remainingFiles: remaining?.files ?? [],
+    });
+
+    if (decision.kind === 'abort') throw error;
+    if (decision.kind === 'done' || !remaining) return null;
+    if (decision.kind !== 'quarantine-first') return remaining;
+
+    state.excluded.add(decision.filePath);
+    state.settings.isolation.recordQuarantinedFile({
+      filePath: decision.filePath,
+      rootDir: state.settings.rootDir,
+      reason: failure?.reason ?? 'crash',
+    });
+    return filterChunkToRemainingFiles(state.chunk, state.excluded);
   }
 
   private buildResult(

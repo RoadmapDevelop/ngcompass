@@ -43,7 +43,7 @@ afterEach(() => {
 
 describe('runAnalysisParallel — contract', { timeout: 30000 }, () => {
   it('returns Ok with an empty result when tasks array is empty', async () => {
-    const result = await runAnalysisParallel([], '/fake', Date.now());
+    const result = await runAnalysisParallel([], '/fake', { startTime: Date.now() });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data.results).toEqual([]);
@@ -52,7 +52,7 @@ describe('runAnalysisParallel — contract', { timeout: 30000 }, () => {
 
   it('returns Ok for a single task (no-op rule)', async () => {
     const task = makeTask();
-    const result = await runAnalysisParallel([task], '/fake', Date.now());
+    const result = await runAnalysisParallel([task], '/fake', { startTime: Date.now() });
     expect(result.ok).toBe(true);
   });
 
@@ -62,7 +62,7 @@ describe('runAnalysisParallel — contract', { timeout: 30000 }, () => {
       makeTask('/fake/b.ts'),
       makeTask('/fake/c.ts'),
     ];
-    const result = await runAnalysisParallel(tasks, '/fake', performance.now());
+    const result = await runAnalysisParallel(tasks, '/fake', { startTime: performance.now() });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
@@ -73,7 +73,7 @@ describe('runAnalysisParallel — contract', { timeout: 30000 }, () => {
     const task = makeTask();
 
     const start = performance.now();
-    const result = await runAnalysisParallel([task], '/fake', start);
+    const result = await runAnalysisParallel([task], '/fake', { startTime: start });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(typeof result.data.stats.totalFiles).toBe('number');
@@ -90,7 +90,7 @@ describe('runAnalysisParallel — same-file task grouping', { timeout: 30000 }, 
       makeTask(filePath, { ruleName: 'rule-b' }),
       makeTask(filePath, { ruleName: 'rule-c' }),
     ];
-    const result = await runAnalysisParallel(tasks, '/fake', performance.now());
+    const result = await runAnalysisParallel(tasks, '/fake', { startTime: performance.now() });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data.results).toHaveLength(3);
@@ -100,7 +100,7 @@ describe('runAnalysisParallel — same-file task grouping', { timeout: 30000 }, 
 describe('runAnalysisParallel — result shape', { timeout: 30000 }, () => {
   it('every result has ruleName and failures array', async () => {
     const tasks = [makeTask('/fake/a.ts'), makeTask('/fake/b.ts')];
-    const result = await runAnalysisParallel(tasks, '/fake', performance.now());
+    const result = await runAnalysisParallel(tasks, '/fake', { startTime: performance.now() });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     for (const r of result.data.results) {
@@ -110,11 +110,9 @@ describe('runAnalysisParallel — result shape', { timeout: 30000 }, () => {
   });
 
   it('parseErrors array is always present', async () => {
-    const result = await runAnalysisParallel(
-      [makeTask()],
-      '/fake',
-      performance.now()
-    );
+    const result = await runAnalysisParallel([makeTask()], '/fake', {
+      startTime: performance.now(),
+    });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(Array.isArray(result.data.parseErrors)).toBe(true);
@@ -123,12 +121,10 @@ describe('runAnalysisParallel — result shape', { timeout: 30000 }, () => {
 
 describe('runAnalysisParallel — concurrency params', { timeout: 30000 }, () => {
   it('accepts maxWorkers=1 without error', async () => {
-    const result = await runAnalysisParallel(
-      [makeTask()],
-      '/fake',
-      performance.now(),
-      1
-    );
+    const result = await runAnalysisParallel([makeTask()], '/fake', {
+      startTime: performance.now(),
+      maxWorkers: 1,
+    });
     expect(result.ok).toBe(true);
   });
 
@@ -136,12 +132,10 @@ describe('runAnalysisParallel — concurrency params', { timeout: 30000 }, () =>
     const tasks = Array.from({ length: 4 }, (_, i) =>
       makeTask(`/fake/file-${i}.ts`)
     );
-    const result = await runAnalysisParallel(
-      tasks,
-      '/fake',
-      performance.now(),
-      4
-    );
+    const result = await runAnalysisParallel(tasks, '/fake', {
+      startTime: performance.now(),
+      maxWorkers: 4,
+    });
     expect(result.ok).toBe(true);
   });
 });

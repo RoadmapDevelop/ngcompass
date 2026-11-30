@@ -29,93 +29,110 @@ function toAbortError(reason: unknown): Error {
   return error;
 }
 
+interface SessionState {
+  readonly id: string;
+  readonly controller: AbortController;
+  readonly caches: Map<string, Map<unknown, unknown>>;
+  readonly disposers: Array<() => void>;
+  readonly externalSignal?: AbortSignal;
+  readonly onExternalAbort: () => void;
+  isDisposed: boolean;
+}
+
+function getOrCreateSessionCache<K, V>(
+  state: SessionState,
+  name: string
+): Map<K, V> {
+  if (state.isDisposed) {
+    throw new Error(
+      `Cannot access cache "${name}" on disposed AnalysisSession "${state.id}".`
+    );
+  }
+  let cache = state.caches.get(name);
+  if (!cache) {
+    cache = new Map<unknown, unknown>();
+    state.caches.set(name, cache);
+  }
+  return cache as Map<K, V>;
+}
+
+function disposeSessionState(state: SessionState): void {
+  if (state.isDisposed) return;
+  state.isDisposed = true;
+  state.externalSignal?.removeEventListener('abort', state.onExternalAbort);
+
+  for (let i = state.disposers.length - 1; i >= 0; i--) {
+    try {
+      state.disposers[i]();
+    } catch {
+      // Ensure every registered disposer runs even if one throws.
+    }
+  }
+  state.disposers.length = 0;
+  for (const cache of state.caches.values()) cache.clear();
+  state.caches.clear();
+}
+
+function wireExternalAbort(
+  controller: AbortController,
+  externalSignal: AbortSignal | undefined,
+  onExternalAbort: () => void
+): void {
+  if (!externalSignal) return;
+  if (externalSignal.aborted) {
+    controller.abort(externalSignal.reason);
+  } else {
+    externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+}
+
+function registerSessionDisposer(
+  state: SessionState,
+  disposer: () => void
+): void {
+  if (!state.isDisposed) {
+    state.disposers.push(disposer);
+    return;
+  }
+  try {
+    disposer();
+  } catch {
+    // Best-effort cleanup when registering onto an already-disposed session.
+  }
+}
+
 export function createAnalysisSession(
   options: AnalysisSessionOptions = {}
 ): AnalysisSession {
-  const id = options.id ?? createSessionId();
   const controller = new AbortController();
-  const caches = new Map<string, Map<unknown, unknown>>();
-  const disposers: Array<() => void> = [];
-  let isDisposed = false;
-
   const externalSignal = options.signal;
   const onExternalAbort = (): void => {
-    if (!controller.signal.aborted) {
-      controller.abort(externalSignal?.reason);
-    }
+    if (!controller.signal.aborted) controller.abort(externalSignal?.reason);
+  };
+  wireExternalAbort(controller, externalSignal, onExternalAbort);
+
+  const state: SessionState = {
+    id: options.id ?? createSessionId(),
+    controller,
+    caches: new Map(),
+    disposers: [],
+    externalSignal,
+    onExternalAbort,
+    isDisposed: false,
   };
 
-  if (externalSignal) {
-    if (externalSignal.aborted) {
-      controller.abort(externalSignal.reason);
-    } else {
-      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
-    }
-  }
-
   return {
-    id,
-    get signal(): AbortSignal {
-      return controller.signal;
+    id: state.id,
+    get signal(): AbortSignal { return state.controller.signal; },
+    get disposed(): boolean { return state.isDisposed; },
+    getOrCreateCache: <K, V>(name: string) => getOrCreateSessionCache<K, V>(state, name),
+    registerDisposer: (disposer: () => void): void => registerSessionDisposer(state, disposer),
+    throwIfAborted: (): void => {
+      if (state.controller.signal.aborted) throw toAbortError(state.controller.signal.reason);
     },
-    get disposed(): boolean {
-      return isDisposed;
+    abort: (reason?: unknown): void => {
+      if (!state.controller.signal.aborted) state.controller.abort(reason);
     },
-    getOrCreateCache<K, V>(name: string): Map<K, V> {
-      if (isDisposed) {
-        throw new Error(
-          `Cannot access cache "${name}" on disposed AnalysisSession "${id}".`
-        );
-      }
-      let cache = caches.get(name);
-      if (!cache) {
-        cache = new Map<unknown, unknown>();
-        caches.set(name, cache);
-      }
-      return cache as Map<K, V>;
-    },
-    registerDisposer(disposer: () => void): void {
-      if (isDisposed) {
-        try {
-          disposer();
-        } catch {
-          // Best-effort cleanup when registering onto an already-disposed session.
-        }
-        return;
-      }
-      disposers.push(disposer);
-    },
-    throwIfAborted(): void {
-      if (controller.signal.aborted) {
-        throw toAbortError(controller.signal.reason);
-      }
-    },
-    abort(reason?: unknown): void {
-      if (!controller.signal.aborted) {
-        controller.abort(reason);
-      }
-    },
-    dispose(): void {
-      if (isDisposed) return;
-      isDisposed = true;
-
-      if (externalSignal) {
-        externalSignal.removeEventListener('abort', onExternalAbort);
-      }
-
-      for (let i = disposers.length - 1; i >= 0; i--) {
-        try {
-          disposers[i]();
-        } catch {
-          // Ensure every registered disposer runs even if one throws.
-        }
-      }
-      disposers.length = 0;
-
-      for (const cache of caches.values()) {
-        cache.clear();
-      }
-      caches.clear();
-    },
+    dispose: (): void => disposeSessionState(state),
   };
 }

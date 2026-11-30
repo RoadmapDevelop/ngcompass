@@ -52,6 +52,60 @@ export interface ProgressPublisher {
   subscribe(listener: ProgressEventListener): () => void;
 }
 
+interface ProgressState {
+  readonly totalTasks: number;
+  completedTasks: number;
+  readonly options: ProgressPublisherOptions;
+  readonly listeners: Set<ProgressEventListener>;
+}
+
+function createProgressState(
+  options: ProgressPublisherOptions
+): ProgressState {
+  const totalTasks = Math.max(0, options.totalTasks);
+  const completedTasks = Math.min(
+    Math.max(0, options.initialCompleted ?? 0),
+    totalTasks
+  );
+  const listeners = new Set<ProgressEventListener>();
+  if (options.onEvent) listeners.add(options.onEvent);
+  return { totalTasks, completedTasks, options, listeners };
+}
+
+function dispatchProgressEvent(
+  state: ProgressState,
+  event: AnalysisProgressEvent
+): void {
+  for (const listener of state.listeners) {
+    listener(event);
+  }
+}
+
+function emitTaskProgress(state: ProgressState): void {
+  state.options.onProgress?.(state.completedTasks, state.totalTasks);
+  dispatchProgressEvent(state, {
+    kind: 'task-progress',
+    completed: state.completedTasks,
+    total: state.totalTasks,
+  });
+}
+
+function advanceProgress(state: ProgressState, delta: number): void {
+  if (delta <= 0) return;
+  state.completedTasks = Math.min(state.completedTasks + delta, state.totalTasks);
+  emitTaskProgress(state);
+}
+
+function subscribeListener(
+  state: ProgressState,
+  listener: ProgressEventListener
+): () => void {
+  state.listeners.add(listener);
+  return () => {
+    state.listeners.delete(listener);
+  };
+}
+
 /**
  * Structured, I/O-free progress publisher for the analysis kernel.
  * Keeps stderr spinners/progress bars strictly in the CLI adapter while preserving
@@ -60,69 +114,37 @@ export interface ProgressPublisher {
 export function createProgressPublisher(
   options: ProgressPublisherOptions
 ): ProgressPublisher {
-  const totalTasks = Math.max(0, options.totalTasks);
-  let completedTasks = Math.min(
-    Math.max(0, options.initialCompleted ?? 0),
-    totalTasks
-  );
-  const listeners = new Set<ProgressEventListener>();
-  if (options.onEvent) listeners.add(options.onEvent);
-
-  const dispatch = (event: AnalysisProgressEvent): void => {
-    for (const listener of listeners) {
-      listener(event);
-    }
-  };
-
-  if (completedTasks > 0) {
-    options.onProgress?.(completedTasks, totalTasks);
-    dispatch({
-      kind: 'task-progress',
-      completed: completedTasks,
-      total: totalTasks,
-    });
-  }
+  const state = createProgressState(options);
+  if (state.completedTasks > 0) emitTaskProgress(state);
 
   return {
     get totalTasks(): number {
-      return totalTasks;
+      return state.totalTasks;
     },
     get completedTasks(): number {
-      return completedTasks;
+      return state.completedTasks;
     },
-    advance(delta: number): void {
-      if (delta <= 0) return;
-      completedTasks = Math.min(completedTasks + delta, totalTasks);
-      options.onProgress?.(completedTasks, totalTasks);
-      dispatch({
-        kind: 'task-progress',
-        completed: completedTasks,
-        total: totalTasks,
-      });
-    },
-    emitFileProgress(event: AnalysisFileProgress): void {
+    advance: (delta) => advanceProgress(state, delta),
+    emitFileProgress: (event) => {
       options.onFileProgress?.(event);
-      dispatch({ kind: 'file-progress', event });
+      dispatchProgressEvent(state, { kind: 'file-progress', event });
     },
-    emitNotice(message: string): void {
+    emitNotice: (message) => {
       options.onNotice?.(message);
-      dispatch({ kind: 'notice', message });
+      dispatchProgressEvent(state, { kind: 'notice', message });
     },
-    emitFileSkipped(filePath: string): void {
+    emitFileSkipped: (filePath) => {
       options.onFileSkipped?.(filePath);
-      dispatch({ kind: 'file-skipped', filePath });
+      dispatchProgressEvent(state, { kind: 'file-skipped', filePath });
     },
-    startStage(stage: string): void {
-      dispatch({ kind: 'stage-start', stage });
-    },
-    completeStage(stage: string, durationMs: number): void {
-      dispatch({ kind: 'stage-complete', stage, durationMs });
-    },
-    subscribe(listener: ProgressEventListener): () => void {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
+    startStage: (stage) =>
+      dispatchProgressEvent(state, { kind: 'stage-start', stage }),
+    completeStage: (stage, durationMs) =>
+      dispatchProgressEvent(state, {
+        kind: 'stage-complete',
+        stage,
+        durationMs,
+      }),
+    subscribe: (listener) => subscribeListener(state, listener),
   };
 }

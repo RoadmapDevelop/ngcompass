@@ -169,63 +169,60 @@ describe('calculateFileHash', () => {
 describe('calculateTaskId', () => {
   it('returns a stable, non-empty string', () => {
     const inputs = makeInputs('/app.component.ts', 'ts-hash');
-    const id = calculateTaskId('my-rule', inputs, {});
+    const id = calculateTaskId({ ruleName: 'my-rule', inputs, options: {} });
     expect(typeof id).toBe('string');
     expect(id.length).toBeGreaterThan(0);
   });
 
   it('is deterministic for the same inputs', () => {
     const inputs = makeInputs('/app.component.ts', 'ts-hash');
-    const id1 = calculateTaskId('my-rule', inputs, {});
-    const id2 = calculateTaskId('my-rule', inputs, {});
+    const id1 = calculateTaskId({ ruleName: 'my-rule', inputs, options: {} });
+    const id2 = calculateTaskId({ ruleName: 'my-rule', inputs, options: {} });
     expect(id1).toBe(id2);
   });
 
   it('differs when the rule name changes', () => {
     const inputs = makeInputs('/app.component.ts', 'ts-hash');
-    const id1 = calculateTaskId('rule-a', inputs, {});
-    const id2 = calculateTaskId('rule-b', inputs, {});
+    const id1 = calculateTaskId({ ruleName: 'rule-a', inputs, options: {} });
+    const id2 = calculateTaskId({ ruleName: 'rule-b', inputs, options: {} });
     expect(id1).not.toBe(id2);
   });
 
   it('differs when the typescript hash changes (rename-proofness)', () => {
-    const inputs1 = makeInputs('/old.component.ts', 'same-content-hash');
-    const inputs2 = makeInputs('/new.component.ts', 'same-content-hash');
-
     const inputs3 = makeInputs('/app.component.ts', 'hash-v1');
     const inputs4 = makeInputs('/app.component.ts', 'hash-v2');
-    const id3 = calculateTaskId('rule-a', inputs3, {});
-    const id4 = calculateTaskId('rule-a', inputs4, {});
+    const id3 = calculateTaskId({ ruleName: 'rule-a', inputs: inputs3, options: {} });
+    const id4 = calculateTaskId({ ruleName: 'rule-a', inputs: inputs4, options: {} });
     expect(id3).not.toBe(id4);
   });
 
   it('incorporates cacheKeyCtx when provided', () => {
     const inputs = makeInputs('/app.component.ts', 'ts-hash');
-    const withCtx = calculateTaskId(
-      'rule-a',
+    const withCtx = calculateTaskId({
+      ruleName: 'rule-a',
       inputs,
-      {},
-      {
+      options: {},
+      ctx: {
         toolVersion: '1.0.0',
         ruleRegistryHash: 'reg-hash',
         schemaVersion: '1',
         parserVersion: '0.0.1',
         platform: 'linux',
-      }
-    );
-    const withDifferentCtx = calculateTaskId(
-      'rule-a',
+      },
+    });
+    const withDifferentCtx = calculateTaskId({
+      ruleName: 'rule-a',
       inputs,
-      {},
-      {
+      options: {},
+      ctx: {
         toolVersion: '2.0.0',
         ruleRegistryHash: 'reg-hash',
         schemaVersion: '1',
         parserVersion: '0.0.1',
         platform: 'linux',
-      }
-    );
-    const withoutCtx = calculateTaskId('rule-a', inputs, {});
+      },
+    });
+    const withoutCtx = calculateTaskId({ ruleName: 'rule-a', inputs, options: {} });
 
     expect(withCtx).not.toBe(withDifferentCtx);
 
@@ -241,7 +238,7 @@ describe('calculateGlobalHash', () => {
       ['/a.ts', 'hash-a'],
       ['/b.ts', 'hash-b'],
     ]);
-    const hash = await calculateGlobalHash(files, rules, cache);
+    const hash = await calculateGlobalHash({ files, rules, hashCache: cache });
     expect(typeof hash).toBe('string');
     expect(hash.length).toBeGreaterThan(0);
   });
@@ -252,8 +249,8 @@ describe('calculateGlobalHash', () => {
       ['/a.ts', 'hash-a'],
       ['/b.ts', 'hash-b'],
     ]);
-    const h1 = await calculateGlobalHash(['/a.ts', '/b.ts'], rules, cache);
-    const h2 = await calculateGlobalHash(['/b.ts', '/a.ts'], rules, cache);
+    const h1 = await calculateGlobalHash({ files: ['/a.ts', '/b.ts'], rules, hashCache: cache });
+    const h2 = await calculateGlobalHash({ files: ['/b.ts', '/a.ts'], rules, hashCache: cache });
     expect(h1).toBe(h2);
   });
 
@@ -275,8 +272,8 @@ describe('calculateGlobalHash', () => {
       parserVersion: 'p',
       platform: 'linux',
     };
-    const h1 = await calculateGlobalHash(files, rules, cache, ctx1);
-    const h2 = await calculateGlobalHash(files, rules, cache, ctx2);
+    const h1 = await calculateGlobalHash({ files, rules, hashCache: cache, ctx: ctx1 });
+    const h2 = await calculateGlobalHash({ files, rules, hashCache: cache, ctx: ctx2 });
     expect(h1).not.toBe(h2);
   });
 });
@@ -312,12 +309,12 @@ describe('warmupHashCache', () => {
       };
       const hashCache = new Map<string, string>();
 
-      await warmupHashCache(
-        [filePath],
-        metaCache as any,
+      await warmupHashCache({
+        filePaths: [filePath],
+        metaCache: metaCache as any,
         hashCache,
-        defaultNodeFileSystemPort
-      );
+        fs: defaultNodeFileSystemPort,
+      });
 
       expect(hashCache.get(filePath)).toBe('cached-hash');
       expect(metaCache.set).not.toHaveBeenCalled();

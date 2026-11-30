@@ -92,9 +92,8 @@ function enclosingTest(
 ): SpecTest | undefined {
   let innermost: SpecTest | undefined;
   for (const test of tests) {
-    if (test.start <= offset && offset < test.end) {
-      if (!innermost || test.start > innermost.start) innermost = test;
-    }
+    if (offset < test.start || offset >= test.end) continue;
+    if (!innermost || test.start > innermost.start) innermost = test;
   }
   return innermost;
 }
@@ -111,51 +110,62 @@ function isInstanceReceiver(
   return false;
 }
 
-function tallyRefs(
-  program: AstNodeLike,
-  tests: readonly SpecTest[],
-  instanceNames: ReadonlySet<string>,
-  memberNames: ReadonlySet<string>,
-  tally: Map<string, RefAccumulator>
-): void {
-  walkWithParent(program, undefined, (node) => {
-    if (!MEMBER_TYPES.has(node.type)) return;
-    if (node.computed === true) return;
-    if (!isInstanceReceiver(node.object, instanceNames)) return;
+interface SpecRefContext {
+  readonly tests: readonly SpecTest[];
+  readonly instanceNames: ReadonlySet<string>;
+  readonly memberNames: ReadonlySet<string>;
+  readonly tally: Map<string, RefAccumulator>;
+}
 
-    const memberName = keyName(node.property);
-    if (!memberNames.has(memberName)) return;
+function recordSpecRef(node: AstNodeLike, ctx: SpecRefContext): void {
+  if (!MEMBER_TYPES.has(node.type) || node.computed === true) return;
+  if (!isInstanceReceiver(node.object, ctx.instanceNames)) return;
 
-    const owner = enclosingTest(tests, spanOffset(node, 'start'));
-    if (!owner) return;
+  const memberName = keyName(node.property);
+  if (!ctx.memberNames.has(memberName)) return;
 
-    const key = `${owner.line}:${memberName}`;
-    const existing = tally.get(key);
-    if (existing) {
-      existing.weight++;
-      return;
-    }
-    tally.set(key, {
-      testTitle: owner.title,
-      testLine: owner.line,
-      memberName,
-      weight: 1,
-    });
+  const owner = enclosingTest(ctx.tests, spanOffset(node, 'start'));
+  if (!owner) return;
+
+  const key = `${owner.line}:${memberName}`;
+  const existing = ctx.tally.get(key);
+  if (existing) {
+    existing.weight++;
+    return;
+  }
+  ctx.tally.set(key, {
+    testTitle: owner.title,
+    testLine: owner.line,
+    memberName,
+    weight: 1,
   });
 }
 
-export function analyzeSpec(
-  program: AstNodeLike,
-  locator: Locator,
-  className: string | null,
-  memberNames: ReadonlySet<string>
-): SpecAnalysis {
-  const tests = collectTests(program, locator);
-  if (!className || memberNames.size === 0) return { tests, refs: [] };
+function tallyRefs(program: AstNodeLike, ctx: SpecRefContext): void {
+  walkWithParent(program, undefined, (node) => recordSpecRef(node, ctx));
+}
 
-  const instanceNames = collectInstanceNames(program, className);
+export interface AnalyzeSpecInput {
+  readonly program: AstNodeLike;
+  readonly locator: Locator;
+  readonly className: string | null;
+  readonly memberNames: ReadonlySet<string>;
+}
+
+export function analyzeSpec(input: AnalyzeSpecInput): SpecAnalysis {
+  const tests = collectTests(input.program, input.locator);
+  if (!input.className || input.memberNames.size === 0) {
+    return { tests, refs: [] };
+  }
+
+  const instanceNames = collectInstanceNames(input.program, input.className);
   const tally = new Map<string, RefAccumulator>();
-  tallyRefs(program, tests, instanceNames, memberNames, tally);
+  tallyRefs(input.program, {
+    tests,
+    instanceNames,
+    memberNames: input.memberNames,
+    tally,
+  });
 
   return { tests, refs: Array.from(tally.values()) };
 }

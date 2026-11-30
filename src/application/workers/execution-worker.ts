@@ -44,12 +44,9 @@ const main = async (): Promise<void> => {
   for (const [filePath, fileTasks] of tasksByFile) {
     const fileStart = performance.now();
     try {
-      const batchResults = await executeBatchedTasks(
-        fileTasks,
-        context,
-        undefined,
-        ruleExecutor
-      );
+      const batchResults = await executeBatchedTasks(fileTasks, context, {
+        ruleExecutor,
+      });
       results.push(...batchResults);
       parentPort.postMessage(
         buildWorkerProgress(

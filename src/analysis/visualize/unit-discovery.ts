@@ -6,6 +6,7 @@ import {
 import path from 'node:path';
 import { extractStyleUrls, extractTemplateUrl } from '../planning/index.js';
 import type { DiscoveredFile } from '../models/index.js';
+
 const SPEC_SUFFIX = '.spec';
 const TEMPLATE_EXTENSION = '.html';
 const STYLE_EXTENSIONS: readonly string[] = ['.scss', '.css', '.sass', '.less'];
@@ -39,6 +40,28 @@ function stripExtension(filePath: string): string {
   return filePath.slice(0, filePath.length - path.extname(filePath).length);
 }
 
+async function resolveSpecAnchor(
+  inputFile: string,
+  withoutExtension: string,
+  fs: FileSystemPort
+): Promise<string> {
+  if (!withoutExtension.endsWith(SPEC_SUFFIX)) return inputFile;
+  const extension = path.extname(inputFile).toLowerCase();
+  const anchor = withoutExtension.slice(0, -SPEC_SUFFIX.length) + extension;
+  return (await exists(anchor, fs)) ? anchor : inputFile;
+}
+
+async function findTsAnchor(
+  withoutExtension: string,
+  fs: FileSystemPort
+): Promise<string | null> {
+  for (const candidate of TS_EXTENSIONS) {
+    const anchor = withoutExtension + candidate;
+    if (await exists(anchor, fs)) return anchor;
+  }
+  return null;
+}
+
 export async function resolveEntryFile(
   inputFile: string,
   fs: FileSystemPort = createMemoryFileSystemPort()
@@ -47,16 +70,11 @@ export async function resolveEntryFile(
   const withoutExtension = stripExtension(inputFile);
 
   if (TS_EXTENSIONS.includes(extension)) {
-    if (!withoutExtension.endsWith(SPEC_SUFFIX)) return inputFile;
-    const anchor = withoutExtension.slice(0, -SPEC_SUFFIX.length) + extension;
-    return (await exists(anchor, fs)) ? anchor : inputFile;
+    return resolveSpecAnchor(inputFile, withoutExtension, fs);
   }
 
   if (extension === TEMPLATE_EXTENSION || STYLE_EXTENSIONS.includes(extension)) {
-    for (const candidate of TS_EXTENSIONS) {
-      const anchor = withoutExtension + candidate;
-      if (await exists(anchor, fs)) return anchor;
-    }
+    return (await findTsAnchor(withoutExtension, fs)) ?? inputFile;
   }
 
   return inputFile;

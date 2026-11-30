@@ -12,22 +12,23 @@ export type TypeAwareChildFailureReason =
   | 'reported'
   | 'aborted';
 
+export interface TypeAwareChildFailureDetails {
+  readonly reason: TypeAwareChildFailureReason;
+  readonly partialResults: ReadonlyArray<RuleResult>;
+  readonly completedFiles: ReadonlySet<string>;
+}
+
 export class TypeAwareChildFailure extends Error {
   readonly reason: TypeAwareChildFailureReason;
   readonly partialResults: ReadonlyArray<RuleResult>;
   readonly completedFiles: ReadonlySet<string>;
 
-  constructor(
-    message: string,
-    reason: TypeAwareChildFailureReason,
-    partialResults: ReadonlyArray<RuleResult>,
-    completedFiles: ReadonlySet<string>
-  ) {
+  constructor(message: string, details: TypeAwareChildFailureDetails) {
     super(message);
     this.name = 'TypeAwareChildFailure';
-    this.reason = reason;
-    this.partialResults = partialResults;
-    this.completedFiles = completedFiles;
+    this.reason = details.reason;
+    this.partialResults = details.partialResults;
+    this.completedFiles = details.completedFiles;
   }
 }
 

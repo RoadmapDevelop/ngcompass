@@ -37,6 +37,15 @@ const LOOP_TYPES: ReadonlySet<string> = new Set([
 
 const LOGICAL_OPERATORS: ReadonlySet<string> = new Set(['&&', '||', '??']);
 
+function isCyclomaticDecision(node: AstNodeLike): boolean {
+  if (CYCLOMATIC_DECISIONS.has(node.type)) return true;
+  if (node.type === 'SwitchCase') return isNode(node.test);
+  if (node.type === 'LogicalExpression') {
+    return typeof node.operator === 'string' && LOGICAL_OPERATORS.has(node.operator);
+  }
+  return false;
+}
+
 function computeCyclomatic(body: AstNodeLike): number {
   let count = 1;
   const stack: AstNodeLike[] = [body];
@@ -45,147 +54,167 @@ function computeCyclomatic(body: AstNodeLike): number {
     const node = stack.pop();
     if (!node) continue;
     if (node !== body && FUNCTION_TYPES.has(node.type)) continue;
-
-    const type = node.type;
-    if (CYCLOMATIC_DECISIONS.has(type)) {
-      count++;
-    } else if (type === 'SwitchCase') {
-      if (isNode(node.test)) count++;
-    } else if (type === 'LogicalExpression') {
-      if (typeof node.operator === 'string' && LOGICAL_OPERATORS.has(node.operator)) {
-        count++;
-      }
-    }
-
+    if (isCyclomaticDecision(node)) count++;
     appendChildNodes(node, stack);
   }
 
   return count;
 }
 
+interface CognitiveState {
+  total: number;
+}
+
+function visitFieldValue(
+  value: unknown,
+  nesting: number,
+  state: CognitiveState
+): void {
+  if (!Array.isArray(value)) {
+    visitCognitiveNode(value, nesting, state);
+    return;
+  }
+  for (let i = 0; i < value.length; i++) {
+    visitCognitiveNode(value[i], nesting, state);
+  }
+}
+
+function visitNodeChildren(
+  node: AstNodeLike,
+  nesting: number,
+  state: CognitiveState
+): void {
+  for (const key in node) {
+    if (NON_CHILD_KEYS.has(key)) continue;
+    visitFieldValue(node[key], nesting, state);
+  }
+}
+
+function visitNestedChildren(
+  node: AstNodeLike,
+  nesting: number,
+  state: CognitiveState
+): void {
+  for (const key in node) {
+    if (NON_CHILD_KEYS.has(key)) continue;
+    const childNesting = key === 'body' ? nesting + 1 : nesting;
+    visitFieldValue(node[key], childNesting, state);
+  }
+}
+
+function visitElseBranch(
+  alternate: unknown,
+  nesting: number,
+  state: CognitiveState
+): void {
+  if (!isNode(alternate)) return;
+  state.total += 1;
+  if (alternate.type === 'IfStatement') {
+    visitCognitiveNode(alternate.test, nesting, state);
+    visitCognitiveNode(alternate.consequent, nesting + 1, state);
+    visitElseBranch(alternate.alternate, nesting, state);
+    return;
+  }
+  visitCognitiveNode(alternate, nesting + 1, state);
+}
+
+function visitIfStatement(
+  node: AstNodeLike,
+  nesting: number,
+  state: CognitiveState
+): void {
+  state.total += 1 + nesting;
+  visitCognitiveNode(node.test, nesting, state);
+  visitCognitiveNode(node.consequent, nesting + 1, state);
+  visitElseBranch(node.alternate, nesting, state);
+}
+
+function visitConditionalExpression(
+  node: AstNodeLike,
+  nesting: number,
+  state: CognitiveState
+): void {
+  state.total += 1 + nesting;
+  visitCognitiveNode(node.test, nesting, state);
+  visitCognitiveNode(node.consequent, nesting + 1, state);
+  visitCognitiveNode(node.alternate, nesting + 1, state);
+}
+
+function visitSwitchStatement(
+  node: AstNodeLike,
+  nesting: number,
+  state: CognitiveState
+): void {
+  state.total += 1 + nesting;
+  visitCognitiveNode(node.discriminant, nesting, state);
+  visitFieldValue(node.cases, nesting + 1, state);
+}
+
+function visitLogicalChain(
+  value: unknown,
+  nesting: number,
+  ctx: { readonly state: CognitiveState; readonly parentOperator: string | null }
+): void {
+  if (!isNode(value) || value.type !== 'LogicalExpression') {
+    visitCognitiveNode(value, nesting, ctx.state);
+    return;
+  }
+  const operator = typeof value.operator === 'string' ? value.operator : null;
+  if (operator !== null && operator !== ctx.parentOperator) ctx.state.total += 1;
+  const nextCtx = { state: ctx.state, parentOperator: operator };
+  visitLogicalChain(value.left, nesting, nextCtx);
+  visitLogicalChain(value.right, nesting, nextCtx);
+}
+
+function visitCognitiveNode(
+  value: unknown,
+  nesting: number,
+  state: CognitiveState
+): void {
+  if (!isNode(value)) return;
+  const type = value.type;
+  if (FUNCTION_TYPES.has(type)) return;
+  if (type === 'IfStatement') return visitIfStatement(value, nesting, state);
+  if (type === 'ConditionalExpression') {
+    return visitConditionalExpression(value, nesting, state);
+  }
+  if (type === 'SwitchStatement') return visitSwitchStatement(value, nesting, state);
+  if (type === 'LogicalExpression') {
+    return visitLogicalChain(value, nesting, { state, parentOperator: null });
+  }
+  if (type === 'CatchClause' || LOOP_TYPES.has(type)) {
+    state.total += 1 + nesting;
+    visitNestedChildren(value, nesting, state);
+    return;
+  }
+  visitNodeChildren(value, nesting, state);
+}
+
 function computeCognitive(body: AstNodeLike): number {
-  let total = 0;
-
-  const visitChildren = (node: AstNodeLike, nesting: number): void => {
-    for (const key in node) {
-      if (NON_CHILD_KEYS.has(key)) continue;
-      const value = node[key];
-      if (Array.isArray(value)) {
-        for (let i = 0; i < value.length; i++) visit(value[i], nesting, null);
-      } else {
-        visit(value, nesting, null);
-      }
-    }
-  };
-
-  const visitNested = (node: AstNodeLike, nesting: number): void => {
-    for (const key in node) {
-      if (NON_CHILD_KEYS.has(key)) continue;
-      const childNesting = key === 'body' ? nesting + 1 : nesting;
-      const value = node[key];
-      if (Array.isArray(value)) {
-        for (let i = 0; i < value.length; i++) visit(value[i], childNesting, null);
-      } else {
-        visit(value, childNesting, null);
-      }
-    }
-  };
-
-  const visitElse = (alternate: unknown, nesting: number): void => {
-    if (!isNode(alternate)) return;
-    if (alternate.type === 'IfStatement') {
-      total += 1;
-      visit(alternate.test, nesting, null);
-      visit(alternate.consequent, nesting + 1, null);
-      visitElse(alternate.alternate, nesting);
-      return;
-    }
-    total += 1;
-    visit(alternate, nesting + 1, null);
-  };
-
-  const visitIf = (value: AstNodeLike, nesting: number): void => {
-    total += 1 + nesting;
-    visit(value.test, nesting, null);
-    visit(value.consequent, nesting + 1, null);
-    visitElse(value.alternate, nesting);
-  };
-
-  const visitConditional = (value: AstNodeLike, nesting: number): void => {
-    total += 1 + nesting;
-    visit(value.test, nesting, null);
-    visit(value.consequent, nesting + 1, null);
-    visit(value.alternate, nesting + 1, null);
-  };
-
-  const visitSwitch = (value: AstNodeLike, nesting: number): void => {
-    total += 1 + nesting;
-    visit(value.discriminant, nesting, null);
-    if (Array.isArray(value.cases)) {
-      for (let i = 0; i < value.cases.length; i++) {
-        visit(value.cases[i], nesting + 1, null);
-      }
-    }
-  };
-
-  const visitLogical = (
-    value: AstNodeLike,
-    nesting: number,
-    parentOperator: string | null
-  ): void => {
-    const operator = typeof value.operator === 'string' ? value.operator : null;
-    if (operator !== null && operator !== parentOperator) total += 1;
-    visit(value.left, nesting, operator);
-    visit(value.right, nesting, operator);
-  };
-
-  const visit = (
-    value: unknown,
-    nesting: number,
-    parentLogicalOperator: string | null
-  ): void => {
-    if (!isNode(value)) return;
-    const type = value.type;
-    if (FUNCTION_TYPES.has(type)) return;
-    if (type === 'IfStatement') return visitIf(value, nesting);
-    if (type === 'ConditionalExpression') return visitConditional(value, nesting);
-    if (type === 'SwitchStatement') return visitSwitch(value, nesting);
-    if (type === 'LogicalExpression') {
-      return visitLogical(value, nesting, parentLogicalOperator);
-    }
-    if (type === 'CatchClause' || LOOP_TYPES.has(type)) {
-      total += 1 + nesting;
-      visitNested(value, nesting);
-      return;
-    }
-    visitChildren(value, nesting);
-  };
-
-  visit(body, 0, null);
-  return total;
+  const state: CognitiveState = { total: 0 };
+  visitCognitiveNode(body, 0, state);
+  return state.total;
 }
 
 function functionBody(node: AstNodeLike): AstNodeLike | undefined {
   return isNode(node.body) ? node.body : undefined;
 }
 
-function recordFunction(
+function buildFunctionComplexity(
   node: AstNodeLike,
   parent: AstNodeLike | undefined,
-  locator: Locator,
-  out: FunctionComplexity[]
-): void {
+  locator: Locator
+): FunctionComplexity | null {
   const body = functionBody(node);
-  if (!body) return;
+  if (!body) return null;
 
   const { name, kind } = resolveFunctionName(node, parent);
-
   const locationNode =
     parent && NAMED_MEMBER_PARENTS.has(parent.type) ? parent : node;
   const start = locator.location(spanOffset(locationNode, 'start'));
   const end = locator.location(spanOffset(node, 'end'));
 
-  out.push({
+  return {
     name,
     kind,
     line: start.line,
@@ -194,7 +223,7 @@ function recordFunction(
     lineCount: end.line - start.line + 1,
     cyclomatic: computeCyclomatic(body),
     cognitive: computeCognitive(body),
-  });
+  };
 }
 
 export function computeFileComplexity(
@@ -205,7 +234,9 @@ export function computeFileComplexity(
   if (!isNode(program)) return out;
 
   walkWithParent(program, undefined, (node, parent) => {
-    if (FUNCTION_TYPES.has(node.type)) recordFunction(node, parent, locator, out);
+    if (!FUNCTION_TYPES.has(node.type)) return;
+    const metrics = buildFunctionComplexity(node, parent, locator);
+    if (metrics) out.push(metrics);
   });
 
   return out;

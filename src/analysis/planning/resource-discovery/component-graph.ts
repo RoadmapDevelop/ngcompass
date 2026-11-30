@@ -6,6 +6,29 @@ import {
 } from './decorator-references.js';
 import type { ComponentNode } from '../models/index.js';
 
+interface ComponentResourceLookup {
+  readonly comp: string;
+  readonly dir: string;
+  readonly baseNamePath: string;
+  readonly dirFiles: string[];
+  readonly dirFileSet: Set<string>;
+  readonly fileSet: Set<string>;
+  readonly fs?: FileSystemPort;
+}
+
+function groupFilesByDirectory(
+  files: ReadonlyArray<string>
+): Map<string, string[]> {
+  const byDirectory = new Map<string, string[]>();
+  for (const file of files) {
+    const dir = path.dirname(file);
+    const existing = byDirectory.get(dir);
+    if (existing) existing.push(file);
+    else byDirectory.set(dir, [file]);
+  }
+  return byDirectory;
+}
+
 export class ComponentDependencyGraph {
   private readonly graph = new Map<string, ComponentNode>();
 
@@ -15,49 +38,33 @@ export class ComponentDependencyGraph {
   ): Promise<void> {
     this.graph.clear();
     const fileSet = new Set(files);
-
-    const byDirectory = new Map<string, string[]>();
-    for (const file of files) {
-      const dir = path.dirname(file);
-      const existing = byDirectory.get(dir);
-      if (existing) existing.push(file);
-      else byDirectory.set(dir, [file]);
-    }
+    const byDirectory = groupFilesByDirectory(files);
 
     for (const [dir, dirFiles] of byDirectory) {
-      const dirFileSet = new Set(dirFiles);
-      const components = dirFiles.filter((f) => f.endsWith('.component.ts'));
+      await this.indexDirectoryComponents(dir, dirFiles, { fileSet, fs });
+    }
+  }
 
-      for (const comp of components) {
-        const baseName = path.basename(comp, '.component.ts');
-        const baseNamePath = path.join(dir, baseName);
+  private async indexDirectoryComponents(
+    dir: string,
+    dirFiles: string[],
+    ctx: { readonly fileSet: Set<string>; readonly fs?: FileSystemPort }
+  ): Promise<void> {
+    const dirFileSet = new Set(dirFiles);
+    const components = dirFiles.filter((f) => f.endsWith('.component.ts'));
 
-        const templatePath = await resolveTemplate(
-          comp,
-          dir,
-          baseNamePath,
-          dirFileSet,
-          fileSet,
-          fs
-        );
-        const stylePaths = await resolveStyles(
-          comp,
-          dir,
-          baseNamePath,
-          dirFiles,
-          fileSet,
-          fs
-        );
-        const specPath = resolveSpec(baseNamePath, dirFileSet);
-
-        this.graph.set(comp, {
-          tsPath: comp,
-          templatePath,
-          stylePaths,
-          specPath,
-          type: 'component',
-        });
-      }
+    for (const comp of components) {
+      const baseName = path.basename(comp, '.component.ts');
+      const lookup: ComponentResourceLookup = {
+        comp,
+        dir,
+        baseNamePath: path.join(dir, baseName),
+        dirFiles,
+        dirFileSet,
+        fileSet: ctx.fileSet,
+        fs: ctx.fs,
+      };
+      this.graph.set(comp, await buildComponentNode(lookup));
     }
   }
 
@@ -66,28 +73,35 @@ export class ComponentDependencyGraph {
   }
 }
 
+const buildComponentNode = async (
+  lookup: ComponentResourceLookup
+): Promise<ComponentNode> => ({
+  tsPath: lookup.comp,
+  templatePath: await resolveTemplate(lookup),
+  stylePaths: await resolveStyles(lookup),
+  specPath: resolveSpec(lookup.baseNamePath, lookup.dirFileSet),
+  type: 'component',
+});
+
 const resolveTemplate = async (
-  comp: string,
-  dir: string,
-  baseNamePath: string,
-  dirFileSet: Set<string>,
-  fileSet: Set<string>,
-  fs?: FileSystemPort
+  lookup: ComponentResourceLookup
 ): Promise<string | undefined> => {
-  const candidates = [`${baseNamePath}.component.html`, `${baseNamePath}.html`];
-  const convention = candidates.find((t) => dirFileSet.has(t));
+  const candidates = [
+    `${lookup.baseNamePath}.component.html`,
+    `${lookup.baseNamePath}.html`,
+  ];
+  const convention = candidates.find((t) => lookup.dirFileSet.has(t));
   if (convention) return convention;
-  return extractTemplateUrl(comp, dir, fileSet, fs);
+  return extractTemplateUrl(lookup.comp, lookup.dir, {
+    fileSet: lookup.fileSet,
+    fs: lookup.fs,
+  });
 };
 
 const resolveStyles = async (
-  comp: string,
-  dir: string,
-  baseNamePath: string,
-  dirFiles: string[],
-  fileSet: Set<string>,
-  fs?: FileSystemPort
+  lookup: ComponentResourceLookup
 ): Promise<string[]> => {
+  const { baseNamePath, dirFiles } = lookup;
   const conventional = dirFiles.filter((f) => {
     if (!f.startsWith(baseNamePath)) return false;
     const ext = path.extname(f);
@@ -100,7 +114,10 @@ const resolveStyles = async (
     return false;
   });
   if (conventional.length > 0) return conventional;
-  return extractStyleUrls(comp, dir, fileSet, fs);
+  return extractStyleUrls(lookup.comp, lookup.dir, {
+    fileSet: lookup.fileSet,
+    fs: lookup.fs,
+  });
 };
 
 const resolveSpec = (

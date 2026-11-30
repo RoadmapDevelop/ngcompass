@@ -5,6 +5,11 @@ import type { ScanStatistics } from './models/index.js';
 
 const STAT_CONCURRENCY = 128;
 
+export interface CalculateStatsOptions {
+  readonly cacheHit?: boolean;
+  readonly fs?: FileSystemPort;
+}
+
 const runWithLimit = async <T>(
   tasks: ReadonlyArray<() => Promise<T>>,
   concurrency: number
@@ -56,9 +61,10 @@ const calculateTotalSize = async (
 export const calculateStats = async (
   files: ReadonlyArray<string>,
   startTime: number,
-  cacheHit: boolean = false,
-  fs: FileSystemPort = createMemoryFileSystemPort()
+  options: CalculateStatsOptions = {}
 ): Promise<ScanStatistics> => {
+  const cacheHit = options.cacheHit ?? false;
+  const fs = options.fs ?? createMemoryFileSystemPort();
   const byExtension = groupFilesByExtension(files);
   const totalSize = await calculateTotalSize(files, fs);
   const scanTime = performance.now() - startTime;

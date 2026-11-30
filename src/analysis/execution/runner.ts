@@ -27,20 +27,26 @@ interface TaskBatch {
   severities: Map<string, RuleSeverity>;
 }
 
-export async function executeBatchedTasks(
+export interface ExecuteBatchedTasksOptions {
+  readonly errorCollector?: InfrastructureErrorCollector;
+  readonly ruleExecutor?: RuleExecutor;
+}
+
+interface BatchRunContext {
+  readonly tasks: ReadonlyArray<Task>;
+  readonly filePath: string;
+  readonly factory: RuleContextFactory;
+  readonly errorCollector?: InfrastructureErrorCollector;
+  readonly ruleExecutor: RuleExecutor;
+}
+
+function groupTasksIntoBatches(
   tasks: ReadonlyArray<Task>,
-  context: ExecutionContext,
-  errorCollector?: InfrastructureErrorCollector,
-  ruleExecutor?: RuleExecutor
-): Promise<RuleResult[]> {
-  if (tasks.length === 0) return [];
-
-  const activeExecutor: RuleExecutor = ruleExecutor ?? NOOP_RULE_EXECUTOR;
-
-  const filePath = tasks[0].filePath;
-  const factory = new RuleContextFactory(context);
+  activeExecutor: RuleExecutor,
+  errorCollector: InfrastructureErrorCollector | undefined
+): { readonly batches: Map<string, TaskBatch>; readonly skipped: RuleResult[] } {
   const batches = new Map<string, TaskBatch>();
-  const results: RuleResult[] = [];
+  const skipped: RuleResult[] = [];
 
   for (const task of tasks) {
     if (!activeExecutor.hasRule(task.ruleName)) {
@@ -48,21 +54,13 @@ export async function executeBatchedTasks(
         'engine',
         `Skipping task ${task.taskId}: Rule "${task.ruleName}" not registered in engine.`
       );
-      results.push({
-        ruleName: task.ruleName,
-        taskId: task.taskId,
-        failures: [],
-      });
+      skipped.push({ ruleName: task.ruleName, taskId: task.taskId, failures: [] });
       continue;
     }
 
     const optionsKey = serializeOptions(task, errorCollector);
     if (optionsKey === null) {
-      results.push({
-        ruleName: task.ruleName,
-        taskId: task.taskId,
-        failures: [],
-      });
+      skipped.push({ ruleName: task.ruleName, taskId: task.taskId, failures: [] });
       continue;
     }
 
@@ -75,18 +73,34 @@ export async function executeBatchedTasks(
     batches.set(optionsKey, batch);
   }
 
-  for (const batch of batches.values()) {
-    const batchResults = await runBatch(
-      batch,
-      tasks,
-      filePath,
-      factory,
-      errorCollector,
-      activeExecutor
-    );
-    results.push(...batchResults);
-  }
+  return { batches, skipped };
+}
 
+export async function executeBatchedTasks(
+  tasks: ReadonlyArray<Task>,
+  context: ExecutionContext,
+  options: ExecuteBatchedTasksOptions = {}
+): Promise<RuleResult[]> {
+  if (tasks.length === 0) return [];
+
+  const activeExecutor: RuleExecutor = options.ruleExecutor ?? NOOP_RULE_EXECUTOR;
+  const { batches, skipped } = groupTasksIntoBatches(
+    tasks,
+    activeExecutor,
+    options.errorCollector
+  );
+  const runCtx: BatchRunContext = {
+    tasks,
+    filePath: tasks[0].filePath,
+    factory: new RuleContextFactory(context),
+    errorCollector: options.errorCollector,
+    ruleExecutor: activeExecutor,
+  };
+
+  const results: RuleResult[] = [...skipped];
+  for (const batch of batches.values()) {
+    results.push(...(await runBatch(batch, runCtx)));
+  }
   return results;
 }
 
@@ -123,12 +137,9 @@ const serializeOptions = (
 
 const runBatch = async (
   batch: TaskBatch,
-  tasks: ReadonlyArray<Task>,
-  filePath: string,
-  factory: RuleContextFactory,
-  errorCollector: InfrastructureErrorCollector | undefined,
-  ruleExecutor: RuleExecutor
+  runCtx: BatchRunContext
 ): Promise<RuleResult[]> => {
+  const { tasks, filePath, factory, errorCollector, ruleExecutor } = runCtx;
   try {
     const batchTaskIdSet = new Set(batch.taskIds);
     const needsTemplate = tasks.some(

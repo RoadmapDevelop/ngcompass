@@ -32,6 +32,34 @@ const EMPTY_PROJECT_DESCRIPTOR = Object.freeze({
   tags: [] as readonly string[],
 });
 
+function attachDefaultFrameworkArtifacts(
+  artifacts: Map<string, unknown>,
+  context: RuleContext
+): void {
+  if (context.template) {
+    artifacts.set(TEMPLATE_AST_CAPABILITY_ID, {
+      filePath: context.templateFilePath ?? context.filePath,
+      ast: context.template,
+    });
+  }
+  if (context.typeChecker || context.angularTypes) {
+    artifacts.set(TYPE_CHECKER_CAPABILITY_ID, {
+      typeChecker: context.typeChecker,
+      angularTypes: context.angularTypes,
+    });
+  }
+  if (context.project || context.crossRef) {
+    artifacts.set(PROJECT_CAPABILITY_ID, {
+      project: EMPTY_PROJECT_DESCRIPTOR,
+      projectContext: context.project,
+      crossRef: context.crossRef,
+    });
+  }
+  if (context.project?.componentGraph) {
+    artifacts.set(COMPONENT_GRAPH_CAPABILITY_ID, context.project.componentGraph);
+  }
+}
+
 export function buildArtifactsFromRuleContext(
   context: RuleContext,
   frameworkArtifactBuilder?: FrameworkArtifactBuilder
@@ -64,28 +92,7 @@ export function buildArtifactsFromRuleContext(
     return artifacts;
   }
 
-  if (context.template) {
-    artifacts.set(TEMPLATE_AST_CAPABILITY_ID, {
-      filePath: context.templateFilePath ?? context.filePath,
-      ast: context.template,
-    });
-  }
-  if (context.typeChecker || context.angularTypes) {
-    artifacts.set(TYPE_CHECKER_CAPABILITY_ID, {
-      typeChecker: context.typeChecker,
-      angularTypes: context.angularTypes,
-    });
-  }
-  if (context.project || context.crossRef) {
-    artifacts.set(PROJECT_CAPABILITY_ID, {
-      project: EMPTY_PROJECT_DESCRIPTOR,
-      projectContext: context.project,
-      crossRef: context.crossRef,
-    });
-  }
-  if (context.project?.componentGraph) {
-    artifacts.set(COMPONENT_GRAPH_CAPABILITY_ID, context.project.componentGraph);
-  }
+  attachDefaultFrameworkArtifacts(artifacts, context);
   return artifacts;
 }
 
@@ -109,12 +116,17 @@ export function buildTemplateArtifacts(
   return next;
 }
 
+export interface RuleExecutionErrorDetails {
+  readonly ruleId: string;
+  readonly error: unknown;
+  readonly stage: string;
+}
+
 export function recordRuleExecutionError(
   errorCollector: InfrastructureErrorCollector | undefined,
-  ruleId: string,
-  error: unknown,
-  stage: string
+  details: RuleExecutionErrorDetails
 ): void {
+  const { ruleId, error, stage } = details;
   errorCollector?.record(
     createInfrastructureError('RuleExecutionError', {
       cause: `Rule ${ruleId} failed${stage}: ${error instanceof Error ? error.message : String(error)}`,

@@ -41,39 +41,57 @@ interface CompactPlan {
   t: CompactUnit[];
 }
 
+interface PlanInterners {
+  readonly rules: StringInterner;
+  readonly files: StringInterner;
+  readonly hashes: StringInterner;
+  readonly options: ReferenceInterner<CompactOptionValue>;
+}
+
+interface PlanTables {
+  readonly rules: string[];
+  readonly files: string[];
+  readonly hashes: string[];
+  readonly options: CompactOptionValue[];
+}
+
 export const serializePlan = (output: ExecutionPlanOutput): CompactPlan => {
-  const rules = new StringInterner();
-  const files = new StringInterner();
-  const hashes = new StringInterner();
-  const options = new ReferenceInterner<CompactOptionValue>();
+  const interners: PlanInterners = {
+    rules: new StringInterner(),
+    files: new StringInterner(),
+    hashes: new StringInterner(),
+    options: new ReferenceInterner<CompactOptionValue>(),
+  };
 
   const units = Object.values(output.plan).map((unit) =>
-    serializeUnit(unit, rules, files, hashes, options)
+    serializeUnit(unit, interners)
   );
 
   return {
     v: CURRENT_VERSION,
-    r: rules.values(),
-    o: options.values(),
-    f: files.values(),
-    h: hashes.values(),
+    r: interners.rules.values(),
+    o: interners.options.values(),
+    f: interners.files.values(),
+    h: interners.hashes.values(),
     t: units,
   };
 };
 
 export const deserializePlan = (compact: CompactPlan): ExecutionPlanOutput => {
-  const { r: rules, o: options, f: files, h: hashes, t: units } = compact;
+  const tables: PlanTables = {
+    rules: compact.r,
+    options: compact.o,
+    files: compact.f,
+    hashes: compact.h,
+  };
 
   const plan: Record<string, FileAnalysisUnit> = {};
   const allTasks: Task[] = [];
 
-  for (const unitData of units) {
+  for (const unitData of compact.t) {
     const { filePath, fileType, fileHash, ruleTasks } = deserializeUnit(
       unitData,
-      rules,
-      files,
-      hashes,
-      options
+      tables
     );
     plan[filePath] = {
       file: { path: filePath, type: fileType, hash: fileHash },
@@ -88,30 +106,19 @@ export const deserializePlan = (compact: CompactPlan): ExecutionPlanOutput => {
 
 const serializeUnit = (
   unit: FileAnalysisUnit,
-  rules: StringInterner,
-  files: StringInterner,
-  hashes: StringInterner,
-  options: ReferenceInterner<CompactOptionValue>
+  interners: PlanInterners
 ): CompactUnit => {
-  const fileId = files.id(unit.file.path);
-  const fileHashId = hashes.idOrMinusOne(unit.file.hash);
-  const tasks = unit.tasks.map((task) =>
-    serializeRuleTask(task, rules, files, hashes, options)
-  );
+  const fileId = interners.files.id(unit.file.path);
+  const fileHashId = interners.hashes.idOrMinusOne(unit.file.hash);
+  const tasks = unit.tasks.map((task) => serializeRuleTask(task, interners));
   return [fileId, unit.file.type, fileHashId, tasks];
 };
 
 const serializeRuleTask = (
   task: RuleTask,
-  rules: StringInterner,
-  files: StringInterner,
-  hashes: StringInterner,
-  options: ReferenceInterner<CompactOptionValue>
+  interners: PlanInterners
 ): CompactRuleTask => {
-  const ruleId = rules.id(task.ruleName);
-  const optId = options.id(task.options);
-  const cacheKeyId = hashes.idOrMinusOne(task.cacheKey);
-
+  const { rules, files, hashes, options } = interners;
   const ts = encodeInput(task.inputs.typescript, files, hashes);
   const tpl = task.inputs.template
     ? encodeInput(task.inputs.template, files, hashes)
@@ -123,20 +130,18 @@ const serializeRuleTask = (
   const spec = task.inputs.spec
     ? encodeInput(task.inputs.spec, files, hashes)
     : undefined;
-  const typeCheckerFlag = task.needsTypeChecker ? 1 : 0;
-  const projectContextFlag = task.needsProjectContext ? 1 : 0;
 
   return [
-    ruleId,
+    rules.id(task.ruleName),
     task.severity,
-    optId,
-    cacheKeyId,
+    options.id(task.options),
+    hashes.idOrMinusOne(task.cacheKey),
     ts,
     tpl,
     styles,
     spec,
-    typeCheckerFlag,
-    projectContextFlag,
+    task.needsTypeChecker ? 1 : 0,
+    task.needsProjectContext ? 1 : 0,
   ];
 };
 
@@ -152,10 +157,7 @@ const encodeInput = (
 
 const deserializeUnit = (
   unitData: CompactUnit,
-  rules: string[],
-  files: string[],
-  hashes: string[],
-  options: CompactOptionValue[]
+  tables: PlanTables
 ): {
   filePath: string;
   fileType: FileAnalysisUnit['file']['type'];
@@ -163,51 +165,39 @@ const deserializeUnit = (
   ruleTasks: RuleTask[];
 } => {
   const [fileId, fileType, fileHashId, tasksData] = unitData;
-  const filePath = files[fileId];
-  const fileHash = decodeHash(fileHashId, hashes);
+  const filePath = tables.files[fileId];
+  const fileHash = decodeHash(fileHashId, tables.hashes);
   const ruleTasks = tasksData.map((taskData) =>
-    deserializeRuleTask(taskData, rules, files, hashes, options)
+    deserializeRuleTask(taskData, tables)
   );
   return { filePath, fileType, fileHash, ruleTasks };
 };
 
 const deserializeRuleTask = (
   tData: CompactRuleTask,
-  rules: string[],
-  files: string[],
-  hashes: string[],
-  options: CompactOptionValue[]
+  tables: PlanTables
 ): RuleTask => {
   const [
-    ruleId,
-    severity,
-    optId,
-    cacheKeyId,
-    tsCompact,
-    tplCompact,
-    stylesCompact,
-    specCompact,
-    typeCheckerFlag,
-    projectContextFlag,
+    ruleId, severity, optId, cacheKeyId,
+    tsCompact, tplCompact, stylesCompact, specCompact,
+    typeCheckerFlag, projectContextFlag,
   ] = tData;
-
-  const ruleName = rules[ruleId];
-  const ruleOptions = options[optId];
-  const cacheKey = decodeHash(cacheKeyId, hashes);
+  const { rules, files, hashes, options } = tables;
 
   const inputs: RuleTask['inputs'] = {
     typescript: decodeInput(tsCompact, files, hashes),
   };
   if (tplCompact) inputs.template = decodeInput(tplCompact, files, hashes);
-  if (stylesCompact)
+  if (stylesCompact) {
     inputs.styles = stylesCompact.map((s) => decodeInput(s, files, hashes));
+  }
   if (specCompact) inputs.spec = decodeInput(specCompact, files, hashes);
 
   return {
-    ruleName,
+    ruleName: rules[ruleId],
     severity,
-    options: ruleOptions,
-    cacheKey,
+    options: options[optId],
+    cacheKey: decodeHash(cacheKeyId, hashes),
     inputs,
     needsTypeChecker: typeCheckerFlag === 1 ? true : undefined,
     needsProjectContext: projectContextFlag === 1 ? true : undefined,

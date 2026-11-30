@@ -17,37 +17,47 @@ const DEFAULT_PARALLEL_THRESHOLD = 10_000;
 const DEFAULT_WORKER_COUNT = 4;
 const PRECLASSIFY_BATCH_SIZE = 256;
 
-export const buildAllTasks = async (
-  files: ReadonlyArray<string>,
-  rules: ReadonlyMap<string, ResolvedRule>,
-  context?: TaskBuilderContext,
-  fileTypeCache?: Map<string, FileType>,
-  parallelThreshold = DEFAULT_PARALLEL_THRESHOLD,
-  workerCount = DEFAULT_WORKER_COUNT,
-  overrides?: ReadonlyArray<ConfigOverride>
-): Promise<ReadonlyArray<Task>> => {
-  const fs = context?.fs ?? createMemoryFileSystemPort();
-  await preclassifyLogicFiles(files, fileTypeCache, fs);
+export interface BuildAllTasksInput {
+  readonly files: ReadonlyArray<string>;
+  readonly rules: ReadonlyMap<string, ResolvedRule>;
+  readonly context?: TaskBuilderContext;
+  readonly fileTypeCache?: Map<string, FileType>;
+  readonly parallelThreshold?: number;
+  readonly workerCount?: number;
+  readonly overrides?: ReadonlyArray<ConfigOverride>;
+}
 
-  if (files.length >= parallelThreshold) {
-    const tasks = await tryBuildAllTasksParallel(
-      files,
-      rules,
-      fileTypeCache,
-      workerCount,
-      overrides,
-      fs
-    );
+export const buildAllTasks = async (
+  input: BuildAllTasksInput
+): Promise<ReadonlyArray<Task>> => {
+  const fs = input.context?.fs ?? createMemoryFileSystemPort();
+  const parallelThreshold = input.parallelThreshold ?? DEFAULT_PARALLEL_THRESHOLD;
+  const workerCount = input.workerCount ?? DEFAULT_WORKER_COUNT;
+
+  await preclassifyLogicFiles(input.files, input.fileTypeCache, fs);
+
+  if (input.files.length >= parallelThreshold) {
+    const tasks = await tryBuildAllTasksParallel(input, workerCount, fs);
     if (tasks) return tasks;
   }
 
-  return buildAllTasksSequential(
-    files,
-    rules,
-    context,
-    fileTypeCache,
-    overrides
-  );
+  return buildAllTasksSequential(input);
+};
+
+const classifyLogicFile = async (
+  filePath: string,
+  fileTypeCache: Map<string, FileType>,
+  fs: FileSystemPort
+): Promise<void> => {
+  try {
+    const content = await fs.readFile(filePath);
+    fileTypeCache.set(
+      filePath,
+      ANGULAR_DECORATOR_RE.test(content) ? 'angular-class' : 'logic'
+    );
+  } catch {
+    fileTypeCache.set(filePath, 'logic');
+  }
 };
 
 const preclassifyLogicFiles = async (
@@ -57,10 +67,9 @@ const preclassifyLogicFiles = async (
 ): Promise<void> => {
   if (!fileTypeCache) return;
 
-  const candidates = files.filter((f) => {
-    if (fileTypeCache.has(f)) return false;
-    return detectFileType(f) === 'logic';
-  });
+  const candidates = files.filter(
+    (f) => !fileTypeCache.has(f) && detectFileType(f) === 'logic'
+  );
   if (candidates.length === 0) return;
 
   debug(
@@ -72,17 +81,7 @@ const preclassifyLogicFiles = async (
   for (let i = 0; i < candidates.length; i += PRECLASSIFY_BATCH_SIZE) {
     const batch = candidates.slice(i, i + PRECLASSIFY_BATCH_SIZE);
     await Promise.all(
-      batch.map(async (filePath) => {
-        try {
-          const content = await fs.readFile(filePath);
-          fileTypeCache.set(
-            filePath,
-            ANGULAR_DECORATOR_RE.test(content) ? 'angular-class' : 'logic'
-          );
-        } catch {
-          fileTypeCache.set(filePath, 'logic');
-        }
-      })
+      batch.map((filePath) => classifyLogicFile(filePath, fileTypeCache, fs))
     );
   }
 
@@ -96,73 +95,50 @@ const preclassifyLogicFiles = async (
 };
 
 const buildAllTasksSequential = async (
-  files: ReadonlyArray<string>,
-  rules: ReadonlyMap<string, ResolvedRule>,
-  context?: TaskBuilderContext,
-  fileTypeCache?: Map<string, FileType>,
-  overrides?: ReadonlyArray<ConfigOverride>
+  input: BuildAllTasksInput
 ): Promise<Task[]> => {
   const allTasks: Task[] = [];
-  for (const file of files) {
-    const fileType = getOrDetectFileType(file, fileTypeCache);
-    const fileRules = overrides?.length
-      ? resolveOverridesForFile(file, rules, overrides)
-      : rules;
-    const fileTasks = await buildTasksForFileTaskCentric(
-      file,
+  for (const file of input.files) {
+    const fileType = getOrDetectFileType(file, input.fileTypeCache);
+    const fileRules = input.overrides?.length
+      ? resolveOverridesForFile(file, input.rules, input.overrides)
+      : input.rules;
+    const fileTasks = await buildTasksForFileTaskCentric({
+      filePath: file,
       fileType,
-      fileRules,
-      context
-    );
+      rules: fileRules,
+      context: input.context,
+    });
     allTasks.push(...fileTasks);
   }
   return allTasks;
 };
 
 const tryBuildAllTasksParallel = async (
-  files: ReadonlyArray<string>,
-  rules: ReadonlyMap<string, ResolvedRule>,
-  fileTypeCache: Map<string, FileType> | undefined,
+  input: BuildAllTasksInput,
   workerCount: number,
-  overrides: ReadonlyArray<ConfigOverride> | undefined,
   fs: FileSystemPort
 ): Promise<Task[] | null> => {
   debug(
     'planner',
     `Parallelizing task discovery across ${workerCount} workers...`
   );
-
   try {
     const workerPath = await resolveWorkerPath(fs);
     if (!workerPath) {
-      debug(
-        'planner',
-        'Worker script not found, falling back to sequential execution'
-      );
+      debug('planner', 'Worker script not found, falling back to sequential execution');
       return null;
     }
     debug('planner', `Using worker: ${workerPath}`);
 
-    const chunks = splitIntoChunks(files, workerCount);
-    debug(
-      'planner',
-      `Split ${files.length} files into ${chunks.length} chunks`
-    );
+    const chunks = splitIntoChunks(input.files, workerCount);
+    debug('planner', `Split ${input.files.length} files into ${chunks.length} chunks`);
 
-    const tasks = await runWorkerChunks(
-      chunks,
-      workerPath,
-      rules,
-      fileTypeCache,
-      overrides
-    );
+    const tasks = await runWorkerChunks(chunks, workerPath, input);
     debug('planner', `Workers completed. Generated ${tasks.length} tasks.`);
     return tasks;
   } catch (error) {
-    debug(
-      'planner',
-      `Parallel execution failed, falling back to sequential: ${String(error)}`
-    );
+    debug('planner', `Parallel execution failed, falling back to sequential: ${String(error)}`);
     return null;
   }
 };
@@ -195,47 +171,46 @@ const splitIntoChunks = (
   return chunks;
 };
 
+const spawnPlanWorker = async (
+  workerPath: string,
+  workerData: Record<string, unknown>,
+  index: number
+): Promise<Task[]> => {
+  const { Worker } = await import('node:worker_threads');
+  return new Promise<Task[]>((resolve, reject) => {
+    const worker = new Worker(workerPath, { workerData });
+    worker.on('message', (message: { tasks: Task[] }) => resolve(message.tasks));
+    worker.on('error', (err) => {
+      debug('planner', `Worker ${index} error: ${String(err)}`);
+      reject(err instanceof Error ? err : new Error(String(err)));
+    });
+    worker.on('exit', (code) => {
+      if (code !== 0) {
+        reject(new Error(`Worker ${index} stopped with exit code ${code}`));
+      }
+    });
+  });
+};
+
 const runWorkerChunks = async (
   chunks: ReadonlyArray<string[]>,
   workerPath: string,
-  rules: ReadonlyMap<string, ResolvedRule>,
-  fileTypeCache?: Map<string, FileType>,
-  overrides?: ReadonlyArray<ConfigOverride>
+  input: BuildAllTasksInput
 ): Promise<Task[]> => {
-  const { Worker } = await import('node:worker_threads');
-
-  const rulesEntries = Array.from(rules.entries());
-  const fileTypeCacheEntries = fileTypeCache
-    ? Array.from(fileTypeCache.entries())
+  const rulesEntries = Array.from(input.rules.entries());
+  const fileTypeCacheEntries = input.fileTypeCache
+    ? Array.from(input.fileTypeCache.entries())
     : undefined;
-  const overridesData = overrides?.length ? [...overrides] : undefined;
+  const overridesData = input.overrides?.length ? [...input.overrides] : undefined;
 
-  const workerPromises = chunks.map(
-    (chunk, index) =>
-      new Promise<Task[]>((resolve, reject) => {
-        const worker = new Worker(workerPath, {
-          workerData: {
-            files: chunk,
-            rulesEntries,
-            fileTypeCacheEntries,
-            overridesData,
-          },
-        });
-        worker.on('message', (message: { tasks: Task[] }) =>
-          resolve(message.tasks)
-        );
-        worker.on('error', (err) => {
-          debug('planner', `Worker ${index} error: ${String(err)}`);
-          reject(err instanceof Error ? err : new Error(String(err)));
-        });
-        worker.on('exit', (code) => {
-          if (code !== 0) {
-            reject(new Error(`Worker ${index} stopped with exit code ${code}`));
-          }
-        });
-      })
+  const results = await Promise.all(
+    chunks.map((chunk, index) =>
+      spawnPlanWorker(
+        workerPath,
+        { files: chunk, rulesEntries, fileTypeCacheEntries, overridesData },
+        index
+      )
+    )
   );
-
-  const results = await Promise.all(workerPromises);
   return results.flat();
 };

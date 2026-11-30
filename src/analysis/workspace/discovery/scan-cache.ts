@@ -27,14 +27,25 @@ export interface CachedScanStatistics {
   readonly cacheHit: boolean;
 }
 
+export interface ScanCacheContext {
+  readonly normalized: NormalizedOptions;
+  readonly patterns: ExpandedPatterns;
+  readonly isGit: boolean;
+  readonly options: ScanOptions;
+  readonly fs: FileSystemPort;
+  readonly git: GitPort;
+}
+
+export interface SaveScanCacheInput {
+  readonly context: ScanCacheContext;
+  readonly files: ReadonlyArray<string>;
+  readonly stats: CachedScanStatistics;
+}
+
 const getCacheKey = async (
-  normalized: NormalizedOptions,
-  patterns: ExpandedPatterns,
-  isGit: boolean,
-  options: ScanOptions,
-  fs: FileSystemPort,
-  git: GitPort
+  context: ScanCacheContext
 ): Promise<string | null> => {
+  const { normalized, patterns, isGit, options, fs, git } = context;
   if (!options.cache) return null;
 
   const fingerprint = isGit
@@ -54,17 +65,12 @@ const getCacheKey = async (
 };
 
 export const tryLoadFromCache = async (
-  normalized: NormalizedOptions,
-  patterns: ExpandedPatterns,
-  isGit: boolean,
-  options: ScanOptions,
-  fs: FileSystemPort,
-  git: GitPort
+  context: ScanCacheContext
 ): Promise<FileCacheEntry | null> => {
-  const key = await getCacheKey(normalized, patterns, isGit, options, fs, git);
-  if (!key || !options.cache) return null;
+  const key = await getCacheKey(context);
+  if (!key || !context.options.cache) return null;
 
-  const cached = await options.cache.files.get(key);
+  const cached = await context.options.cache.files.get(key);
   if (cached) {
     debug('scanner', `Cache HIT. Loaded ${cached.files.length} files.`);
     return cached;
@@ -72,22 +78,14 @@ export const tryLoadFromCache = async (
   return null;
 };
 
-export const saveToCache = async (
-  normalized: NormalizedOptions,
-  patterns: ExpandedPatterns,
-  files: ReadonlyArray<string>,
-  stats: CachedScanStatistics,
-  isGit: boolean,
-  options: ScanOptions,
-  fs: FileSystemPort,
-  git: GitPort
-): Promise<void> => {
-  if (!options.cache || files.length === 0) return;
+export const saveToCache = async (input: SaveScanCacheInput): Promise<void> => {
+  const { context, files, stats } = input;
+  if (!context.options.cache || files.length === 0) return;
 
-  const key = await getCacheKey(normalized, patterns, isGit, options, fs, git);
+  const key = await getCacheKey(context);
   if (!key) return;
 
-  await options.cache.files.set(key, [...files], stats);
+  await context.options.cache.files.set(key, [...files], stats);
   debug('scanner', 'File list cached.');
 };
 

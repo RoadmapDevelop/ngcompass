@@ -24,6 +24,11 @@ import type {
   TemplateInput,
 } from '../models/index.js';
 
+interface ParsedEntry {
+  readonly source: string;
+  readonly program: ReturnType<typeof parseTs>['program'];
+}
+
 function toLabel(filePath: string | null, fallback: string): string {
   if (!filePath) return fallback;
   return path.basename(filePath);
@@ -113,12 +118,10 @@ function buildSpecInput(found: DiscoveredFile): SpecInput | null {
   }
 }
 
-export async function computeFileUnit(
-  inputFile: string,
-  fs: FileSystemPort = createMemoryFileSystemPort()
-): Promise<Result<FileUnitGraph, VisualizeError>> {
-  const entryFile = await resolveEntryFile(inputFile, fs);
-
+async function loadAndParseEntry(
+  entryFile: string,
+  fs: FileSystemPort
+): Promise<Result<ParsedEntry, VisualizeError>> {
   let source: string;
   try {
     source = await fs.readFile(entryFile);
@@ -130,9 +133,8 @@ export async function computeFileUnit(
     });
   }
 
-  let program;
   try {
-    program = parseTs(source, entryFile).program;
+    return Ok({ source, program: parseTs(source, entryFile).program });
   } catch (error: unknown) {
     return Err({
       kind: 'EntryUnparseable',
@@ -140,7 +142,17 @@ export async function computeFileUnit(
       detail: String(error),
     });
   }
+}
 
+export async function computeFileUnit(
+  inputFile: string,
+  fs: FileSystemPort = createMemoryFileSystemPort()
+): Promise<Result<FileUnitGraph, VisualizeError>> {
+  const entryFile = await resolveEntryFile(inputFile, fs);
+  const parsed = await loadAndParseEntry(entryFile, fs);
+  if (!parsed.ok) return parsed;
+
+  const { source, program } = parsed.data;
   const [template, styles, spec] = await Promise.all([
     discoverTemplate(entryFile, source, fs),
     discoverStyles(entryFile, source, fs),

@@ -81,19 +81,19 @@ describe('shouldApplyRule', () => {
 describe('buildTask', () => {
   it('returns null for a disabled rule (severity="off")', async () => {
     const rule = makeRule('r', 'standalone', {}, { severity: 'off' });
-    const task = await buildTask('/a.service.ts', 'service', rule);
+    const task = await buildTask({ filePath: '/a.service.ts', fileType: 'service', rule });
     expect(task).toBeNull();
   });
 
   it('returns null when the rule does not apply to the file type', async () => {
     const rule = makeRule('r', 'component');
-    const task = await buildTask('/a.service.ts', 'service', rule);
+    const task = await buildTask({ filePath: '/a.service.ts', fileType: 'service', rule });
     expect(task).toBeNull();
   });
 
   it('returns a Task when the rule applies', async () => {
     const rule = makeRule('r', 'standalone');
-    const task = await buildTask('/a.service.ts', 'service', rule);
+    const task = await buildTask({ filePath: '/a.service.ts', fileType: 'service', rule });
     expect(task).not.toBeNull();
     expect(task!.ruleName).toBe('r');
     expect(task!.filePath).toBe('/a.service.ts');
@@ -105,13 +105,13 @@ describe('buildTask', () => {
       tsAst: true,
       typeChecker: true,
     });
-    const task = await buildTask('/a.service.ts', 'service', rule);
+    const task = await buildTask({ filePath: '/a.service.ts', fileType: 'service', rule });
     expect(task!.needsTypeChecker).toBe(true);
   });
 
   it('does not set needsTypeChecker when rule does not require it', async () => {
     const rule = makeRule('r', 'standalone', { tsAst: true });
-    const task = await buildTask('/a.service.ts', 'service', rule);
+    const task = await buildTask({ filePath: '/a.service.ts', fileType: 'service', rule });
     expect(task!.needsTypeChecker).toBe(false);
   });
 
@@ -135,16 +135,16 @@ describe('buildTask', () => {
         platform: 'linux',
       },
     };
-    const task1 = await buildTask('/a.service.ts', 'service', rule, ctx1);
-    const task2 = await buildTask('/a.service.ts', 'service', rule, ctx2);
+    const task1 = await buildTask({ filePath: '/a.service.ts', fileType: 'service', rule, context: ctx1 });
+    const task2 = await buildTask({ filePath: '/a.service.ts', fileType: 'service', rule, context: ctx2 });
 
     expect(task1!.taskId).not.toBe(task2!.taskId);
   });
 
   it('produces a deterministic taskId for the same inputs', async () => {
     const rule = makeRule('r', 'standalone');
-    const t1 = await buildTask('/a.service.ts', 'service', rule);
-    const t2 = await buildTask('/a.service.ts', 'service', rule);
+    const t1 = await buildTask({ filePath: '/a.service.ts', fileType: 'service', rule });
+    const t2 = await buildTask({ filePath: '/a.service.ts', fileType: 'service', rule });
     expect(t1!.taskId).toBe(t2!.taskId);
   });
 });
@@ -155,11 +155,11 @@ describe('buildTasksForFileTaskCentric', () => {
       ['component-rule', makeRule('component-rule', 'component')],
       ['standalone-rule', makeRule('standalone-rule', 'standalone')],
     ]);
-    const tasks = await buildTasksForFileTaskCentric(
-      '/a.service.ts',
-      'service',
-      rules
-    );
+    const tasks = await buildTasksForFileTaskCentric({
+      filePath: '/a.service.ts',
+      fileType: 'service',
+      rules,
+    });
 
     expect(tasks).toHaveLength(1);
     expect(tasks[0].ruleName).toBe('standalone-rule');
@@ -169,20 +169,20 @@ describe('buildTasksForFileTaskCentric', () => {
     const rules = new Map([
       ['component-rule', makeRule('component-rule', 'component')],
     ]);
-    const tasks = await buildTasksForFileTaskCentric(
-      '/a.service.ts',
-      'service',
-      rules
-    );
+    const tasks = await buildTasksForFileTaskCentric({
+      filePath: '/a.service.ts',
+      fileType: 'service',
+      rules,
+    });
     expect(tasks).toHaveLength(0);
   });
 
   it('returns empty array for an empty rule set', async () => {
-    const tasks = await buildTasksForFileTaskCentric(
-      '/a.service.ts',
-      'service',
-      new Map()
-    );
+    const tasks = await buildTasksForFileTaskCentric({
+      filePath: '/a.service.ts',
+      fileType: 'service',
+      rules: new Map(),
+    });
     expect(tasks).toHaveLength(0);
   });
 
@@ -190,12 +190,12 @@ describe('buildTasksForFileTaskCentric', () => {
     const rule = makeRule('r', 'standalone');
     const rules = new Map([['r', rule]]);
     const context = { resourceCache: new Map(), hashCache: new Map() };
-    await buildTasksForFileTaskCentric(
-      '/a.service.ts',
-      'service',
+    await buildTasksForFileTaskCentric({
+      filePath: '/a.service.ts',
+      fileType: 'service',
       rules,
-      context
-    );
+      context,
+    });
 
     expect(context.resourceCache.has('/a.service.ts')).toBe(true);
   });

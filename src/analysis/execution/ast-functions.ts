@@ -53,18 +53,35 @@ export function spanOffset(node: AstNodeLike, key: 'start' | 'end'): number {
   return 0;
 }
 
+function appendValueNodes(value: unknown, out: AstNodeLike[]): void {
+  if (!Array.isArray(value)) {
+    if (isNode(value)) out.push(value);
+    return;
+  }
+  for (let i = 0; i < value.length; i++) {
+    const element = value[i];
+    if (isNode(element)) out.push(element);
+  }
+}
+
 export function appendChildNodes(node: AstNodeLike, out: AstNodeLike[]): void {
   for (const key in node) {
-    if (NON_CHILD_KEYS.has(key)) continue;
-    const value = node[key];
-    if (Array.isArray(value)) {
-      for (let i = 0; i < value.length; i++) {
-        const element = value[i];
-        if (isNode(element)) out.push(element);
-      }
-    } else if (isNode(value)) {
-      out.push(value);
-    }
+    if (!NON_CHILD_KEYS.has(key)) appendValueNodes(node[key], out);
+  }
+}
+
+function walkChildValue(
+  value: unknown,
+  parent: AstNodeLike,
+  visit: NodeVisitor
+): void {
+  if (!Array.isArray(value)) {
+    if (isNode(value)) walkWithParent(value, parent, visit);
+    return;
+  }
+  for (let i = 0; i < value.length; i++) {
+    const element = value[i];
+    if (isNode(element)) walkWithParent(element, parent, visit);
   }
 }
 
@@ -75,16 +92,7 @@ export function walkWithParent(
 ): void {
   visit(node, parent);
   for (const key in node) {
-    if (NON_CHILD_KEYS.has(key)) continue;
-    const value = node[key];
-    if (Array.isArray(value)) {
-      for (let i = 0; i < value.length; i++) {
-        const element = value[i];
-        if (isNode(element)) walkWithParent(element, node, visit);
-      }
-    } else if (isNode(value)) {
-      walkWithParent(value, node, visit);
-    }
+    if (!NON_CHILD_KEYS.has(key)) walkChildValue(node[key], node, visit);
   }
 }
 

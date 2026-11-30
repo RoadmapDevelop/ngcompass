@@ -23,7 +23,7 @@ export {
   filterByExtension,
   filterByPattern,
 } from './filters.js';
-export { calculateStats } from './stats.js';
+export { calculateStats, type CalculateStatsOptions } from './stats.js';
 export {
   createGitignoreFilter,
   createPassThroughFilter,

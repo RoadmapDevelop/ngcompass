@@ -1,5 +1,4 @@
 import {
-  AngularTypeIndex,
   debug,
   Locator,
   RuleContext,
@@ -18,6 +17,13 @@ import {
 const describeError = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+interface ResolvedTemplateBundle {
+  readonly template?: TemplateAst;
+  readonly templateFilePath?: string;
+  readonly templateFileContent?: string;
+  readonly templateLocator?: Locator;
+}
+
 export class RuleContextFactory {
   constructor(private readonly context: ExecutionContext) {}
 
@@ -30,56 +36,53 @@ export class RuleContextFactory {
       this.context.readFile(filePath),
       this.context.getProgram(filePath),
     ]);
-
-    const locator = new Locator(fileContent);
-
-    let typeChecker: import('typescript').TypeChecker | undefined;
-    if (this.context.getTypeChecker) {
-      typeChecker = await this.context.getTypeChecker(filePath);
-    }
-
-    let template: TemplateAst | undefined;
-    let templateFilePath: string | undefined;
-    let templateFileContent: string | undefined;
-    let templateLocator: Locator | undefined;
-    if (needsTemplate) {
-      template = await this.context.getTemplate(filePath);
-    }
-
-    const project: ProjectContext | undefined =
-      this.context.getProjectContext?.();
-    const angularTypes: AngularTypeIndex | undefined =
-      this.context.getAngularTypes?.();
+    const typeChecker = this.context.getTypeChecker
+      ? await this.context.getTypeChecker(filePath)
+      : undefined;
+    const project = this.context.getProjectContext?.();
+    const angularTypes = this.context.getAngularTypes?.();
     const sourceFile = this.context.getTsSourceFile?.(filePath);
-
-    if (needsTemplate && !template && project) {
-      templateFilePath = this.resolveExternalTemplatePath(filePath, project);
-      if (templateFilePath) {
-        template = await this.context.getTemplate(templateFilePath);
-        templateFileContent = await this.context.readFile(templateFilePath);
-        templateLocator = new Locator(templateFileContent);
-      }
-    }
-
+    const tpl = await this.resolveTemplateBundle(filePath, needsTemplate, project);
     const crossRef = project
-      ? await this.buildCrossRef(filePath, template, project)
+      ? await this.buildCrossRef(filePath, tpl.template, project)
       : undefined;
 
     return {
       filePath,
       fileContent,
       sourceFile,
-      locator,
+      locator: new Locator(fileContent),
       program,
       typeChecker,
-      template,
-      templateFilePath,
-      templateFileContent,
-      templateLocator,
+      ...tpl,
       options,
       project,
       crossRef,
       angularTypes,
+    };
+  }
+
+  private async resolveTemplateBundle(
+    filePath: string,
+    needsTemplate: boolean,
+    project: ProjectContext | undefined
+  ): Promise<ResolvedTemplateBundle> {
+    if (!needsTemplate) return {};
+    const inlineTemplate = await this.context.getTemplate(filePath);
+    if (inlineTemplate || !project) return { template: inlineTemplate };
+
+    const templateFilePath = this.resolveExternalTemplatePath(filePath, project);
+    if (!templateFilePath) return {};
+
+    const [template, templateFileContent] = await Promise.all([
+      this.context.getTemplate(templateFilePath),
+      this.context.readFile(templateFilePath),
+    ]);
+    return {
+      template,
+      templateFilePath,
+      templateFileContent,
+      templateLocator: new Locator(templateFileContent),
     };
   }
 
@@ -100,68 +103,82 @@ export class RuleContextFactory {
     loadedTemplate: TemplateAst | undefined,
     project: ProjectContext
   ): Promise<ComponentCrossRef | undefined> {
-    const isComponent = filePath.endsWith('.component.ts');
-
-    const componentPath = isComponent
+    const componentPath = filePath.endsWith('.component.ts')
       ? filePath
       : project.templateToComponent.get(filePath);
-
     if (!componentPath) return undefined;
 
     const cluster = project.componentGraph.get(componentPath);
-
     const templatePath = cluster?.templatePath;
-    const stylePaths = cluster?.stylePaths ?? [];
-    const specPath = cluster?.specPath;
+    const { publicMembers, signalMembers } =
+      await this.readComponentMembers(componentPath);
+    const effectiveTemplate = await this.loadEffectiveTemplate(
+      loadedTemplate,
+      templatePath
+    );
+    const templateReferences = effectiveTemplate
+      ? this.safeExtractTemplateReferences(effectiveTemplate)
+      : undefined;
 
-    let publicMembers: ReadonlySet<string> | undefined;
-    let signalMembers: ReadonlySet<string> | undefined;
+    return {
+      componentPath,
+      templatePath,
+      stylePaths: cluster?.stylePaths ?? [],
+      specPath: cluster?.specPath,
+      publicMembers,
+      signalMembers,
+      templateReferences,
+    };
+  }
+
+  private async readComponentMembers(componentPath: string): Promise<{
+    readonly publicMembers?: ReadonlySet<string>;
+    readonly signalMembers?: ReadonlySet<string>;
+  }> {
     try {
       const tsSourceFile = await this.getComponentSourceFile(componentPath);
-      if (tsSourceFile) {
-        publicMembers = extractPublicMembers(tsSourceFile);
-        signalMembers = extractSignalMembers(tsSourceFile);
-      }
+      if (!tsSourceFile) return {};
+      return {
+        publicMembers: extractPublicMembers(tsSourceFile),
+        signalMembers: extractSignalMembers(tsSourceFile),
+      };
     } catch (error) {
       debug(
         'engine',
         `Could not read component members for ${componentPath}: ${describeError(error)}`
       );
+      return {};
     }
+  }
 
-    let effectiveTemplate = loadedTemplate;
-    if (!effectiveTemplate && templatePath) {
-      try {
-        effectiveTemplate = await this.context.getTemplate(templatePath);
-      } catch (error) {
-        debug(
-          'engine',
-          `Could not load template ${templatePath}: ${describeError(error)}`
-        );
-      }
+  private async loadEffectiveTemplate(
+    loadedTemplate: TemplateAst | undefined,
+    templatePath: string | undefined
+  ): Promise<TemplateAst | undefined> {
+    if (loadedTemplate || !templatePath) return loadedTemplate;
+    try {
+      return await this.context.getTemplate(templatePath);
+    } catch (error) {
+      debug(
+        'engine',
+        `Could not load template ${templatePath}: ${describeError(error)}`
+      );
+      return undefined;
     }
+  }
 
-    let templateReferences: ReadonlySet<string> | undefined;
-    if (effectiveTemplate) {
-      try {
-        templateReferences = extractTemplateReferences(effectiveTemplate);
-      } catch (error) {
-        debug(
-          'engine',
-          `Could not extract template references: ${describeError(error)}`
-        );
-      }
+  private safeExtractTemplateReferences(
+    template: TemplateAst
+  ): ReadonlySet<string> | undefined {
+    try {
+      return extractTemplateReferences(template);
+    } catch (error) {
+      debug(
+        'engine',
+        `Could not extract template references: ${describeError(error)}`
+      );
+      return undefined;
     }
-
-    return {
-      componentPath,
-      templatePath,
-      stylePaths,
-      specPath,
-      publicMembers,
-      signalMembers,
-      templateReferences,
-    };
   }
 
   private async getComponentSourceFile(

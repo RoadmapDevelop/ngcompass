@@ -43,6 +43,40 @@ export function decideChunkRecovery(
   return { kind: 'retry-remaining' };
 }
 
+type AttemptOutcome<T> =
+  | { readonly succeeded: true; readonly value: T }
+  | { readonly succeeded: false; readonly error: unknown };
+
+function throwIfAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) {
+    throw signal.reason ?? new Error('Operation aborted');
+  }
+}
+
+function canRetryAttempt(
+  error: unknown,
+  attempt: number,
+  options: RetryExecutionOptions
+): boolean {
+  if (options.signal?.aborted) return false;
+  if (attempt >= Math.max(1, options.maxAttempts)) return false;
+  return options.shouldRetry ? options.shouldRetry(error, attempt) : true;
+}
+
+async function runRetryAttempt<T>(
+  operation: (attempt: number) => Promise<T>,
+  attempt: number,
+  options: RetryExecutionOptions
+): Promise<AttemptOutcome<T>> {
+  throwIfAborted(options.signal);
+  try {
+    return { succeeded: true, value: await operation(attempt) };
+  } catch (error) {
+    if (!canRetryAttempt(error, attempt, options)) throw error;
+    return { succeeded: false, error };
+  }
+}
+
 export async function executeWithRetry<T>(
   operation: (attempt: number) => Promise<T>,
   options: RetryExecutionOptions
@@ -51,19 +85,9 @@ export async function executeWithRetry<T>(
   let lastError: unknown;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    if (options.signal?.aborted) {
-      throw options.signal.reason ?? new Error('Operation aborted');
-    }
-    try {
-      return await operation(attempt);
-    } catch (error) {
-      lastError = error;
-      if (options.signal?.aborted) throw error;
-      const canRetry =
-        attempt < maxAttempts &&
-        (options.shouldRetry ? options.shouldRetry(error, attempt) : true);
-      if (!canRetry) throw error;
-    }
+    const outcome = await runRetryAttempt(operation, attempt, options);
+    if (outcome.succeeded) return outcome.value;
+    lastError = outcome.error;
   }
 
   throw lastError;

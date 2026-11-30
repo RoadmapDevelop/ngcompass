@@ -39,67 +39,7 @@ export const buildExecutionPlan = async (
   time(timerLabel);
 
   try {
-    await initHasher();
-
-    const { files, rules } = options;
-    debug(
-      'planner',
-      `Building execution plan for ${files.length} files and ${rules.size} rules`
-    );
-
-    const validationError = validateBuildInputs(files, rules);
-    if (validationError) return Err(validationError);
-
-    const context = createTaskBuilderContext(options);
-    const fileTypeCache = new Map<string, FileType>();
-    const errorCollector = new InfrastructureErrorCollector();
-
-    await warmHashCacheIfPossible(options, context);
-
-    const cachedPlan = await tryLoadPlanFromCache(
-      options,
-      context,
-      errorCollector
-    );
-
-    if (!cachedPlan) {
-      await prepareComponentGraph(options, context);
-    }
-
-    if (cachedPlan && cachedPlan.precomputedAnalysis) {
-      timeLog(
-        timerLabel,
-        'planner',
-        'Full analysis cached — returning precomputed result'
-      );
-      return Ok(cachedPlan);
-    }
-
-    const allTasks = cachedPlan
-      ? (timeLog(timerLabel, 'planner', 'Execution plan loaded from cache'),
-        cachedPlan.tasks)
-      : await buildAndPersistTasks(options, context, fileTypeCache);
-
-    const { tasks, skippedTasks, cachedResults, changedFiles, cachedFiles } =
-      await splitTasksAgainstCache(options, allTasks);
-
-    debug('planner', 'Converting tasks to file-centric plan...');
-    const plan = convertTasksToPlan(tasks, rules, fileTypeCache);
-
-    debug('planner', `Building indexes for ${tasks.length} tasks...`);
-    const indexes = buildIndexes(plan, tasks);
-
-    timeLog(timerLabel, 'planner', 'Execution plan built');
-    return Ok({
-      tasks,
-      plan,
-      indexes,
-      skippedTasks,
-      cachedResults,
-      globalHash: context.globalHash,
-      changedFiles,
-      cachedFiles,
-    });
+    return await executeBuildPlan(options, timerLabel);
   } catch (error) {
     const err = error instanceof Error ? error : new Error(String(error));
     debug('planner', `Error building plan: ${err.message}`);
@@ -109,6 +49,71 @@ export const buildExecutionPlan = async (
       })
     );
   }
+};
+
+const executeBuildPlan = async (
+  options: ExecutionPlanOptions,
+  timerLabel: string
+): Promise<Result<ExecutionPlanOutput>> => {
+  await initHasher();
+
+  const { files, rules } = options;
+  debug(
+    'planner',
+    `Building execution plan for ${files.length} files and ${rules.size} rules`
+  );
+
+  const validationError = validateBuildInputs(files, rules);
+  if (validationError) return Err(validationError);
+
+  const context = createTaskBuilderContext(options);
+  const fileTypeCache = new Map<string, FileType>();
+  const errorCollector = new InfrastructureErrorCollector();
+
+  await warmHashCacheIfPossible(options, context);
+  const cachedPlan = await tryLoadPlanFromCache(options, context, errorCollector);
+  if (cachedPlan?.precomputedAnalysis) {
+    timeLog(timerLabel, 'planner', 'Full analysis cached — returning precomputed result');
+    return Ok(cachedPlan);
+  }
+  if (!cachedPlan) await prepareComponentGraph(options, context);
+
+  const allTasks = cachedPlan
+    ? (timeLog(timerLabel, 'planner', 'Execution plan loaded from cache'), cachedPlan.tasks)
+    : await buildAndPersistTasks(options, context, fileTypeCache);
+
+  return Ok(await finalizeExecutionPlan(options, context, { allTasks, fileTypeCache, timerLabel }));
+};
+
+const finalizeExecutionPlan = async (
+  options: ExecutionPlanOptions,
+  context: TaskBuilderContext,
+  state: {
+    readonly allTasks: ReadonlyArray<Task>;
+    readonly fileTypeCache: Map<string, FileType>;
+    readonly timerLabel: string;
+  }
+): Promise<ExecutionPlanOutput> => {
+  const { tasks, skippedTasks, cachedResults, changedFiles, cachedFiles } =
+    await splitTasksAgainstCache(options, state.allTasks);
+
+  debug('planner', 'Converting tasks to file-centric plan...');
+  const plan = convertTasksToPlan(tasks, options.rules, state.fileTypeCache);
+
+  debug('planner', `Building indexes for ${tasks.length} tasks...`);
+  const indexes = buildIndexes(plan, tasks);
+
+  timeLog(state.timerLabel, 'planner', 'Execution plan built');
+  return {
+    tasks,
+    plan,
+    indexes,
+    skippedTasks,
+    cachedResults,
+    globalHash: context.globalHash,
+    changedFiles,
+    cachedFiles,
+  };
 };
 
 export const getExecutionPlanSummary = (
@@ -163,15 +168,15 @@ const buildAndPersistTasks = async (
   fileTypeCache: Map<string, FileType>
 ): Promise<ReadonlyArray<Task>> => {
   debug('planner', 'Building tasks...');
-  const allTasks = await buildAllTasks(
-    options.files,
-    options.rules,
+  const allTasks = await buildAllTasks({
+    files: options.files,
+    rules: options.rules,
     context,
     fileTypeCache,
-    options.parallelThreshold,
-    options.workerCount,
-    options.overrides
-  );
+    parallelThreshold: options.parallelThreshold,
+    workerCount: options.workerCount,
+    overrides: options.overrides,
+  });
 
   if (options.debug && context.graphStats) {
     const { hits, misses, fallbacks } = context.graphStats;

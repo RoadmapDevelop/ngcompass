@@ -32,16 +32,74 @@ export const warmHashCacheIfPossible = async (
   if (!options.cache) return;
   debug('planner', 'Warming up hash cache from metadata index...');
   const start = performance.now();
-  await warmupHashCache(
-    options.files,
-    options.cache.metas,
-    context.hashCache!,
-    context.fs
-  );
+  await warmupHashCache({
+    filePaths: options.files,
+    metaCache: options.cache.metas,
+    hashCache: context.hashCache!,
+    fs: context.fs,
+  });
   debug(
     'planner',
     `Metadata warmup took ${(performance.now() - start).toFixed(2)}ms`
   );
+};
+
+interface PlanCacheLoadContext {
+  readonly options: ExecutionPlanOptions;
+  readonly globalHash: string;
+  readonly errorCollector?: InfrastructureErrorCollector;
+}
+
+const handleCorruptedPlanEntry = async (
+  ctx: PlanCacheLoadContext,
+  deserErr: unknown
+): Promise<void> => {
+  debug(
+    'planner',
+    'Plan cache deserialization failed — deleting corrupted entry and rebuilding'
+  );
+  try {
+    await ctx.options.cache?.plans.delete?.(ctx.globalHash);
+  } catch (deleteErr) {
+    debug(
+      'planner',
+      `Could not delete corrupted plan entry: ${deleteErr instanceof Error ? deleteErr.message : String(deleteErr)}`
+    );
+  }
+  ctx.errorCollector?.record(
+    createInfrastructureError('CacheCorruption', {
+      cause: deserErr instanceof Error ? deserErr.message : String(deserErr),
+      phase: 'planner',
+      recoverable: true,
+      details: { globalHash: ctx.globalHash },
+    })
+  );
+};
+
+const deserializeCachedPlan = async (
+  cachedData: unknown,
+  ctx: PlanCacheLoadContext,
+  ioMs: number
+): Promise<ExecutionPlanOutput | null> => {
+  const tDeserStart = performance.now();
+  let output: ExecutionPlanOutput;
+  try {
+    const versioned = cachedData as { v?: number };
+    output =
+      versioned.v === PLAN_SCHEMA_VERSION
+        ? deserializePlan(cachedData as Parameters<typeof deserializePlan>[0])
+        : (cachedData as ExecutionPlanOutput);
+  } catch (deserErr) {
+    await handleCorruptedPlanEntry(ctx, deserErr);
+    return null;
+  }
+
+  if (ctx.options.debug) {
+    debug('planner', 'Plan cache HIT');
+    debug('planner', `  IO:    ${ioMs.toFixed(2)}ms`);
+    debug('planner', `  Deser: ${(performance.now() - tDeserStart).toFixed(2)}ms`);
+  }
+  return { ...output, globalHash: ctx.globalHash };
 };
 
 export const tryLoadPlanFromCache = async (
@@ -51,16 +109,14 @@ export const tryLoadPlanFromCache = async (
 ): Promise<ExecutionPlanOutput | null> => {
   if (!options.cache) return null;
 
-  const { files, rules } = options;
-  const globalHash = await calculateGlobalHash(
-    files,
-    rules,
-    context.hashCache!,
-    options.cacheKeyCtx,
-    context.fs
-  );
+  const globalHash = await calculateGlobalHash({
+    files: options.files,
+    rules: options.rules,
+    hashCache: context.hashCache!,
+    ctx: options.cacheKeyCtx,
+    fs: context.fs,
+  });
   context.globalHash = globalHash;
-
   if (options.incremental?.forceRerun) return null;
 
   const precomputedAnalysis =
@@ -74,52 +130,13 @@ export const tryLoadPlanFromCache = async (
 
   const tIOStart = performance.now();
   const cachedData = await options.cache.plans.get(globalHash);
-  const tIOEnd = performance.now();
   if (!cachedData) return null;
 
-  const tDeserStart = performance.now();
-  let output: ExecutionPlanOutput;
-  try {
-    const versioned = cachedData as { v?: number };
-    output =
-      versioned.v === PLAN_SCHEMA_VERSION
-        ? deserializePlan(cachedData as Parameters<typeof deserializePlan>[0])
-        : (cachedData as ExecutionPlanOutput);
-  } catch (deserErr) {
-    debug(
-      'planner',
-      'Plan cache deserialization failed — deleting corrupted entry and rebuilding'
-    );
-    try {
-      await options.cache.plans.delete?.(globalHash);
-    } catch (deleteErr) {
-      debug(
-        'planner',
-        `Could not delete corrupted plan entry: ${deleteErr instanceof Error ? deleteErr.message : String(deleteErr)}`
-      );
-    }
-    if (errorCollector) {
-      errorCollector.record(
-        createInfrastructureError('CacheCorruption', {
-          cause:
-            deserErr instanceof Error ? deserErr.message : String(deserErr),
-          phase: 'planner',
-          recoverable: true,
-          details: { globalHash },
-        })
-      );
-    }
-    return null;
-  }
-  const tDeserEnd = performance.now();
-
-  if (options.debug) {
-    debug('planner', 'Plan cache HIT');
-    debug('planner', `  IO:    ${(tIOEnd - tIOStart).toFixed(2)}ms`);
-    debug('planner', `  Deser: ${(tDeserEnd - tDeserStart).toFixed(2)}ms`);
-  }
-
-  return { ...output, globalHash };
+  return deserializeCachedPlan(
+    cachedData,
+    { options, globalHash, errorCollector },
+    performance.now() - tIOStart
+  );
 };
 
 export const savePlanToCacheIfEnabled = async (

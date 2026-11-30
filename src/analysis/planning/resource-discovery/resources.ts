@@ -13,35 +13,51 @@ import type { FileInput, TaskInputs } from '../models/index.js';
 
 const STYLE_EXTENSIONS = ['.css', '.scss', '.sass', '.less'] as const;
 
+export interface DiscoverResourcesInput {
+  readonly tsFilePath: string;
+  readonly needsTsAst: boolean;
+  readonly needsHtmlAst: boolean;
+  readonly needsCssAst: boolean;
+  readonly needsSpecAst: boolean;
+  readonly directoryCache?: Map<string, string[]>;
+  readonly fs?: FileSystemPort;
+}
+
+export interface ResourceLookupOptions {
+  readonly directoryCache?: Map<string, string[]>;
+  readonly fs?: FileSystemPort;
+}
+
+interface DirectoryLookup {
+  readonly dir: string;
+  readonly baseName: string;
+  readonly files: ReadonlyArray<string>;
+}
+
 export const discoverResources = async (
-  tsFilePath: string,
-  needsTsAst: boolean,
-  needsHtmlAst: boolean,
-  needsCssAst: boolean,
-  needsSpecAst: boolean,
-  directoryCache?: Map<string, string[]>,
-  fs: FileSystemPort = createMemoryFileSystemPort()
+  input: DiscoverResourcesInput
 ): Promise<TaskInputs> => {
-  const dir = path.dirname(tsFilePath);
-  const baseName = getBaseName(tsFilePath);
+  const fs = input.fs ?? createMemoryFileSystemPort();
+  const dir = path.dirname(input.tsFilePath);
+  const baseName = getBaseName(input.tsFilePath);
+  const files = await listDirectory(dir, input.directoryCache, fs);
+  const lookup: DirectoryLookup = { dir, baseName, files };
 
-  const files = await listDirectory(dir, directoryCache, fs);
+  const typescript: FileInput = buildFileInput(input.tsFilePath, input.needsTsAst);
 
-  const typescript: FileInput = buildFileInput(tsFilePath, needsTsAst);
-
-  let template = findTemplateFile(dir, baseName, files, needsHtmlAst);
+  let template = findTemplateFile(lookup, input.needsHtmlAst);
   if (!template) {
-    const extracted = await extractTemplateUrl(tsFilePath, dir, undefined, fs);
-    if (extracted) template = buildFileInput(extracted, needsHtmlAst);
+    const extracted = await extractTemplateUrl(input.tsFilePath, dir, { fs });
+    if (extracted) template = buildFileInput(extracted, input.needsHtmlAst);
   }
 
-  let styles = findStyleFiles(tsFilePath, dir, baseName, files, needsCssAst);
-  if (styles.length === 0 && isComponentFile(tsFilePath)) {
-    const extracted = await extractStyleUrls(tsFilePath, dir, undefined, fs);
-    styles = extracted.map((p) => buildFileInput(p, needsCssAst));
+  let styles = findStyleFiles(input.tsFilePath, lookup, input.needsCssAst);
+  if (styles.length === 0 && isComponentFile(input.tsFilePath)) {
+    const extracted = await extractStyleUrls(input.tsFilePath, dir, { fs });
+    styles = extracted.map((p) => buildFileInput(p, input.needsCssAst));
   }
 
-  const spec = findSpecFile(dir, baseName, files, needsSpecAst);
+  const spec = findSpecFile(lookup, input.needsSpecAst);
 
   return {
     typescript,
@@ -54,11 +70,14 @@ export const discoverResources = async (
 export const resourceExists = async (
   tsFilePath: string,
   resourceType: 'template' | 'style' | 'spec',
-  directoryCache?: Map<string, string[]>,
-  fs: FileSystemPort = createMemoryFileSystemPort()
+  options: ResourceLookupOptions = {}
 ): Promise<boolean> => {
   const baseName = getBaseName(tsFilePath);
-  const files = await listDirectory(path.dirname(tsFilePath), directoryCache, fs);
+  const files = await listDirectory(
+    path.dirname(tsFilePath),
+    options.directoryCache,
+    options.fs ?? createMemoryFileSystemPort()
+  );
 
   if (resourceType === 'template') return hasTemplateFile(baseName, files);
   if (resourceType === 'style') {
@@ -157,43 +176,37 @@ const hasSpecFile = (baseName: string, files: ReadonlyArray<string>): boolean =>
   files.includes(specFileName(baseName));
 
 const findTemplateFile = (
-  dir: string,
-  baseName: string,
-  files: ReadonlyArray<string>,
+  lookup: DirectoryLookup,
   needsAst: boolean
 ): FileInput | undefined => {
-  const name = templateFileName(baseName);
-  return files.includes(name)
-    ? buildFileInput(path.join(dir, name), needsAst)
+  const name = templateFileName(lookup.baseName);
+  return lookup.files.includes(name)
+    ? buildFileInput(path.join(lookup.dir, name), needsAst)
     : undefined;
 };
 
 const findStyleFiles = (
   tsFilePath: string,
-  dir: string,
-  baseName: string,
-  files: ReadonlyArray<string>,
+  lookup: DirectoryLookup,
   needsAst: boolean
 ): FileInput[] => {
   if (!isComponentFile(tsFilePath)) return [];
   const styles: FileInput[] = [];
   for (const ext of STYLE_EXTENSIONS) {
-    const name = styleFileName(baseName, ext);
-    if (files.includes(name)) {
-      styles.push(buildFileInput(path.join(dir, name), needsAst));
+    const name = styleFileName(lookup.baseName, ext);
+    if (lookup.files.includes(name)) {
+      styles.push(buildFileInput(path.join(lookup.dir, name), needsAst));
     }
   }
   return styles;
 };
 
 const findSpecFile = (
-  dir: string,
-  baseName: string,
-  files: ReadonlyArray<string>,
+  lookup: DirectoryLookup,
   needsAst: boolean
 ): FileInput | undefined => {
-  const name = specFileName(baseName);
-  return files.includes(name)
-    ? buildFileInput(path.join(dir, name), needsAst)
+  const name = specFileName(lookup.baseName);
+  return lookup.files.includes(name)
+    ? buildFileInput(path.join(lookup.dir, name), needsAst)
     : undefined;
 };

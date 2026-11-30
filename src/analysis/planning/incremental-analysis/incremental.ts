@@ -84,8 +84,8 @@ export const pruneStaleCache = async (
     return 0;
   }
 
-  const { now, maxAgeMs, minHits } = resolvePrunePolicy(options);
-  const staleTaskIds = collectStaleTaskIds(entries, now, maxAgeMs, minHits);
+  const policy = resolvePrunePolicy(options);
+  const staleTaskIds = collectStaleTaskIds(entries, policy);
   const prunedCount = await deleteInBatches(cache, staleTaskIds);
 
   debug('incremental', `Pruned ${prunedCount} stale entries`);
@@ -177,9 +177,13 @@ const logFilterSummary = (startTime: number, stats: CacheFilterStats): void => {
   );
 };
 
-const resolvePrunePolicy = (
-  options: CachePruneOptions
-): { now: number; maxAgeMs: number; minHits: number } => ({
+interface PrunePolicy {
+  readonly now: number;
+  readonly maxAgeMs: number;
+  readonly minHits: number;
+}
+
+const resolvePrunePolicy = (options: CachePruneOptions): PrunePolicy => ({
   now: Date.now(),
   maxAgeMs: options.maxAge ?? SEVEN_DAYS_MS,
   minHits: options.minHits ?? 1,
@@ -190,14 +194,12 @@ const collectStaleTaskIds = (
     string,
     { metadata: { taskId: string; timestamp: number; hits: number } }
   >,
-  now: number,
-  maxAgeMs: number,
-  minHits: number
+  policy: PrunePolicy
 ): string[] => {
   const stale: string[] = [];
   for (const [, entry] of entries) {
-    const ageMs = now - entry.metadata.timestamp;
-    if (ageMs > maxAgeMs || entry.metadata.hits < minHits) {
+    const ageMs = policy.now - entry.metadata.timestamp;
+    if (ageMs > policy.maxAgeMs || entry.metadata.hits < policy.minHits) {
       stale.push(entry.metadata.taskId);
     }
   }

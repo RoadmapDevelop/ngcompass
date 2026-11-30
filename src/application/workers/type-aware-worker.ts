@@ -60,12 +60,9 @@ const executeTypeAwareChunk = async (
         process.send?.({ kind: 'file-start', filePath });
         const fileStart = performance.now();
         try {
-          const fileResults = await executeBatchedTasks(
-            fileTasks,
-            context,
-            undefined,
-            ruleExecutor
-          );
+          const fileResults = await executeBatchedTasks(fileTasks, context, {
+            ruleExecutor,
+          });
           process.send?.(
             buildWorkerProgress(
               filePath,

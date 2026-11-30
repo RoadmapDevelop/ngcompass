@@ -69,18 +69,28 @@ function collectParameterProperties(
   }
 }
 
+interface MemberDescriptor {
+  readonly name: string;
+  readonly kind: BoxKind;
+}
+
+interface ClassReadContext {
+  readonly locator: Locator;
+  readonly members: MemberSpan[];
+  readonly injected: InjectedDependency[];
+}
+
 function toMemberSpan(
   node: AstNodeLike,
-  name: string,
-  kind: BoxKind,
+  descriptor: MemberDescriptor,
   locator: Locator
 ): MemberSpan {
   const start = spanOffset(node, 'start');
   const end = spanOffset(node, 'end');
   const at = locator.location(start);
   return {
-    name,
-    kind,
+    name: descriptor.name,
+    kind: descriptor.kind,
     line: at.line,
     column: at.column,
     endLine: locator.location(end).line,
@@ -89,46 +99,33 @@ function toMemberSpan(
   };
 }
 
-function readMethod(
-  node: AstNodeLike,
-  locator: Locator,
-  members: MemberSpan[],
-  injected: InjectedDependency[]
-): void {
+function readMethod(node: AstNodeLike, ctx: ClassReadContext): void {
   const rawKind = typeof node.kind === 'string' ? node.kind : 'method';
   const kind = METHOD_KINDS.get(rawKind) ?? 'method';
-  members.push(toMemberSpan(node, keyName(node.key), kind, locator));
-  if (kind === 'constructor') collectParameterProperties(node, injected);
+  ctx.members.push(
+    toMemberSpan(node, { name: keyName(node.key), kind }, ctx.locator)
+  );
+  if (kind === 'constructor') collectParameterProperties(node, ctx.injected);
 }
 
-function readProperty(
-  node: AstNodeLike,
-  locator: Locator,
-  members: MemberSpan[],
-  injected: InjectedDependency[]
-): void {
+function readProperty(node: AstNodeLike, ctx: ClassReadContext): void {
   const name = keyName(node.key);
   const injectedType = injectCallTypeName(node.value);
   const kind: BoxKind = injectedType ? 'injected' : 'field';
-  members.push(toMemberSpan(node, name, kind, locator));
-  if (injectedType) injected.push({ propertyName: name, typeName: injectedType });
+  ctx.members.push(toMemberSpan(node, { name, kind }, ctx.locator));
+  if (injectedType) ctx.injected.push({ propertyName: name, typeName: injectedType });
 }
 
-function readClassBody(
-  classNode: AstNodeLike,
-  locator: Locator,
-  members: MemberSpan[],
-  injected: InjectedDependency[]
-): void {
+function readClassBody(classNode: AstNodeLike, ctx: ClassReadContext): void {
   const body = classNode.body;
   if (!isNode(body) || !Array.isArray(body.body)) return;
 
   for (const element of body.body) {
     if (!isNode(element)) continue;
     if (element.type === 'MethodDefinition') {
-      readMethod(element, locator, members, injected);
+      readMethod(element, ctx);
     } else if (element.type === 'PropertyDefinition') {
-      readProperty(element, locator, members, injected);
+      readProperty(element, ctx);
     }
   }
 }
@@ -169,7 +166,9 @@ function collectTopLevelFunctions(
       ? declaration.id.name
       : '';
     if (!name) continue;
-    members.push(toMemberSpan(declaration, name, 'function', locator));
+    members.push(
+      toMemberSpan(declaration, { name, kind: 'function' }, locator)
+    );
   }
 }
 
@@ -181,7 +180,7 @@ export function readEntryClass(
   const injected: InjectedDependency[] = [];
   const classNode = findEntryClass(program);
 
-  if (classNode) readClassBody(classNode, locator, members, injected);
+  if (classNode) readClassBody(classNode, { locator, members, injected });
   collectTopLevelFunctions(program, locator, members);
 
   const className =
@@ -198,9 +197,8 @@ export function ownerOfOffset(
 ): MemberSpan | undefined {
   let innermost: MemberSpan | undefined;
   for (const member of members) {
-    if (member.start <= offset && offset < member.end) {
-      if (!innermost || member.start > innermost.start) innermost = member;
-    }
+    if (offset < member.start || offset >= member.end) continue;
+    if (!innermost || member.start > innermost.start) innermost = member;
   }
   return innermost;
 }
@@ -211,9 +209,8 @@ export function ownerOfLine(
 ): MemberSpan | undefined {
   let innermost: MemberSpan | undefined;
   for (const member of members) {
-    if (member.line <= line && line <= member.endLine) {
-      if (!innermost || member.line > innermost.line) innermost = member;
-    }
+    if (line < member.line || line > member.endLine) continue;
+    if (!innermost || member.line > innermost.line) innermost = member;
   }
   return innermost;
 }

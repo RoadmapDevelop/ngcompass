@@ -1,7 +1,7 @@
 # Epic 3 — Analysis Engine (`analysis`)
 
 - **Phase:** Phase 3
-- **Status:** Open
+- **Status:** Done
 - **Estimated Effort:** 4–6 dev-days
 - **Parent Initiative:** [NgCompass Function Anatomy Initiative](../README.md)
 - **Standards:** [docs/guides/anatomy-of-a-good-function.md](../../../guides/anatomy-of-a-good-function.md) · [GUIDELINES.md](../../../../GUIDELINES.md)
@@ -22,15 +22,15 @@ Zero legacy debt entries remain in `tests/architecture/function-anatomy-exceptio
 
 | Ticket | Title | Size | Priority | Dependencies | Status |
 | --- | --- | :---: | :---: | --- | :---: |
-| [`FNA-07`](./FNA-07-execution-engine-and-definition-executor.md) | Refactor `src/analysis/execution/` and `src/analysis/analysis/` | `L` | P0 | `FNA-04`, `FNA-05` | Open |
-| [`FNA-08`](./FNA-08-execution-strategies-and-child-runners.md) | Refactor `src/analysis/strategies/` | `M` | P1 | `FNA-07` | Open |
-| [`FNA-09`](./FNA-09-artifact-stores-and-planning.md) | Refactor `src/analysis/artifacts/`, `planning/`, and `context/` | `M` | P1 | `FNA-06` | Open |
-| [`FNA-10`](./FNA-10-coordinator-policies-and-aggregation.md) | Refactor `src/analysis/coordinator/`, `policies/`, `aggregation/`, and `workspace/` | `M` | P1 | `FNA-07`, `FNA-09` | Open |
-| [`FNA-11`](./FNA-11-complexity-callgraph-and-project-analyzers.md) | Refactor `src/analysis/complexity/`, `callgraph/`, `project-graph/`, and `visualize/` | `M` | P1 | `FNA-02` | Open |
+| [`FNA-07`](./FNA-07-execution-engine-and-definition-executor.md) | Refactor `src/analysis/execution/` and `src/analysis/analysis/` | `L` | P0 | `FNA-04`, `FNA-05` | Done |
+| [`FNA-08`](./FNA-08-execution-strategies-and-child-runners.md) | Refactor `src/analysis/strategies/` | `M` | P1 | `FNA-07` | Done |
+| [`FNA-09`](./FNA-09-artifact-stores-and-planning.md) | Refactor `src/analysis/artifacts/`, `planning/`, and `context/` | `M` | P1 | `FNA-06` | Done |
+| [`FNA-10`](./FNA-10-coordinator-policies-and-aggregation.md) | Refactor `src/analysis/coordinator/`, `policies/`, `aggregation/`, and `workspace/` | `M` | P1 | `FNA-07`, `FNA-09` | Done |
+| [`FNA-11`](./FNA-11-complexity-callgraph-and-project-analyzers.md) | Refactor `src/analysis/complexity/`, `callgraph/`, `project-graph/`, and `visualize/` | `M` | P1 | `FNA-02` | Done |
 
 ## Epic Verification Checklist
 
-- [ ] All 5 child tickets merged and passing `pnpm build`, `pnpm typecheck`, and `pnpm test`.
-- [ ] All `src/analysis/` entries removed from legacy manifest.
-- [ ] Golden diagnostic parity and cold/warm/type-aware benchmark parity verified.
-- [ ] Epic Exit Criterion verified.
+- [x] All 5 child tickets merged and passing `pnpm build`, `pnpm typecheck`, and `pnpm test`.
+- [x] All `src/analysis/` entries removed from legacy manifest.
+- [x] Golden diagnostic parity and cold/warm/type-aware benchmark parity verified.
+- [x] Epic Exit Criterion verified.

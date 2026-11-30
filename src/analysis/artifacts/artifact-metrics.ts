@@ -67,92 +67,131 @@ function getOrCreateBucket(
   return bucket;
 }
 
+function addMaterializationDuration(
+  bucket: MutableCapabilityMetrics,
+  durationMs: number
+): void {
+  bucket.totalMaterializationMs += durationMs;
+  if (durationMs > bucket.maxMaterializationMs) {
+    bucket.maxMaterializationMs = durationMs;
+  }
+}
+
+function freezeCapabilityMetrics(
+  capabilityId: string,
+  m: MutableCapabilityMetrics
+): CapabilityArtifactMetrics {
+  return Object.freeze({
+    capabilityId,
+    hits: m.hits,
+    memoryHits: m.memoryHits,
+    diskHits: m.diskHits,
+    misses: m.misses,
+    coalescedWaits: m.coalescedWaits,
+    corruptions: m.corruptions,
+    totalMaterializationMs: m.totalMaterializationMs,
+    maxMaterializationMs: m.maxMaterializationMs,
+  });
+}
+
+function buildMetricsSnapshot(
+  byCapability: ReadonlyMap<string, MutableCapabilityMetrics>
+): ArtifactMetricsSnapshot {
+  let totalHits = 0;
+  let totalMemoryHits = 0;
+  let totalDiskHits = 0;
+  let totalMisses = 0;
+  let totalCoalescedWaits = 0;
+  let totalCorruptions = 0;
+  let totalMaterializationMs = 0;
+  const entries: Record<string, CapabilityArtifactMetrics> = {};
+
+  for (const [capabilityId, m] of byCapability.entries()) {
+    totalHits += m.hits;
+    totalMemoryHits += m.memoryHits;
+    totalDiskHits += m.diskHits;
+    totalMisses += m.misses;
+    totalCoalescedWaits += m.coalescedWaits;
+    totalCorruptions += m.corruptions;
+    totalMaterializationMs += m.totalMaterializationMs;
+    entries[capabilityId] = freezeCapabilityMetrics(capabilityId, m);
+  }
+
+  return Object.freeze({
+    totalHits,
+    totalMemoryHits,
+    totalDiskHits,
+    totalMisses,
+    totalCoalescedWaits,
+    totalCorruptions,
+    totalMaterializationMs,
+    byCapability: Object.freeze(entries),
+  });
+}
+
+function recordMemoryHit(
+  byCapability: Map<string, MutableCapabilityMetrics>,
+  capabilityId: string
+): void {
+  const m = getOrCreateBucket(byCapability, capabilityId);
+  m.hits++;
+  m.memoryHits++;
+}
+
+function recordDiskHit(
+  byCapability: Map<string, MutableCapabilityMetrics>,
+  capabilityId: string,
+  durationMs: number
+): void {
+  const m = getOrCreateBucket(byCapability, capabilityId);
+  m.hits++;
+  m.diskHits++;
+  addMaterializationDuration(m, durationMs);
+}
+
+function recordCoalescedWait(
+  byCapability: Map<string, MutableCapabilityMetrics>,
+  capabilityId: string
+): void {
+  const m = getOrCreateBucket(byCapability, capabilityId);
+  m.hits++;
+  m.coalescedWaits++;
+}
+
+function recordMiss(
+  byCapability: Map<string, MutableCapabilityMetrics>,
+  capabilityId: string,
+  durationMs: number
+): void {
+  const m = getOrCreateBucket(byCapability, capabilityId);
+  m.misses++;
+  addMaterializationDuration(m, durationMs);
+}
+
+function emitMetricsDebugSummary(
+  byCapability: ReadonlyMap<string, MutableCapabilityMetrics>,
+  label: string
+): void {
+  for (const line of formatArtifactMetricsSummary(buildMetricsSnapshot(byCapability), label)) {
+    debug('engine', line);
+  }
+}
+
 export function createArtifactMetricsCollector(): ArtifactMetricsCollector {
   const byCapability = new Map<string, MutableCapabilityMetrics>();
 
-  const snapshot = (): ArtifactMetricsSnapshot => {
-    let totalHits = 0;
-    let totalMemoryHits = 0;
-    let totalDiskHits = 0;
-    let totalMisses = 0;
-    let totalCoalescedWaits = 0;
-    let totalCorruptions = 0;
-    let totalMaterializationMs = 0;
-    const entries: Record<string, CapabilityArtifactMetrics> = {};
-
-    for (const [capabilityId, m] of byCapability.entries()) {
-      totalHits += m.hits;
-      totalMemoryHits += m.memoryHits;
-      totalDiskHits += m.diskHits;
-      totalMisses += m.misses;
-      totalCoalescedWaits += m.coalescedWaits;
-      totalCorruptions += m.corruptions;
-      totalMaterializationMs += m.totalMaterializationMs;
-      entries[capabilityId] = Object.freeze({
-        capabilityId,
-        hits: m.hits,
-        memoryHits: m.memoryHits,
-        diskHits: m.diskHits,
-        misses: m.misses,
-        coalescedWaits: m.coalescedWaits,
-        corruptions: m.corruptions,
-        totalMaterializationMs: m.totalMaterializationMs,
-        maxMaterializationMs: m.maxMaterializationMs,
-      });
-    }
-
-    return Object.freeze({
-      totalHits,
-      totalMemoryHits,
-      totalDiskHits,
-      totalMisses,
-      totalCoalescedWaits,
-      totalCorruptions,
-      totalMaterializationMs,
-      byCapability: Object.freeze(entries),
-    });
-  };
-
   return {
-    recordMemoryHit(capabilityId: string): void {
-      const m = getOrCreateBucket(byCapability, capabilityId);
-      m.hits++;
-      m.memoryHits++;
+    recordMemoryHit: (capabilityId) => recordMemoryHit(byCapability, capabilityId),
+    recordDiskHit: (capabilityId, durationMs = 0) =>
+      recordDiskHit(byCapability, capabilityId, durationMs),
+    recordCoalescedWait: (capabilityId) => recordCoalescedWait(byCapability, capabilityId),
+    recordMiss: (capabilityId, durationMs) => recordMiss(byCapability, capabilityId, durationMs),
+    recordCorruption: (capabilityId) => {
+      getOrCreateBucket(byCapability, capabilityId).corruptions++;
     },
-    recordDiskHit(capabilityId: string, durationMs = 0): void {
-      const m = getOrCreateBucket(byCapability, capabilityId);
-      m.hits++;
-      m.diskHits++;
-      m.totalMaterializationMs += durationMs;
-      if (durationMs > m.maxMaterializationMs) {
-        m.maxMaterializationMs = durationMs;
-      }
-    },
-    recordCoalescedWait(capabilityId: string): void {
-      const m = getOrCreateBucket(byCapability, capabilityId);
-      m.hits++;
-      m.coalescedWaits++;
-    },
-    recordMiss(capabilityId: string, durationMs: number): void {
-      const m = getOrCreateBucket(byCapability, capabilityId);
-      m.misses++;
-      m.totalMaterializationMs += durationMs;
-      if (durationMs > m.maxMaterializationMs) {
-        m.maxMaterializationMs = durationMs;
-      }
-    },
-    recordCorruption(capabilityId: string): void {
-      const m = getOrCreateBucket(byCapability, capabilityId);
-      m.corruptions++;
-    },
-    snapshot,
-    emitDebugSummary(label = 'artifact-store'): void {
-      for (const line of formatArtifactMetricsSummary(snapshot(), label)) {
-        debug('engine', line);
-      }
-    },
-    reset(): void {
-      byCapability.clear();
-    },
+    snapshot: () => buildMetricsSnapshot(byCapability),
+    emitDebugSummary: (label = 'artifact-store') =>
+      emitMetricsDebugSummary(byCapability, label),
+    reset: () => byCapability.clear(),
   };
 }

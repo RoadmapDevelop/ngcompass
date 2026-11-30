@@ -35,6 +35,39 @@ export interface LocalBatchExecutionOptions {
   readonly onFileProgress?: (event: AnalysisFileProgress) => void;
 }
 
+async function executeSingleFileBatch(
+  fileTasks: ReadonlyArray<Task>,
+  options: LocalBatchExecutionOptions,
+  isolation: ReturnType<typeof createFailureIsolationPolicy>
+): Promise<RuleResult[]> {
+  const { context, typeAware = false, errorCollector, ruleExecutor, signal, onDelta, onFileProgress } = options;
+  if (signal?.aborted) throw signal.reason ?? new Error('Analysis aborted');
+
+  const filePath = fileTasks[0]?.filePath;
+  const fileStart = performance.now();
+  try {
+    const batchResults = await executeBatchedTasks(fileTasks, context, { errorCollector, ruleExecutor });
+    context.evict(filePath);
+    onDelta?.(fileTasks.length);
+    if (filePath) {
+      onFileProgress?.(
+        buildFileProgress({ filePath, taskCount: fileTasks.length, results: batchResults, duration: performance.now() - fileStart, typeAware })
+      );
+    }
+    return batchResults;
+  } catch (e) {
+    context.evict(filePath);
+    onDelta?.(fileTasks.length);
+    if (filePath) {
+      onFileProgress?.(
+        buildFileProgress({ filePath, taskCount: fileTasks.length, results: [], duration: performance.now() - fileStart, typeAware })
+      );
+    }
+    isolation.recordBatchFailure(filePath, e);
+    return [];
+  }
+}
+
 /**
  * Executes file-grouped task batches in-process against a supplied AnalysisContext,
  * preserving single-pass AST sharing per file and deterministic eviction/cleanup.
@@ -42,79 +75,17 @@ export interface LocalBatchExecutionOptions {
 export async function executeLocalFileBatches(
   options: LocalBatchExecutionOptions
 ): Promise<RuleResult[]> {
-  const {
-    tasks,
-    context,
-    concurrency,
-    typeAware = false,
-    errorCollector,
-    ruleExecutor,
-    signal,
-    onDelta,
-    onFileProgress,
-  } = options;
+  const tasksByFile = groupTasksByFile(options.tasks);
+  debug('engine', `Grouped ${options.tasks.length} tasks into ${tasksByFile.size} file batches`);
 
-  const tasksByFile = groupTasksByFile(tasks);
-  debug(
-    'engine',
-    `Grouped ${tasks.length} tasks into ${tasksByFile.size} file batches`
-  );
-
-  const isolation = createFailureIsolationPolicy({ errorCollector });
-  const limit = pLimit(Math.max(1, concurrency));
+  const isolation = createFailureIsolationPolicy({ errorCollector: options.errorCollector });
+  const limit = pLimit(Math.max(1, options.concurrency));
   const results = await Promise.all(
     Array.from(tasksByFile.values()).map((fileTasks) =>
-      limit(async () => {
-        if (signal?.aborted) {
-          throw signal.reason ?? new Error('Analysis aborted');
-        }
-        const filePath = fileTasks[0]?.filePath;
-        const fileStart = performance.now();
-        try {
-          const batchResults = await executeBatchedTasks(
-            fileTasks,
-            context,
-            errorCollector,
-            ruleExecutor
-          );
-          context.evict(filePath);
-          onDelta?.(fileTasks.length);
-          if (filePath) {
-            onFileProgress?.(
-              buildFileProgress(
-                filePath,
-                fileTasks.length,
-                batchResults,
-                performance.now() - fileStart,
-                typeAware
-              )
-            );
-          }
-          return batchResults;
-        } catch (e) {
-          context.evict(filePath);
-          onDelta?.(fileTasks.length);
-          if (filePath) {
-            onFileProgress?.(
-              buildFileProgress(
-                filePath,
-                fileTasks.length,
-                [],
-                performance.now() - fileStart,
-                typeAware
-              )
-            );
-          }
-          isolation.recordBatchFailure(filePath, e);
-          return [];
-        }
-      })
+      limit(() => executeSingleFileBatch(fileTasks, options, isolation))
     )
   );
-
-  return results
-    .flat()
-    .filter((r: RuleResult | null): r is RuleResult => r !== null);
+  return results.flat().filter((r: RuleResult | null): r is RuleResult => r !== null);
 }
 
 /**
@@ -136,16 +107,7 @@ export class InProcessSyntaxStrategy implements ExecutionStrategy {
   ): Promise<ExecutionStrategyResult> {
     const start = performance.now();
     strategyContext.session.throwIfAborted();
-
-    if (slice.tasks.length === 0) {
-      return {
-        strategyId: this.id,
-        capabilityClass: slice.capabilityClass,
-        results: [],
-        parseErrors: [],
-        durationMs: performance.now() - start,
-      };
-    }
+    if (slice.tasks.length === 0) return this.buildResult(slice, [], start);
 
     const concurrency = Math.max(1, strategyContext.effectiveMaxWorkers);
     debug(
@@ -169,17 +131,24 @@ export class InProcessSyntaxStrategy implements ExecutionStrategy {
         onDelta: strategyContext.notifyProgress,
         onFileProgress: strategyContext.onFileProgress,
       });
-
-      return {
-        strategyId: this.id,
-        capabilityClass: slice.capabilityClass,
-        results,
-        parseErrors: [],
-        durationMs: performance.now() - start,
-      };
+      return this.buildResult(slice, results, start);
     } finally {
       analysisContext.dispose();
     }
+  }
+
+  private buildResult(
+    slice: ExecutionPlanSlice,
+    results: ReadonlyArray<RuleResult>,
+    start: number
+  ): ExecutionStrategyResult {
+    return {
+      strategyId: this.id,
+      capabilityClass: slice.capabilityClass,
+      results,
+      parseErrors: [],
+      durationMs: performance.now() - start,
+    };
   }
 }
 

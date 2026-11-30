@@ -294,12 +294,9 @@ describe('ARC-15 Concurrent Dual-Analysis Isolation & Session Lifecycle', () => 
       const counts: number[] = [];
       for (let i = 0; i < 5; i++) {
         const context = createAnalysisContext(tempDir, defaultNodeFileSystemPort);
-        const results = await executeBatchedTasks(
-          [task],
-          context,
-          undefined,
-          ruleExecutor
-        );
+        const results = await executeBatchedTasks([task], context, {
+          ruleExecutor,
+        });
         const failures = results.flatMap((r) => r.failures);
         expect(failures.length).toBeGreaterThan(0);
         expect(failures.every((f) => f.ruleName === 'no-ngzone-testing')).toBe(

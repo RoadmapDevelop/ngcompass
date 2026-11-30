@@ -63,62 +63,69 @@ function logSinglePassPerformance(performance: PerformanceReport): void {
   }
 }
 
+interface PartitionedRules {
+  readonly definitions: RuleDefinition<unknown, unknown>[];
+  readonly legacyHandlers: RuleHandler<unknown>[];
+}
+
+function partitionRegisteredRules(
+  registry: RuleDefinitionLookup,
+  ruleNames: ReadonlyArray<string>
+): PartitionedRules {
+  const definitions: RuleDefinition<unknown, unknown>[] = [];
+  const legacyHandlers: RuleHandler<unknown>[] = [];
+  for (const name of ruleNames) {
+    const definition = registry.getDefinition(name);
+    if (definition) {
+      definitions.push(definition);
+      continue;
+    }
+    const handler = registry.get?.(name);
+    if (isRuleHandler(handler)) legacyHandlers.push(handler);
+  }
+  return { definitions, legacyHandlers };
+}
+
+function executePartitionedRules(
+  registry: RuleDefinitionLookup,
+  ruleNames: ReadonlyArray<string>,
+  context: RuleContext
+): ReadonlyArray<RuleResult> {
+  const { definitions, legacyHandlers } = partitionRegisteredRules(
+    registry,
+    ruleNames
+  );
+  if (definitions.length === 0 && legacyHandlers.length === 0) return [];
+
+  debug(
+    'engine',
+    `Executing ${definitions.length + legacyHandlers.length} rules in single pass on ${context.filePath}`
+  );
+  const resultsByName = new Map<string, RuleResult>();
+
+  if (definitions.length > 0) {
+    const nativeOut = runSinglePassDefinitions(definitions, context);
+    logSinglePassPerformance(nativeOut.performance);
+    for (const res of nativeOut.results) resultsByName.set(res.ruleName, res);
+  }
+  if (legacyHandlers.length > 0) {
+    const legacyOut = runSinglePassAnalysis(legacyHandlers, context);
+    logSinglePassPerformance(legacyOut.performance);
+    for (const res of legacyOut.results) resultsByName.set(res.ruleName, res);
+  }
+
+  return ruleNames
+    .map((name) => resultsByName.get(name))
+    .filter((res): res is RuleResult => res !== undefined);
+}
+
 export function createRuleExecutionAdapter<
   TLookup extends RuleDefinitionLookup,
 >(registry: TLookup): RuleExecutionAdapter<TLookup> {
   return {
     registry,
-    isRegisteredRule(ruleName: string): boolean {
-      return registry.has(ruleName);
-    },
-    executeBatchedRules(
-      ruleNames: ReadonlyArray<string>,
-      context: RuleContext
-    ): ReadonlyArray<RuleResult> {
-      const definitions: RuleDefinition<unknown, unknown>[] = [];
-      const legacyHandlers: RuleHandler<unknown>[] = [];
-
-      for (const name of ruleNames) {
-        const definition = registry.getDefinition(name);
-        if (definition) {
-          definitions.push(definition);
-          continue;
-        }
-        const handler = registry.get?.(name);
-        if (isRuleHandler(handler)) legacyHandlers.push(handler);
-      }
-
-      if (definitions.length === 0 && legacyHandlers.length === 0) return [];
-
-      debug(
-        'engine',
-        `Executing ${definitions.length + legacyHandlers.length} rules in single pass on ${context.filePath}`
-      );
-
-      const resultsByName = new Map<string, RuleResult>();
-
-      if (definitions.length > 0) {
-        const nativeOut = runSinglePassDefinitions(definitions, context);
-        logSinglePassPerformance(nativeOut.performance);
-        for (const result of nativeOut.results) {
-          resultsByName.set(result.ruleName, result);
-        }
-      }
-
-      if (legacyHandlers.length > 0) {
-        const legacyOut = runSinglePassAnalysis(legacyHandlers, context);
-        logSinglePassPerformance(legacyOut.performance);
-        for (const result of legacyOut.results) {
-          resultsByName.set(result.ruleName, result);
-        }
-      }
-
-      const ordered: RuleResult[] = [];
-      for (const name of ruleNames) {
-        const res = resultsByName.get(name);
-        if (res) ordered.push(res);
-      }
-      return ordered;
-    },
+    isRegisteredRule: (ruleName: string): boolean => registry.has(ruleName),
+    executeBatchedRules: (ruleNames, context) =>
+      executePartitionedRules(registry, ruleNames, context),
   };
 }

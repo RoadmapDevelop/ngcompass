@@ -26,27 +26,32 @@ export const applyGitignoreFilter = (
   filter: GitignoreFilter
 ): ReadonlyArray<string> => files.filter((file) => filter(file, rootDir));
 
+const applyOptionalGitignore = async (
+  files: ReadonlyArray<string>,
+  options: NormalizedOptions,
+  fs: FileSystemPort
+): Promise<Result<ReadonlyArray<string>>> => {
+  if (!options.respectGitignore) return Ok(files);
+  const filterResult = await loadAllGitignoreFilters(options.rootDir, files, fs);
+  if (!filterResult.ok) return filterResult;
+  return Ok(applyGitignoreFilter(files, options.rootDir, filterResult.data));
+};
+
 export const applyFilters = async (
   rawFiles: RawFileList,
   options: NormalizedOptions,
   fs: FileSystemPort = createMemoryFileSystemPort()
 ): Promise<Result<FilteredFileList>> => {
   try {
-    let files = rawFiles.files;
-    const startCount = files.length;
+    const startCount = rawFiles.files.length;
+    const gitignoreResult = await applyOptionalGitignore(
+      rawFiles.files,
+      options,
+      fs
+    );
+    if (!gitignoreResult.ok) return gitignoreResult;
 
-    if (options.respectGitignore) {
-      const filterResult = await loadAllGitignoreFilters(
-        options.rootDir,
-        files,
-        fs
-      );
-      if (!filterResult.ok) return filterResult;
-      files = applyGitignoreFilter(files, options.rootDir, filterResult.data);
-    }
-
-    files = deduplicateFiles(files);
-
+    const files = deduplicateFiles(gitignoreResult.data);
     return Ok({ files, filtered: startCount - files.length });
   } catch (error) {
     return Err(new Error(`Filtering failed: ${describeError(error)}`));

@@ -23,6 +23,18 @@ export interface ArtifactMaterializer {
   getComputeCounts(): Readonly<Record<string, number>>;
 }
 
+function collectComputeCounts(
+  store: AnalysisArtifactStore
+): Readonly<Record<string, number>> {
+  const counts: Record<string, number> = {};
+  for (const [capabilityId, entry] of Object.entries(
+    store.getMetrics().byCapability
+  )) {
+    if (entry.misses > 0) counts[capabilityId] = entry.misses;
+  }
+  return counts;
+}
+
 /**
  * Creates a session-scoped ArtifactMaterializer backed by AnalysisArtifactStore.
  */
@@ -33,13 +45,7 @@ export function createArtifactMaterializer(params: {
   readonly providers: readonly ArtifactProvider<unknown>[];
   readonly session?: AnalysisSession;
 }): ArtifactMaterializer {
-  const store = createAnalysisArtifactStore({
-    workspaceRoot: params.workspaceRoot,
-    projectId: params.projectId,
-    cacheNamespace: params.cacheNamespace,
-    providers: params.providers,
-    session: params.session,
-  });
+  const store = createAnalysisArtifactStore(params);
 
   return {
     store,
@@ -56,15 +62,7 @@ export function createArtifactMaterializer(params: {
       );
       return new Map<string, unknown>(entries);
     },
-    getComputeCounts(): Readonly<Record<string, number>> {
-      const metrics = store.getMetrics().byCapability;
-      const counts: Record<string, number> = {};
-      for (const [capabilityId, entry] of Object.entries(metrics)) {
-        if (entry.misses > 0) {
-          counts[capabilityId] = entry.misses;
-        }
-      }
-      return counts;
-    },
+    getComputeCounts: (): Readonly<Record<string, number>> =>
+      collectComputeCounts(store),
   };
 }

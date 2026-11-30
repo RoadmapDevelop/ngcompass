@@ -1,24 +1,22 @@
 import os from 'node:os';
-
 import {
   type AnalysisResult,
-  createInfrastructureError,
   createMemoryFileSystemPort,
   debug,
   Ok,
   type Result,
   type RuleResult,
-  type WorkerMessageResult,
-  type WorkerTaskError,
 } from '../../core/index.js';
 import type { Task } from '../planning/index.js';
-
 import { createAnalysisContext } from '../../languages/index.js';
 import { calculateStats } from '../analysis/analysis-stats.js';
-import { isWorkerFileProgress } from '../analysis/progress.js';
 import { MIN_WORKER_COUNT, WORKER_TIMEOUT_MS } from '../constants.js';
 import type { AnalysisFileProgress, RuleExecutor } from '../models/index.js';
 import { executeLocalFileBatches } from '../strategies/in-process-syntax-strategy.js';
+import {
+  attachChunkWorkerListeners,
+  type RunChunkParams,
+} from './worker-chunk-runner.js';
 import {
   distributeTasks,
   type WorkerFactory,
@@ -71,7 +69,14 @@ export class WorkerPool {
     try {
       const chunkResults = await Promise.all(
         chunks.map((chunk) =>
-          this.runChunk(factory, rootDir, chunk, markWorkerComplete, signal, onFileProgress)
+          this.runChunk({
+            factory,
+            rootDir,
+            chunk,
+            markWorkerComplete,
+            signal,
+            onFileProgress,
+          })
         )
       );
       return chunkResults.flat();
@@ -99,88 +104,19 @@ export class WorkerPool {
       new Worker(workerPath, { workerData }) as unknown as WorkerLike;
   }
 
-  private runChunk(
-    factory: WorkerFactory,
-    rootDir: string,
-    chunk: Task[],
-    markWorkerComplete: () => void,
-    signal?: AbortSignal,
-    onFileProgress?: (event: AnalysisFileProgress) => void
-  ): Promise<RuleResult[]> {
+  private runChunk(params: RunChunkParams): Promise<RuleResult[]> {
     return new Promise<RuleResult[]>((resolve, reject) => {
-      let settled = false;
-      const worker = factory(this.workerPath, { rootDir, tasks: chunk });
+      const worker = params.factory(this.workerPath, {
+        rootDir: params.rootDir,
+        tasks: params.chunk,
+      });
       this.activeWorkers.add(worker);
-
-      const cleanup = (): void => {
-        clearTimeout(timeoutId);
-        signal?.removeEventListener('abort', onAbort);
-        worker.removeAllListeners();
-        this.activeWorkers.delete(worker);
-      };
-
-      const fail = (error: Error, terminateWorker: boolean): void => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        markWorkerComplete();
-        if (terminateWorker) void worker.terminate();
-        reject(error);
-      };
-
-      const onAbort = (): void => {
-        const reason = signal?.reason;
-        const err =
-          reason instanceof Error
-            ? reason
-            : new Error(reason ? String(reason) : 'Worker execution aborted');
-        fail(err, true);
-      };
-
-      if (signal?.aborted) {
-        onAbort();
-        return;
-      }
-      signal?.addEventListener('abort', onAbort, { once: true });
-
-      const timeoutId = setTimeout(() => {
-        fail(
-          new Error(`Worker timed out after ${this.timeoutMs / 1000}s`),
-          true
-        );
-      }, this.timeoutMs);
-
-      worker.on('message', (msg: WorkerMessageResult) => {
-        if (isWorkerFileProgress(msg)) {
-          onFileProgress?.(msg);
-          return;
-        }
-        if (settled) return;
-        settled = true;
-        cleanup();
-        if (msg.errors && msg.errors.length > 0) {
-          msg.errors.forEach((e: WorkerTaskError) => {
-            debug('workers', `Worker failed task ${e.task.taskId}: ${e.error}`);
-          });
-        }
-        markWorkerComplete();
-        resolve(msg.results);
-      });
-
-      worker.on('error', (err) => {
-        fail(err instanceof Error ? err : new Error(String(err)), false);
-      });
-
-      worker.on('exit', (code) => {
-        if (settled || code === 0) return;
-        const infraErr = createInfrastructureError('WorkerCrash', {
-          cause: `Worker exited with code ${code}`,
-          phase: 'engine',
-          recoverable: true,
-          details: { exitCode: code },
-        });
-        debug('workers', `Worker crashed: ${infraErr.cause}`);
-        fail(new Error(infraErr.cause), false);
+      attachChunkWorkerListeners(worker, {
+        activeWorkers: this.activeWorkers,
+        timeoutMs: this.timeoutMs,
+        params,
+        resolve,
+        reject,
       });
     });
   }
@@ -190,67 +126,110 @@ export function createWorkerPool(options: WorkerPoolOptions): WorkerPool {
   return new WorkerPool(options);
 }
 
-export async function runAnalysisParallel(
-  tasks: ReadonlyArray<Task>,
-  rootDir: string,
-  startTime: number,
-  maxWorkers?: number,
-  concurrency?: number,
-  onFileProgress?: (event: AnalysisFileProgress) => void,
-  injectedWorkerPath?: string,
-  ruleExecutor?: RuleExecutor,
-  signal?: AbortSignal
-): Promise<Result<AnalysisResult>> {
-  const workerCount =
-    maxWorkers ?? Math.max(MIN_WORKER_COUNT, os.cpus().length);
+export interface RunAnalysisParallelOptions {
+  readonly maxWorkers?: number;
+  readonly concurrency?: number;
+  readonly onFileProgress?: (event: AnalysisFileProgress) => void;
+  readonly injectedWorkerPath?: string;
+  readonly ruleExecutor?: RuleExecutor;
+  readonly signal?: AbortSignal;
+}
 
-  if (!injectedWorkerPath) {
-    debug('workers', 'Execution worker not found, falling back to local execution.');
-    return runLocalFallback(
-      tasks, rootDir, startTime, concurrency ?? workerCount, onFileProgress, ruleExecutor, signal
-    );
-  }
-
-  const pool = createWorkerPool({ workerPath: injectedWorkerPath, maxWorkers: workerCount });
-  try {
-    const successful = await pool.execute({ rootDir, tasks, signal, onFileProgress });
-    return Ok({ results: successful, parseErrors: [], stats: calculateStats(successful, startTime) });
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    const message = error instanceof Error ? error.message : String(error);
-    debug('workers', `Worker execution failed, retrying locally with one file batch at a time: ${message}`);
-    return runLocalFallback(tasks, rootDir, startTime, 1, onFileProgress, ruleExecutor, signal);
-  } finally {
-    await pool.dispose();
-  }
+interface LocalFallbackParams {
+  readonly tasks: ReadonlyArray<Task>;
+  readonly rootDir: string;
+  readonly startTime: number;
+  readonly concurrency: number;
+  readonly onFileProgress?: (event: AnalysisFileProgress) => void;
+  readonly ruleExecutor?: RuleExecutor;
+  readonly signal?: AbortSignal;
 }
 
 const runLocalFallback = async (
-  tasks: ReadonlyArray<Task>,
-  rootDir: string,
-  startTime: number,
-  concurrency: number,
-  onFileProgress?: (event: AnalysisFileProgress) => void,
-  ruleExecutor?: RuleExecutor,
-  signal?: AbortSignal
+  params: LocalFallbackParams
 ): Promise<Result<AnalysisResult>> => {
-  const context = createAnalysisContext(rootDir, createMemoryFileSystemPort());
+  const context = createAnalysisContext(params.rootDir, createMemoryFileSystemPort());
   try {
     const successful = await executeLocalFileBatches({
-      tasks,
+      tasks: params.tasks,
       context,
-      concurrency,
+      concurrency: params.concurrency,
       typeAware: false,
-      ruleExecutor,
-      signal,
-      onFileProgress,
+      ruleExecutor: params.ruleExecutor,
+      signal: params.signal,
+      onFileProgress: params.onFileProgress,
     });
     return Ok({
       results: successful,
       parseErrors: [],
-      stats: calculateStats(successful, startTime),
+      stats: calculateStats(successful, params.startTime),
     });
   } finally {
     context.dispose();
   }
 };
+
+async function executeWithPool(params: {
+  readonly workerPath: string;
+  readonly workerCount: number;
+  readonly rootDir: string;
+  readonly tasks: ReadonlyArray<Task>;
+  readonly options: RunAnalysisParallelOptions & { readonly startTime: number };
+  readonly onFallback: () => Promise<Result<AnalysisResult>>;
+}): Promise<Result<AnalysisResult>> {
+  const { workerPath, workerCount, rootDir, tasks, options, onFallback } = params;
+  const pool = createWorkerPool({ workerPath, maxWorkers: workerCount });
+  try {
+    const successful = await pool.execute({
+      rootDir,
+      tasks,
+      signal: options.signal,
+      onFileProgress: options.onFileProgress,
+    });
+    return Ok({
+      results: successful,
+      parseErrors: [],
+      stats: calculateStats(successful, options.startTime),
+    });
+  } catch (error) {
+    if (options.signal?.aborted) throw error;
+    const message = error instanceof Error ? error.message : String(error);
+    debug('workers', `Worker execution failed, retrying locally with one file batch at a time: ${message}`);
+    return onFallback();
+  } finally {
+    await pool.dispose();
+  }
+}
+
+export async function runAnalysisParallel(
+  tasks: ReadonlyArray<Task>,
+  rootDir: string,
+  options: RunAnalysisParallelOptions & { readonly startTime: number }
+): Promise<Result<AnalysisResult>> {
+  const workerCount =
+    options.maxWorkers ?? Math.max(MIN_WORKER_COUNT, os.cpus().length);
+  const fallback = (concurrency: number): Promise<Result<AnalysisResult>> =>
+    runLocalFallback({
+      tasks,
+      rootDir,
+      startTime: options.startTime,
+      concurrency,
+      onFileProgress: options.onFileProgress,
+      ruleExecutor: options.ruleExecutor,
+      signal: options.signal,
+    });
+
+  if (!options.injectedWorkerPath) {
+    debug('workers', 'Execution worker not found, falling back to local execution.');
+    return fallback(options.concurrency ?? workerCount);
+  }
+
+  return executeWithPool({
+    workerPath: options.injectedWorkerPath,
+    workerCount,
+    rootDir,
+    tasks,
+    options,
+    onFallback: () => fallback(1),
+  });
+}

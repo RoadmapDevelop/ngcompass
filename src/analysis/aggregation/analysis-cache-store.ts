@@ -5,16 +5,30 @@ import type { FailureIsolationPolicy } from '../policies/index.js';
 
 const MAX_FULL_ANALYSIS_CACHE_RESULTS = 20_000;
 
+export interface PersistGlobalAnalysisCacheInput {
+  readonly globalHash: string | undefined;
+  readonly result: AnalysisResult;
+  readonly options: AnalysisOptions;
+  readonly isolation: FailureIsolationPolicy;
+}
+
+function logCachePayloadSummary(result: AnalysisResult): void {
+  debug('engine', `Analysis Results: ${result.results.length} items`);
+  if (result.results.length === 0) return;
+  debug(
+    'engine',
+    `Sample item keys: ${Object.keys(result.results[0]).join(', ')}`
+  );
+}
+
 /**
  * Persists a full analysis result under its global plan hash when caching is
  * enabled and result volume stays within the serialization safety limit.
  */
 export async function persistGlobalAnalysisCache(
-  globalHash: string | undefined,
-  result: AnalysisResult,
-  options: AnalysisOptions,
-  isolation: FailureIsolationPolicy
+  input: PersistGlobalAnalysisCacheInput
 ): Promise<void> {
+  const { globalHash, result, options, isolation } = input;
   if (!options.cache || !globalHash) return;
 
   if (result.results.length > MAX_FULL_ANALYSIS_CACHE_RESULTS) {
@@ -26,15 +40,7 @@ export async function persistGlobalAnalysisCache(
   }
 
   debug('engine', 'Caching full analysis result for global hash...');
-  if (options.debug) {
-    debug('engine', `Analysis Results: ${result.results.length} items`);
-    if (result.results.length > 0) {
-      debug(
-        'engine',
-        `Sample item keys: ${Object.keys(result.results[0]).join(', ')}`
-      );
-    }
-  }
+  if (options.debug) logCachePayloadSummary(result);
 
   try {
     await options.cache.analysis.set(globalHash, result);

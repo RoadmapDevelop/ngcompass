@@ -42,6 +42,27 @@ export const getRepoFingerprint = async (
   }
 };
 
+function summarizeDirectoryStats(
+  entryCount: number,
+  statResults: ReadonlyArray<
+    PromiseSettledResult<{ readonly size: number; readonly mtimeMs: number }>
+  >
+): string {
+  let totalSize = 0;
+  let latestMtime = 0;
+  let statSuccessCount = 0;
+
+  for (const result of statResults) {
+    if (result.status !== 'fulfilled') continue;
+    totalSize += result.value.size;
+    if (result.value.mtimeMs > latestMtime) {
+      latestMtime = result.value.mtimeMs;
+    }
+    statSuccessCount++;
+  }
+  return `dir-${entryCount}-${statSuccessCount}-${totalSize}-${latestMtime}`;
+}
+
 export const getDirectoryFingerprint = async (
   dir: string,
   fs: FileSystemPort = createMemoryFileSystemPort()
@@ -51,20 +72,7 @@ export const getDirectoryFingerprint = async (
     const statResults = await Promise.allSettled(
       entryNames.map((name) => fs.stat(path.join(dir, name)))
     );
-
-    let totalSize = 0;
-    let latestMtime = 0;
-    let statSuccessCount = 0;
-
-    for (const result of statResults) {
-      if (result.status !== 'fulfilled') continue;
-      totalSize += result.value.size;
-      if (result.value.mtimeMs > latestMtime) {
-        latestMtime = result.value.mtimeMs;
-      }
-      statSuccessCount++;
-    }
-    return `dir-${entryNames.length}-${statSuccessCount}-${totalSize}-${latestMtime}`;
+    return summarizeDirectoryStats(entryNames.length, statResults);
   } catch (error) {
     debug(
       'scanner',

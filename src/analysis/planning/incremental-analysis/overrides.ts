@@ -14,6 +14,27 @@ export const findMatchingOverrides = (
     return matchesAnyGlob(filePath, patterns);
   });
 
+const applyOverrideRules = (
+  result: Map<string, ResolvedRule>,
+  rules: Readonly<Record<string, RuleConfig | 'off'>>
+): void => {
+  for (const [ruleName, ruleConfig] of Object.entries(rules)) {
+    const existing = result.get(ruleName);
+    if (!existing) continue;
+
+    const normalized = normalizeOverrideConfig(ruleConfig);
+    if (normalized.severity === 'off') {
+      result.delete(ruleName);
+    } else {
+      result.set(ruleName, {
+        ...existing,
+        severity: normalized.severity,
+        options: { ...existing.options, ...normalized.options },
+      });
+    }
+  }
+};
+
 export const resolveOverridesForFile = (
   filePath: string,
   globalRules: ReadonlyMap<string, ResolvedRule>,
@@ -24,21 +45,8 @@ export const resolveOverridesForFile = (
 
   const result = new Map(globalRules);
   for (const override of matching) {
-    if (!override.rules) continue;
-    for (const [ruleName, ruleConfig] of Object.entries(override.rules)) {
-      const existing = result.get(ruleName);
-      if (!existing) continue;
-
-      const normalized = normalizeOverrideConfig(ruleConfig);
-      if (normalized.severity === 'off') {
-        result.delete(ruleName);
-      } else {
-        result.set(ruleName, {
-          ...existing,
-          severity: normalized.severity,
-          options: { ...existing.options, ...normalized.options },
-        });
-      }
+    if (override.rules) {
+      applyOverrideRules(result, override.rules);
     }
   }
   return result;

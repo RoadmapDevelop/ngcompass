@@ -54,23 +54,30 @@ export const loadAndCreateGitignoreFilter = async (
   }
 };
 
+const addAncestorDirectories = (
+  filePath: string,
+  rootDir: string,
+  dirs: Set<string>
+): void => {
+  const rootWithSep = rootDir.endsWith(path.sep) ? rootDir : rootDir + path.sep;
+  let current = path.dirname(filePath);
+
+  while (current === rootDir || current.startsWith(rootWithSep)) {
+    dirs.add(current);
+    if (current === rootDir) break;
+    const parent = path.dirname(current);
+    if (parent === current) break;
+    current = parent;
+  }
+};
+
 const collectAncestorDirectories = (
   rootDir: string,
   filePaths: ReadonlyArray<string>
 ): ReadonlySet<string> => {
   const dirs = new Set<string>([rootDir]);
-  const rootWithSep = rootDir.endsWith(path.sep) ? rootDir : rootDir + path.sep;
-
   for (const filePath of filePaths) {
-    let current = path.dirname(filePath);
-
-    while (current === rootDir || current.startsWith(rootWithSep)) {
-      dirs.add(current);
-      if (current === rootDir) break;
-      const parent = path.dirname(current);
-      if (parent === current) break;
-      current = parent;
-    }
+    addAncestorDirectories(filePath, rootDir, dirs);
   }
   return dirs;
 };

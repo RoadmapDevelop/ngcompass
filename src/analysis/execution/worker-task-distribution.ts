@@ -35,6 +35,18 @@ export interface WorkerPoolRunOptions {
   readonly onFileProgress?: (event: AnalysisFileProgress) => void;
 }
 
+function findLightestBucketIndex(bucketLoads: readonly number[]): number {
+  let minIndex = 0;
+  let minLoad = bucketLoads[0];
+  for (let i = 1; i < bucketLoads.length; i++) {
+    if (bucketLoads[i] < minLoad) {
+      minLoad = bucketLoads[i];
+      minIndex = i;
+    }
+  }
+  return minIndex;
+}
+
 /**
  * Distributes file-grouped tasks across worker buckets using longest-processing-time
  * greedy balancing so every file stays on one worker and bucket order is deterministic.
@@ -44,8 +56,7 @@ export function distributeTasks(
   workerCount: number
 ): Task[][] {
   const count = Math.max(1, workerCount);
-  const tasksByFile = groupTasksByFile(tasks);
-  const sortedFiles = Array.from(tasksByFile.values()).sort(
+  const sortedFiles = Array.from(groupTasksByFile(tasks).values()).sort(
     (a, b) => b.length - a.length
   );
 
@@ -53,16 +64,9 @@ export function distributeTasks(
   const bucketLoads = new Array<number>(count).fill(0);
 
   for (const fileTasks of sortedFiles) {
-    let minLoadIndex = 0;
-    let minLoad = bucketLoads[0];
-    for (let i = 1; i < count; i++) {
-      if (bucketLoads[i] < minLoad) {
-        minLoad = bucketLoads[i];
-        minLoadIndex = i;
-      }
-    }
-    buckets[minLoadIndex].push(...fileTasks);
-    bucketLoads[minLoadIndex] += fileTasks.length;
+    const targetIdx = findLightestBucketIndex(bucketLoads);
+    buckets[targetIdx].push(...fileTasks);
+    bucketLoads[targetIdx] += fileTasks.length;
   }
   return buckets;
 }

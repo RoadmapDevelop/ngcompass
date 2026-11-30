@@ -23,6 +23,44 @@ export interface ExecutionStrategyRegistry {
   ): ReadonlyArray<ExecutionStrategy>;
 }
 
+interface StrategyEntry {
+  readonly strategy: ExecutionStrategy;
+  readonly order: number;
+}
+
+function sortStrategyEntries(entries: StrategyEntry[]): void {
+  entries.sort((a, b) => {
+    const priorityDiff = (b.strategy.priority ?? 0) - (a.strategy.priority ?? 0);
+    return priorityDiff !== 0 ? priorityDiff : a.order - b.order;
+  });
+}
+
+function selectStrategyEntry(
+  entries: readonly StrategyEntry[],
+  slice: ExecutionPlanSlice,
+  context: ExecutionStrategyContext
+): ExecutionStrategy | undefined {
+  for (const { strategy } of entries) {
+    if (
+      strategy.capabilityClasses.includes(slice.capabilityClass) &&
+      strategy.supports(slice, context)
+    ) {
+      return strategy;
+    }
+  }
+  return undefined;
+}
+
+function listStrategyEntries(
+  entries: readonly StrategyEntry[],
+  capabilityClass?: ExecutionCapabilityClass
+): ReadonlyArray<ExecutionStrategy> {
+  if (!capabilityClass) return entries.map((e) => e.strategy);
+  return entries
+    .filter((e) => e.strategy.capabilityClasses.includes(capabilityClass))
+    .map((e) => e.strategy);
+}
+
 /**
  * Creates a fresh, instance-scoped ExecutionStrategyRegistry.
  * Strategies with higher numeric `priority` win ties; equal priorities preserve registration order.
@@ -30,15 +68,8 @@ export interface ExecutionStrategyRegistry {
 export function createExecutionStrategyRegistry(
   initialStrategies: ReadonlyArray<ExecutionStrategy> = []
 ): ExecutionStrategyRegistry {
-  const entries: Array<{ readonly strategy: ExecutionStrategy; readonly order: number }> = [];
+  const entries: StrategyEntry[] = [];
   let nextOrder = 0;
-
-  const sortEntries = (): void => {
-    entries.sort((a, b) => {
-      const priorityDiff = (b.strategy.priority ?? 0) - (a.strategy.priority ?? 0);
-      return priorityDiff !== 0 ? priorityDiff : a.order - b.order;
-    });
-  };
 
   const register = (strategy: ExecutionStrategy): void => {
     const existingIndex = entries.findIndex((e) => e.strategy.id === strategy.id);
@@ -47,56 +78,28 @@ export function createExecutionStrategyRegistry(
     } else {
       entries.push({ strategy, order: nextOrder++ });
     }
-    sortEntries();
+    sortStrategyEntries(entries);
   };
 
-  for (const strategy of initialStrategies) {
-    register(strategy);
-  }
+  for (const strategy of initialStrategies) register(strategy);
 
   const select = (
     slice: ExecutionPlanSlice,
     context: ExecutionStrategyContext
-  ): ExecutionStrategy | undefined => {
-    for (const { strategy } of entries) {
-      if (
-        strategy.capabilityClasses.includes(slice.capabilityClass) &&
-        strategy.supports(slice, context)
-      ) {
-        return strategy;
-      }
-    }
-    return undefined;
-  };
-
-  const selectOrThrow = (
-    slice: ExecutionPlanSlice,
-    context: ExecutionStrategyContext
-  ): ExecutionStrategy => {
-    const selected = select(slice, context);
-    if (!selected) {
-      throw new Error(
-        `No execution strategy registered for capability class "${slice.capabilityClass}"`
-      );
-    }
-    return selected;
-  };
-
-  const list = (
-    capabilityClass?: ExecutionCapabilityClass
-  ): ReadonlyArray<ExecutionStrategy> => {
-    if (!capabilityClass) {
-      return entries.map((e) => e.strategy);
-    }
-    return entries
-      .filter((e) => e.strategy.capabilityClasses.includes(capabilityClass))
-      .map((e) => e.strategy);
-  };
+  ): ExecutionStrategy | undefined => selectStrategyEntry(entries, slice, context);
 
   return {
     register,
     select,
-    selectOrThrow,
-    list,
+    selectOrThrow: (slice, context): ExecutionStrategy => {
+      const selected = select(slice, context);
+      if (!selected) {
+        throw new Error(
+          `No execution strategy registered for capability class "${slice.capabilityClass}"`
+        );
+      }
+      return selected;
+    },
+    list: (capabilityClass) => listStrategyEntries(entries, capabilityClass),
   };
 }

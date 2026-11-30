@@ -23,36 +23,45 @@ const REQUIRED_VARIANT_BASES = new Set([
 const TEMPLATE_IDENT_RE = /\b([a-zA-Z_$][a-zA-Z0-9_$]*)\b/g;
 const INTERPOLATION_RE = /\{\{([\s\S]*?)\}\}/g;
 
+function isPrivateOrProtectedMember(member: ts.ClassElement): boolean {
+  if (!ts.canHaveModifiers(member)) return false;
+  const mods = ts.getModifiers(member);
+  if (!mods) return false;
+  return mods.some(
+    (m) =>
+      m.kind === ts.SyntaxKind.PrivateKeyword ||
+      m.kind === ts.SyntaxKind.ProtectedKeyword
+  );
+}
+
+function getNamedMemberText(name: ts.PropertyName | undefined): string | undefined {
+  if (!name || ts.isPrivateIdentifier(name)) return undefined;
+  if (ts.isIdentifier(name) || ts.isStringLiteral(name)) {
+    return name.text;
+  }
+  return undefined;
+}
+
+function collectClassPublicMembers(
+  classDecl: ts.ClassDeclaration,
+  members: Set<string>
+): void {
+  for (const member of classDecl.members) {
+    if (isPrivateOrProtectedMember(member)) continue;
+    const nameText = getNamedMemberText(member.name);
+    if (nameText) members.add(nameText);
+  }
+}
+
 export function extractPublicMembers(
   sourceFile: ts.SourceFile
 ): ReadonlySet<string> {
   const members = new Set<string>();
-
   for (const statement of sourceFile.statements) {
-    if (!ts.isClassDeclaration(statement)) continue;
-
-    for (const member of statement.members) {
-      const mods = ts.canHaveModifiers(member)
-        ? ts.getModifiers(member)
-        : undefined;
-      if (mods) {
-        const isPrivateOrProtected = mods.some(
-          (m) =>
-            m.kind === ts.SyntaxKind.PrivateKeyword ||
-            m.kind === ts.SyntaxKind.ProtectedKeyword
-        );
-        if (isPrivateOrProtected) continue;
-      }
-
-      const name = member.name;
-      if (!name || ts.isPrivateIdentifier(name)) continue;
-
-      if (ts.isIdentifier(name) || ts.isStringLiteral(name)) {
-        members.add(name.text);
-      }
+    if (ts.isClassDeclaration(statement)) {
+      collectClassPublicMembers(statement, members);
     }
   }
-
   return members;
 }
 
@@ -80,27 +89,30 @@ function getSignalFactoryName(expr: ts.Expression): string | undefined {
   return undefined;
 }
 
+function collectClassSignalMembers(
+  classDecl: ts.ClassDeclaration,
+  members: Set<string>
+): void {
+  for (const member of classDecl.members) {
+    if (!ts.isPropertyDeclaration(member) || !member.initializer) continue;
+    const nameText = getNamedMemberText(member.name);
+    if (!nameText) continue;
+    const factoryName = getSignalFactoryName(member.initializer);
+    if (factoryName && SIGNAL_FACTORY_NAMES.has(factoryName)) {
+      members.add(nameText);
+    }
+  }
+}
+
 export function extractSignalMembers(
   sourceFile: ts.SourceFile
 ): ReadonlySet<string> {
   const members = new Set<string>();
-
   for (const statement of sourceFile.statements) {
-    if (!ts.isClassDeclaration(statement)) continue;
-
-    for (const member of statement.members) {
-      if (!ts.isPropertyDeclaration(member) || !member.initializer) continue;
-      if (!member.name || ts.isPrivateIdentifier(member.name)) continue;
-
-      const factoryName = getSignalFactoryName(member.initializer);
-      if (!factoryName || !SIGNAL_FACTORY_NAMES.has(factoryName)) continue;
-
-      if (ts.isIdentifier(member.name) || ts.isStringLiteral(member.name)) {
-        members.add(member.name.text);
-      }
+    if (ts.isClassDeclaration(statement)) {
+      collectClassSignalMembers(statement, members);
     }
   }
-
   return members;
 }
 
@@ -115,45 +127,49 @@ function extractIdentifiersFromExprString(
   }
 }
 
+function collectAttributeReferences(attrs: unknown[], refs: Set<string>): void {
+  for (const attr of attrs) {
+    const a = attr as Record<string, unknown>;
+    const attrName = typeof a['name'] === 'string' ? a['name'] : '';
+    if (attrName.startsWith('(')) continue;
+    const value = a['value'];
+    if (typeof value === 'string' && value) {
+      extractIdentifiersFromExprString(value, refs);
+    }
+  }
+}
+
+function collectInterpolationReferences(text: string, refs: Set<string>): void {
+  INTERPOLATION_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = INTERPOLATION_RE.exec(text)) !== null) {
+    extractIdentifiersFromExprString(m[1], refs);
+  }
+}
+
+function walkTemplateNode(node: unknown, refs: Set<string>): void {
+  if (!node || typeof node !== 'object') return;
+  const n = node as Record<string, unknown>;
+
+  if (Array.isArray(n['attrs'])) {
+    collectAttributeReferences(n['attrs'] as unknown[], refs);
+  }
+  if (typeof n['value'] === 'string' && n['value']) {
+    collectInterpolationReferences(n['value'], refs);
+  }
+  if (Array.isArray(n['children'])) {
+    for (const child of n['children'] as unknown[]) {
+      walkTemplateNode(child, refs);
+    }
+  }
+}
+
 export function extractTemplateReferences(
   templateAst: TemplateAst
 ): ReadonlySet<string> {
   const refs = new Set<string>();
-
-  function walkNode(node: unknown): void {
-    if (!node || typeof node !== 'object') return;
-    const n = node as Record<string, unknown>;
-
-    if (Array.isArray(n['attrs'])) {
-      for (const attr of n['attrs'] as unknown[]) {
-        const a = attr as Record<string, unknown>;
-        const attrName = typeof a['name'] === 'string' ? a['name'] : '';
-        if (attrName.startsWith('(')) continue;
-        const value = a['value'];
-        if (typeof value === 'string' && value) {
-          extractIdentifiersFromExprString(value, refs);
-        }
-      }
-    }
-
-    if (typeof n['value'] === 'string' && n['value']) {
-      INTERPOLATION_RE.lastIndex = 0;
-      let m: RegExpExecArray | null;
-      while ((m = INTERPOLATION_RE.exec(n['value'])) !== null) {
-        extractIdentifiersFromExprString(m[1], refs);
-      }
-    }
-
-    if (Array.isArray(n['children'])) {
-      for (const child of n['children'] as unknown[]) {
-        walkNode(child);
-      }
-    }
-  }
-
   for (const node of templateAst.rootNodes) {
-    walkNode(node);
+    walkTemplateNode(node, refs);
   }
-
   return refs;
 }

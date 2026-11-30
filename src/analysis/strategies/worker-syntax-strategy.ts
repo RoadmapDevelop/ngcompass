@@ -55,17 +55,11 @@ export class WorkerSyntaxStrategy implements ExecutionStrategy {
   ): Promise<ExecutionStrategyResult> {
     const start = performance.now();
     context.session.throwIfAborted();
-
-    if (slice.tasks.length === 0) {
-      return this.buildResult([], start);
-    }
+    if (slice.tasks.length === 0) return this.buildResult([], start);
 
     const workerPath = context.options.executionWorkerPath;
     if (!workerPath) {
-      debug(
-        'workers',
-        'Execution worker not found, falling back to local execution.'
-      );
+      debug('workers', 'Execution worker not found, falling back to local execution.');
       const localResults = await this.runLocalFallback(
         slice,
         context,
@@ -78,14 +72,21 @@ export class WorkerSyntaxStrategy implements ExecutionStrategy {
       'engine',
       `Running analysis on ${slice.tasks.length} syntax-only tasks using workers (max: ${context.effectiveMaxWorkers})...`
     );
+    const results = await this.executeInWorkerPool(workerPath, slice, context);
+    return this.buildResult(results, start);
+  }
 
+  private async executeInWorkerPool(
+    workerPath: string,
+    slice: ExecutionPlanSlice,
+    context: ExecutionStrategyContext
+  ): Promise<RuleResult[]> {
     const pool = createWorkerPool({
       workerPath,
       maxWorkers: context.effectiveMaxWorkers,
       timeoutMs: this.timeoutMs,
       workerFactory: this.workerFactory,
     });
-
     try {
       const results = await pool.execute({
         rootDir: slice.rootDir,
@@ -94,18 +95,12 @@ export class WorkerSyntaxStrategy implements ExecutionStrategy {
         onFileProgress: context.onFileProgress,
       });
       context.notifyProgress?.(slice.tasks.length);
-      return this.buildResult(results, start);
+      return results;
     } catch (error) {
-      if (context.session.signal.aborted) {
-        throw error;
-      }
+      if (context.session.signal.aborted) throw error;
       const message = error instanceof Error ? error.message : String(error);
-      debug(
-        'workers',
-        `Worker execution failed, retrying locally with one file batch at a time: ${message}`
-      );
-      const fallbackResults = await this.runLocalFallback(slice, context, 1);
-      return this.buildResult(fallbackResults, start);
+      debug('workers', `Worker execution failed, retrying locally with one file batch at a time: ${message}`);
+      return this.runLocalFallback(slice, context, 1);
     } finally {
       await pool.dispose();
     }

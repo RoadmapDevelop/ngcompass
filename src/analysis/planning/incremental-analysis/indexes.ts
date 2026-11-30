@@ -19,40 +19,23 @@ export function buildIndexes(
 ): ExecutionIndexes {
   debug('planner', 'Generating execution indexes...');
 
-  const filesNeedingTsAst = buildFilesNeedingAst(plan, 'typescript');
-  const filesNeedingHtmlAst = buildFilesNeedingAst(plan, 'html');
-  const filesNeedingCssAst = buildFilesNeedingAst(plan, 'css');
-  const filesNeedingTypeChecker = buildFilesNeedingTypeChecker(plan);
-
-  const tasksByFile = tasks ? buildTasksByFile(tasks) : {};
-  const tasksBySeverityLevel = tasks
-    ? buildTasksBySeverityLevel(tasks)
-    : emptyTasksBySeverityLevel();
-  const tasksByRule = buildTasksByRule(plan);
-  const filesByType = buildFilesByType(plan);
-  const tasksBySeverity = buildTasksBySeverity(plan);
-  const stats = buildStats(plan);
-
-  logIndexSummary(
-    tasks,
-    filesNeedingTsAst,
-    filesNeedingHtmlAst,
-    filesNeedingCssAst,
-    tasksByRule
-  );
-
-  return {
-    filesNeedingTsAst,
-    filesNeedingHtmlAst,
-    filesNeedingCssAst,
-    filesNeedingTypeChecker,
-    tasksByFile,
-    tasksBySeverityLevel,
-    tasksByRule,
-    filesByType,
-    tasksBySeverity,
-    stats,
+  const indexes: ExecutionIndexes = {
+    filesNeedingTsAst: buildFilesNeedingAst(plan, 'typescript'),
+    filesNeedingHtmlAst: buildFilesNeedingAst(plan, 'html'),
+    filesNeedingCssAst: buildFilesNeedingAst(plan, 'css'),
+    filesNeedingTypeChecker: buildFilesNeedingTypeChecker(plan),
+    tasksByFile: tasks ? buildTasksByFile(tasks) : {},
+    tasksBySeverityLevel: tasks
+      ? buildTasksBySeverityLevel(tasks)
+      : emptyTasksBySeverityLevel(),
+    tasksByRule: buildTasksByRule(plan),
+    filesByType: buildFilesByType(plan),
+    tasksBySeverity: buildTasksBySeverity(plan),
+    stats: buildStats(plan),
   };
+
+  logIndexSummary(indexes, tasks);
+  return indexes;
 }
 
 const buildFilesNeedingAst = (
@@ -238,19 +221,16 @@ export const getTasksCountBySeverity = (
 ): number => indexes.tasksBySeverity[severity];
 
 const logIndexSummary = (
-  tasks: ReadonlyArray<Task> | undefined,
-  ts: ReadonlyArray<string>,
-  html: ReadonlyArray<string>,
-  css: ReadonlyArray<string>,
-  tasksByRule: Readonly<Record<string, ReadonlyArray<string>>>
+  indexes: ExecutionIndexes,
+  tasks: ReadonlyArray<Task> | undefined
 ): void => {
   debug('planner', 'Indexing complete:');
-  debug('planner', `  - TypeScript AST needed: ${ts.length} files`);
-  debug('planner', `  - HTML AST needed:       ${html.length} files`);
-  debug('planner', `  - CSS AST needed:        ${css.length} files`);
+  debug('planner', `  - TypeScript AST needed: ${indexes.filesNeedingTsAst.length} files`);
+  debug('planner', `  - HTML AST needed:       ${indexes.filesNeedingHtmlAst.length} files`);
+  debug('planner', `  - CSS AST needed:        ${indexes.filesNeedingCssAst.length} files`);
   debug(
     'planner',
-    `  - Unique rules to run:   ${Object.keys(tasksByRule).length}`
+    `  - Unique rules to run:   ${Object.keys(indexes.tasksByRule).length}`
   );
   if (tasks) debug('planner', `  - Total tasks:           ${tasks.length}`);
 };

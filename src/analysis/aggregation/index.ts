@@ -9,4 +9,7 @@ export {
   type StageTiming,
 } from './diagnostic-aggregator.js';
 
-export { persistGlobalAnalysisCache } from './analysis-cache-store.js';
+export {
+  persistGlobalAnalysisCache,
+  type PersistGlobalAnalysisCacheInput,
+} from './analysis-cache-store.js';

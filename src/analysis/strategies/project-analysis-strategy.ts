@@ -59,22 +59,14 @@ export class ProjectAnalysisStrategy implements ExecutionStrategy {
     }
 
     const projectFiles =
-      slice.files && slice.files.length > 0
-        ? slice.files
-        : context.options.files;
-
+      slice.files && slice.files.length > 0 ? slice.files : context.options.files;
     debug(
       'engine',
       `Running project-scoped analysis on ${slice.tasks.length} tasks (project files: ${projectFiles?.length ?? 0})`
     );
 
     const delegated = await this.delegate.execute(
-      {
-        ...slice,
-        capabilityClass: 'type-aware',
-        files: projectFiles,
-        buildProjectContext: true,
-      },
+      { ...slice, capabilityClass: 'type-aware', files: projectFiles, buildProjectContext: true },
       context
     );
 

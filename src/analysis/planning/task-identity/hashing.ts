@@ -13,48 +13,54 @@ import type { TaskInputs } from '../models/index.js';
 
 const HASH_BATCH_SIZE = 500;
 
-export const warmupHashCache = async (
-  filePaths: ReadonlyArray<string>,
-  metaCache: MetaCache,
-  hashCache: Map<string, string>,
-  fs: FileSystemPort = createMemoryFileSystemPort()
-): Promise<void> => {
-  for (let i = 0; i < filePaths.length; i += HASH_BATCH_SIZE) {
-    const batch = filePaths.slice(i, i + HASH_BATCH_SIZE);
+export interface WarmupHashCacheInput {
+  readonly filePaths: ReadonlyArray<string>;
+  readonly metaCache: MetaCache;
+  readonly hashCache: Map<string, string>;
+  readonly fs?: FileSystemPort;
+}
 
+async function warmupSingleFileHash(
+  filePath: string,
+  input: WarmupHashCacheInput,
+  fs: FileSystemPort
+): Promise<void> {
+  if (input.hashCache.has(filePath)) return;
+  try {
+    const stats = await fs.stat(filePath);
+    const cachedMeta = await input.metaCache.get(filePath);
+    if (
+      cachedMeta &&
+      cachedMeta.mtime === stats.mtimeMs &&
+      cachedMeta.size === stats.size
+    ) {
+      input.hashCache.set(filePath, cachedMeta.hash);
+      return;
+    }
+    const hash = await hashFile(filePath, undefined, fs);
+    input.hashCache.set(filePath, hash);
+    await input.metaCache.set(filePath, {
+      mtime: stats.mtimeMs,
+      size: stats.size,
+      hash,
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    debug('planner', `Hash cache warmup skipped ${filePath}: ${message}`);
+  }
+}
+
+export const warmupHashCache = async (
+  input: WarmupHashCacheInput
+): Promise<void> => {
+  const fs = input.fs ?? createMemoryFileSystemPort();
+  for (let i = 0; i < input.filePaths.length; i += HASH_BATCH_SIZE) {
+    const batch = input.filePaths.slice(i, i + HASH_BATCH_SIZE);
     await Promise.all(
-      batch.map(async (filePath) => {
-        if (hashCache.has(filePath)) return;
-        try {
-          const stats = await fs.stat(filePath);
-          const cachedMeta = await metaCache.get(filePath);
-          if (
-            cachedMeta &&
-            cachedMeta.mtime === stats.mtimeMs &&
-            cachedMeta.size === stats.size
-          ) {
-            hashCache.set(filePath, cachedMeta.hash);
-            return;
-          }
-          const hash = await hashFile(filePath, undefined, fs);
-          hashCache.set(filePath, hash);
-          await metaCache.set(filePath, {
-            mtime: stats.mtimeMs,
-            size: stats.size,
-            hash,
-          });
-        } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
-          debug(
-            'planner',
-            `Hash cache warmup skipped ${filePath}: ${message}`
-          );
-        }
-      })
+      batch.map((filePath) => warmupSingleFileHash(filePath, input, fs))
     );
   }
-
-  if (metaCache.flush) await metaCache.flush();
+  if (input.metaCache.flush) await input.metaCache.flush();
 };
 
 export const hashFile = async (
@@ -139,36 +145,58 @@ export const hashTaskInputs = async (inputs: TaskInputs): Promise<string> => {
   return hashFiles(filePaths);
 };
 
-export const calculateTaskId = (
-  ruleName: string,
-  inputs: TaskInputs,
-  options: Readonly<Record<string, unknown>>,
-  ctx?: CacheKeyContext
-): string => {
-  const parts: string[] = [];
-  if (ctx) {
-    parts.push(ctx.toolVersion);
-    parts.push(ctx.ruleRegistryHash);
-    if (ctx.parserVersion) parts.push(`parser:${ctx.parserVersion}`);
-    if (ctx.frameworkAdapterId) parts.push(`adapter:${ctx.frameworkAdapterId}`);
-    if (ctx.frameworkAdapterVersion) {
-      parts.push(`adapterVersion:${ctx.frameworkAdapterVersion}`);
-    }
-    if (ctx.projectConfigHash) {
-      parts.push(`projectConfig:${ctx.projectConfigHash}`);
-    }
+export interface CalculateTaskIdInput {
+  readonly ruleName: string;
+  readonly inputs: TaskInputs;
+  readonly options: Readonly<Record<string, unknown>>;
+  readonly ctx?: CacheKeyContext;
+}
+
+export interface CalculateGlobalHashInput {
+  readonly files: ReadonlyArray<string>;
+  readonly rules: ReadonlyMap<string, ResolvedRule>;
+  readonly hashCache: Map<string, string>;
+  readonly ctx?: CacheKeyContext;
+  readonly fs?: FileSystemPort;
+}
+
+function appendTaskContextParts(parts: string[], ctx: CacheKeyContext): void {
+  parts.push(ctx.toolVersion, ctx.ruleRegistryHash);
+  if (ctx.parserVersion) parts.push(`parser:${ctx.parserVersion}`);
+  if (ctx.frameworkAdapterId) parts.push(`adapter:${ctx.frameworkAdapterId}`);
+  if (ctx.frameworkAdapterVersion) {
+    parts.push(`adapterVersion:${ctx.frameworkAdapterVersion}`);
   }
-  parts.push(ruleName);
-  parts.push(inputs.typescript.path);
-  parts.push(inputs.typescript.hash);
+  if (ctx.projectConfigHash) {
+    parts.push(`projectConfig:${ctx.projectConfigHash}`);
+  }
+}
+
+function appendGlobalContextParts(parts: string[], ctx: CacheKeyContext): void {
+  parts.push(
+    `tool:${ctx.toolVersion}`,
+    `parser:${ctx.parserVersion}`,
+    `registry:${ctx.ruleRegistryHash}`,
+    `platform:${ctx.platform}`
+  );
+  if (ctx.frameworkAdapterId) parts.push(`adapter:${ctx.frameworkAdapterId}`);
+  if (ctx.frameworkAdapterVersion) {
+    parts.push(`adapterVersion:${ctx.frameworkAdapterVersion}`);
+  }
+  if (ctx.projectId) parts.push(`project:${ctx.projectId}`);
+  if (ctx.projectConfigHash) {
+    parts.push(`projectConfig:${ctx.projectConfigHash}`);
+  }
+}
+
+export const calculateTaskId = (input: CalculateTaskIdInput): string => {
+  const { ruleName, inputs, options, ctx } = input;
+  const parts: string[] = [];
+  if (ctx) appendTaskContextParts(parts, ctx);
+  parts.push(ruleName, inputs.typescript.path, inputs.typescript.hash);
   if (inputs.template) parts.push(inputs.template.hash);
   if (inputs.styles?.length) {
-    parts.push(
-      inputs.styles
-        .map((s) => s.hash)
-        .sort()
-        .join('::')
-    );
+    parts.push(inputs.styles.map((s) => s.hash).sort().join('::'));
   }
   if (inputs.spec) parts.push(inputs.spec.hash);
   parts.push(stableSerialize(options));
@@ -176,43 +204,27 @@ export const calculateTaskId = (
 };
 
 export const calculateGlobalHash = async (
-  files: ReadonlyArray<string>,
-  rules: ReadonlyMap<string, ResolvedRule>,
-  hashCache: Map<string, string>,
-  ctx?: CacheKeyContext,
-  fs: FileSystemPort = createMemoryFileSystemPort()
+  input: CalculateGlobalHashInput
 ): Promise<string> => {
+  const fs = input.fs ?? createMemoryFileSystemPort();
   const fileEntries: string[] = [];
-  for (let i = 0; i < files.length; i += HASH_BATCH_SIZE) {
-    const batch = files.slice(i, i + HASH_BATCH_SIZE);
+  for (let i = 0; i < input.files.length; i += HASH_BATCH_SIZE) {
+    const batch = input.files.slice(i, i + HASH_BATCH_SIZE);
     const batchEntries = await Promise.all(
       batch.map(
         async (f) =>
-          `${f}:${hashCache.get(f) ?? (await hashFile(f, hashCache, fs))}`
+          `${f}:${input.hashCache.get(f) ?? (await hashFile(f, input.hashCache, fs))}`
       )
     );
     fileEntries.push(...batchEntries);
   }
   fileEntries.sort();
 
-  const parts: string[] = [];
-  parts.push(...fileEntries);
-  parts.push(hashRules(Array.from(rules.values())));
-
-  if (ctx) {
-    parts.push(`tool:${ctx.toolVersion}`);
-    parts.push(`parser:${ctx.parserVersion}`);
-    parts.push(`registry:${ctx.ruleRegistryHash}`);
-    parts.push(`platform:${ctx.platform}`);
-    if (ctx.frameworkAdapterId) parts.push(`adapter:${ctx.frameworkAdapterId}`);
-    if (ctx.frameworkAdapterVersion) {
-      parts.push(`adapterVersion:${ctx.frameworkAdapterVersion}`);
-    }
-    if (ctx.projectId) parts.push(`project:${ctx.projectId}`);
-    if (ctx.projectConfigHash) {
-      parts.push(`projectConfig:${ctx.projectConfigHash}`);
-    }
-  }
+  const parts: string[] = [
+    ...fileEntries,
+    hashRules(Array.from(input.rules.values())),
+  ];
+  if (input.ctx) appendGlobalContextParts(parts, input.ctx);
 
   return computeHash(parts.join('||'));
 };

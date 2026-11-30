@@ -24,34 +24,47 @@ function isSelectorPrelude(prelude: string): boolean {
   return true;
 }
 
+interface SelectorCollector {
+  readonly seen: Set<string>;
+  readonly selectors: StyleSelector[];
+}
+
+function appendPreludeSelectors(
+  prelude: string,
+  at: { readonly line: number; readonly column: number },
+  collector: SelectorCollector
+): void {
+  for (const part of prelude.split(',')) {
+    const name = part.trim();
+    if (name.length === 0 || collector.seen.has(name)) continue;
+    collector.seen.add(name);
+    collector.selectors.push({ name, line: at.line, column: at.column });
+  }
+}
+
 export function collectStyleSelectors(
   content: string,
   locator: Locator
 ): readonly StyleSelector[] {
   const stripped = stripComments(content);
-  const selectors: StyleSelector[] = [];
-  const seen = new Set<string>();
+  const collector: SelectorCollector = {
+    seen: new Set<string>(),
+    selectors: [],
+  };
 
   RULE_PRELUDE_RE.lastIndex = 0;
   let match: RegExpExecArray | null;
 
   while ((match = RULE_PRELUDE_RE.exec(stripped)) !== null) {
-    if (selectors.length >= SELECTOR_LIMIT) break;
+    if (collector.selectors.length >= SELECTOR_LIMIT) break;
 
     const raw = match[1];
     const prelude = raw.trim().replace(WHITESPACE_RE, ' ');
     if (!isSelectorPrelude(prelude)) continue;
 
     const preludeOffset = match.index + raw.length - raw.trimStart().length;
-    const at = locator.location(preludeOffset);
-
-    for (const part of prelude.split(',')) {
-      const name = part.trim();
-      if (name.length === 0 || seen.has(name)) continue;
-      seen.add(name);
-      selectors.push({ name, line: at.line, column: at.column });
-    }
+    appendPreludeSelectors(prelude, locator.location(preludeOffset), collector);
   }
 
-  return selectors;
+  return collector.selectors;
 }

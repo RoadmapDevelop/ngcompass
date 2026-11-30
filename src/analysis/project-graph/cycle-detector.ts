@@ -3,67 +3,83 @@ interface Frame {
   readonly iterator: Iterator<string>;
 }
 
+interface CycleSearchState {
+  readonly graph: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly cycles: string[][];
+  readonly visited: Set<string>;
+  readonly onStackDepth: Map<string, number>;
+  readonly path: string[];
+  readonly seenCycles: Set<string>;
+  readonly stack: Frame[];
+}
+
 export function findCircularDependencies(
   graph: ReadonlyMap<string, ReadonlySet<string>>
 ): string[][] {
-  const cycles: string[][] = [];
-  const visited = new Set<string>();
-  const onStackDepth = new Map<string, number>();
-  const path: string[] = [];
-  const seenCycles = new Set<string>();
-  const stack: Frame[] = [];
+  const state: CycleSearchState = {
+    graph,
+    cycles: [],
+    visited: new Set<string>(),
+    onStackDepth: new Map<string, number>(),
+    path: [],
+    seenCycles: new Set<string>(),
+    stack: [],
+  };
 
   for (const root of graph.keys()) {
-    if (visited.has(root)) continue;
-    pushFrame(root, graph, visited, onStackDepth, path, stack);
+    if (state.visited.has(root)) continue;
+    pushFrame(root, state);
 
-    while (stack.length > 0) {
-      const top = stack[stack.length - 1];
-      const next = top.iterator.next();
-
-      if (next.done) {
-        onStackDepth.delete(top.node);
-        path.pop();
-        stack.pop();
-        continue;
-      }
-
-      const neighbor = next.value;
-      const depthInPath = onStackDepth.get(neighbor);
-
-      if (depthInPath !== undefined) {
-        const cycle = path.slice(depthInPath);
-        const key = canonicalKey(cycle);
-        if (!seenCycles.has(key)) {
-          seenCycles.add(key);
-          cycle.push(neighbor);
-          cycles.push(cycle);
-        }
-        continue;
-      }
-
-      if (!visited.has(neighbor)) {
-        pushFrame(neighbor, graph, visited, onStackDepth, path, stack);
-      }
+    while (state.stack.length > 0) {
+      stepTraversal(state);
     }
   }
 
-  return cycles;
+  return state.cycles;
 }
 
-function pushFrame(
-  node: string,
-  graph: ReadonlyMap<string, ReadonlySet<string>>,
-  visited: Set<string>,
-  onStackDepth: Map<string, number>,
-  path: string[],
-  stack: Frame[]
+function stepTraversal(state: CycleSearchState): void {
+  const top = state.stack[state.stack.length - 1];
+  const next = top.iterator.next();
+
+  if (next.done) {
+    state.onStackDepth.delete(top.node);
+    state.path.pop();
+    state.stack.pop();
+    return;
+  }
+
+  const neighbor = next.value;
+  const depthInPath = state.onStackDepth.get(neighbor);
+  if (depthInPath !== undefined) {
+    recordCycle(neighbor, depthInPath, state);
+    return;
+  }
+
+  if (!state.visited.has(neighbor)) {
+    pushFrame(neighbor, state);
+  }
+}
+
+function recordCycle(
+  neighbor: string,
+  depthInPath: number,
+  state: CycleSearchState
 ): void {
-  visited.add(node);
-  onStackDepth.set(node, path.length);
-  path.push(node);
-  const neighbors = graph.get(node);
-  stack.push({
+  const cycle = state.path.slice(depthInPath);
+  const key = canonicalKey(cycle);
+  if (state.seenCycles.has(key)) return;
+  state.seenCycles.add(key);
+  cycle.push(neighbor);
+  state.cycles.push(cycle);
+}
+
+function pushFrame(node: string, state: CycleSearchState): void {
+  state.visited.add(node);
+  state.onStackDepth.set(node, state.path.length);
+  state.path.push(node);
+  const neighbors = state.graph.get(node);
+  state.stack.push({
     node,
     iterator: neighbors ? neighbors.values() : EMPTY_ITERATOR,
   });

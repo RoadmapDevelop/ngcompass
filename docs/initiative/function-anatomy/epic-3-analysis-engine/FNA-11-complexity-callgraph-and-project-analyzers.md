@@ -5,7 +5,7 @@
 | **Epic** | [Epic 3 — Analysis Engine](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P1 |
-| **Status** | Open |
+| **Status** | Done |
 | **Dependencies** | `FNA-02` |
 
 ## Context & Goal

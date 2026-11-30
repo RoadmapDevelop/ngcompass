@@ -40,13 +40,13 @@ const main = async (): Promise<void> => {
       resourceCache: new Map<string, TaskInputs>(),
     };
 
-    const tasks = await buildTasksForFiles(
+    const tasks = await buildTasksForFiles({
       files,
       rules,
       fileTypeCache,
       context,
-      overridesData
-    );
+      overrides: overridesData,
+    });
     port.postMessage({ tasks } satisfies WorkerResult);
   } catch (error) {
     port.postMessage({ tasks: [] } satisfies WorkerResult);
@@ -54,25 +54,29 @@ const main = async (): Promise<void> => {
   }
 };
 
+interface BuildTasksForFilesInput {
+  readonly files: ReadonlyArray<string>;
+  readonly rules: ReadonlyMap<string, ResolvedRule>;
+  readonly fileTypeCache?: Map<string, FileType>;
+  readonly context: TaskBuilderContext;
+  readonly overrides?: ConfigOverride[];
+}
+
 const buildTasksForFiles = async (
-  files: ReadonlyArray<string>,
-  rules: ReadonlyMap<string, ResolvedRule>,
-  fileTypeCache: Map<string, FileType> | undefined,
-  context: TaskBuilderContext,
-  overrides?: ConfigOverride[]
+  input: BuildTasksForFilesInput
 ): Promise<Task[]> => {
   const tasks: Task[] = [];
-  for (const file of files) {
-    const fileType = fileTypeCache?.get(file) ?? detectFileType(file);
-    const fileRules = overrides?.length
-      ? resolveOverridesForFile(file, rules, overrides)
-      : rules;
-    const fileTasks = await buildTasksForFileTaskCentric(
-      file,
+  for (const file of input.files) {
+    const fileType = input.fileTypeCache?.get(file) ?? detectFileType(file);
+    const fileRules = input.overrides?.length
+      ? resolveOverridesForFile(file, input.rules, input.overrides)
+      : input.rules;
+    const fileTasks = await buildTasksForFileTaskCentric({
+      filePath: file,
       fileType,
-      fileRules,
-      context
-    );
+      rules: fileRules,
+      context: input.context,
+    });
     tasks.push(...fileTasks);
   }
   return tasks;

@@ -39,34 +39,44 @@ export interface DiagnosticAggregator {
   aggregate(input: DiagnosticAggregationInput): AggregatedAnalysisOutput;
 }
 
+function isRuleFailure(value: unknown): value is RuleFailure {
+  if (!value || typeof value !== 'object') return false;
+  const failure = value as Record<string, unknown>;
+  return (
+    typeof failure['filePath'] === 'string' &&
+    typeof failure['line'] === 'number' &&
+    typeof failure['column'] === 'number' &&
+    typeof failure['severity'] === 'string'
+  );
+}
+
 export function isRuleResult(value: unknown): value is RuleResult {
   if (!value || typeof value !== 'object') return false;
   const v = value as Record<string, unknown>;
   if (typeof v['ruleName'] !== 'string') return false;
   if (!Array.isArray(v['failures'])) return false;
-  for (const f of v['failures'] as unknown[]) {
-    if (!f || typeof f !== 'object') return false;
-    const failure = f as Record<string, unknown>;
-    if (typeof failure['filePath'] !== 'string') return false;
-    if (typeof failure['line'] !== 'number') return false;
-    if (typeof failure['column'] !== 'number') return false;
-    if (typeof failure['severity'] !== 'string') return false;
-  }
-  return true;
+  return (v['failures'] as unknown[]).every(isRuleFailure);
+}
+
+function isValidAnalysisStats(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  const stats = value as Record<string, unknown>;
+  return (
+    typeof stats['totalFiles'] === 'number' &&
+    typeof stats['totalErrors'] === 'number' &&
+    typeof stats['totalWarnings'] === 'number' &&
+    typeof stats['duration'] === 'number'
+  );
 }
 
 export function isValidAnalysisResult(value: unknown): value is AnalysisResult {
   if (!value || typeof value !== 'object') return false;
   const v = value as Record<string, unknown>;
-  if (!Array.isArray(v['results'])) return false;
-  if (!Array.isArray(v['parseErrors'])) return false;
-  if (!v['stats'] || typeof v['stats'] !== 'object') return false;
-  const stats = v['stats'] as Record<string, unknown>;
-  if (typeof stats['totalFiles'] !== 'number') return false;
-  if (typeof stats['totalErrors'] !== 'number') return false;
-  if (typeof stats['totalWarnings'] !== 'number') return false;
-  if (typeof stats['duration'] !== 'number') return false;
-  return true;
+  return (
+    Array.isArray(v['results']) &&
+    Array.isArray(v['parseErrors']) &&
+    isValidAnalysisStats(v['stats'])
+  );
 }
 
 function compareStrings(a: string, b: string): number {
@@ -128,6 +138,48 @@ function normalizeAndSortResults(
   });
 }
 
+function partitionCachedTasks(
+  skippedTasks: ReadonlyArray<Task>,
+  cachedResults: ReadonlyMap<string, unknown> | undefined
+): { readonly resolved: RuleResult[]; readonly missing: Task[] } {
+  if (!cachedResults) {
+    return { resolved: [], missing: [...skippedTasks] };
+  }
+
+  const resolved: RuleResult[] = [];
+  const missing: Task[] = [];
+  for (const task of skippedTasks) {
+    const result = cachedResults.get(task.taskId);
+    if (result && isRuleResult(result)) {
+      resolved.push(result);
+    } else {
+      missing.push(task);
+    }
+  }
+  return { resolved, missing };
+}
+
+async function fetchMissingCachedResults(
+  tasksToFetch: ReadonlyArray<Task>,
+  cache: CacheContext
+): Promise<RuleResult[]> {
+  debug(
+    'engine',
+    `Fetching ${tasksToFetch.length} results from cache service...`
+  );
+  const taskIds = tasksToFetch.map((t) => t.taskId);
+  const cachedEntries = await cache.results.getMany(taskIds);
+  const fetched: RuleResult[] = [];
+
+  for (const task of tasksToFetch) {
+    const entry = cachedEntries.get(task.taskId);
+    if (entry && isRuleResult(entry)) {
+      fetched.push(entry);
+    }
+  }
+  return fetched;
+}
+
 export async function retrieveSkippedResults(
   skippedTasks: ReadonlyArray<Task>,
   cachedResults: ReadonlyMap<string, unknown> | undefined,
@@ -140,40 +192,59 @@ export async function retrieveSkippedResults(
     `Retrieving results for ${skippedTasks.length} skipped tasks...`
   );
 
-  const skippedResults: RuleResult[] = [];
-  const tasksToFetch: Task[] = [];
-
-  if (cachedResults) {
-    for (const task of skippedTasks) {
-      const result = cachedResults.get(task.taskId);
-      if (result && isRuleResult(result)) {
-        skippedResults.push(result);
-      } else {
-        tasksToFetch.push(task);
-      }
-    }
-  } else {
-    tasksToFetch.push(...skippedTasks);
+  const { resolved, missing } = partitionCachedTasks(
+    skippedTasks,
+    cachedResults
+  );
+  if (missing.length > 0 && cache) {
+    const fetched = await fetchMissingCachedResults(missing, cache);
+    resolved.push(...fetched);
   }
 
-  if (tasksToFetch.length > 0 && cache) {
+  debug('engine', `Retrieved ${resolved.length} results from cache`);
+  return resolved;
+}
+
+function validatePrecomputedAnalysis(
+  value: unknown
+): AnalysisResult | undefined {
+  if (!value) return undefined;
+  if (!isValidAnalysisResult(value)) {
     debug(
       'engine',
-      `Fetching ${tasksToFetch.length} results from cache service...`
+      'Precomputed analysis failed schema validation — discarding stale cache entry and re-running analysis'
     );
-    const taskIds = tasksToFetch.map((t) => t.taskId);
-    const cachedEntries = await cache.results.getMany(taskIds);
-
-    for (const task of tasksToFetch) {
-      const entry = cachedEntries.get(task.taskId);
-      if (entry && isRuleResult(entry)) {
-        skippedResults.push(entry);
-      }
-    }
+    return undefined;
   }
+  debug(
+    'engine',
+    'Returning precomputed analysis from cache (global hash match)'
+  );
+  return value;
+}
 
-  debug('engine', `Retrieved ${skippedResults.length} results from cache`);
-  return skippedResults;
+function aggregateDiagnostics(
+  input: DiagnosticAggregationInput
+): AggregatedAnalysisOutput {
+  const combined = normalizeAndSortResults([
+    ...input.executedResults,
+    ...input.skippedResults,
+  ]);
+  const cacheHitRate =
+    input.totalTasks > 0
+      ? input.skippedResults.length / input.totalTasks
+      : undefined;
+
+  const analysisResult: AnalysisResult = {
+    results: combined,
+    parseErrors: [...(input.parseErrors ?? [])],
+    stats: calculateStats(combined, input.startTime, cacheHitRate),
+  };
+
+  return {
+    analysisResult,
+    stageTimings: [...(input.stageTimings ?? [])],
+  };
 }
 
 /**
@@ -182,44 +253,8 @@ export async function retrieveSkippedResults(
  */
 export function createDiagnosticAggregator(): DiagnosticAggregator {
   return {
-    validatePrecomputed(value: unknown): AnalysisResult | undefined {
-      if (!value) return undefined;
-      if (!isValidAnalysisResult(value)) {
-        debug(
-          'engine',
-          'Precomputed analysis failed schema validation — discarding stale cache entry and re-running analysis'
-        );
-        return undefined;
-      }
-      debug(
-        'engine',
-        'Returning precomputed analysis from cache (global hash match)'
-      );
-      return value;
-    },
-
+    validatePrecomputed: validatePrecomputedAnalysis,
     retrieveSkippedResults,
-
-    aggregate(input: DiagnosticAggregationInput): AggregatedAnalysisOutput {
-      const combined = normalizeAndSortResults([
-        ...input.executedResults,
-        ...input.skippedResults,
-      ]);
-      const cacheHitRate =
-        input.totalTasks > 0
-          ? input.skippedResults.length / input.totalTasks
-          : undefined;
-
-      const analysisResult: AnalysisResult = {
-        results: combined,
-        parseErrors: [...(input.parseErrors ?? [])],
-        stats: calculateStats(combined, input.startTime, cacheHitRate),
-      };
-
-      return {
-        analysisResult,
-        stageTimings: [...(input.stageTimings ?? [])],
-      };
-    },
+    aggregate: aggregateDiagnostics,
   };
 }
