@@ -32,6 +32,8 @@ These guidelines adapt the engineering practices established for athena.ai to **
 
 ### 3.2 Functions and methods
 
+> For a detailed reference on function structure, design principles, categories, metrics, and review checks, see [docs/guides/anatomy-of-a-good-function.md](./docs/guides/anatomy-of-a-good-function.md).
+
 - **Prefer 5–25 lines** for routine functions. **Review functions over ~30–40 lines** for separate responsibilities; these are heuristics, not mechanical limits for parsers or performance-critical algorithms.
 - A function should perform one coherent operation at one abstraction level, with clear inputs and outputs.
 - Prefer guard clauses and early returns over deeply nested branching. Aim for nesting of two levels or fewer where practical.
@@ -94,6 +96,8 @@ Reporters → Diagnostic contracts
 - Keep errors informative: identify the failing file, rule, location, or operation without leaking sensitive content.
 
 ## 7. Rules engine: extensibility and determinism
+
+> For detailed standards on writing semantic, non-heuristic, robust rules, see [docs/guides/rule-authoring-guidelines.md](./docs/guides/rule-authoring-guidelines.md).
 
 Each analysis rule should:
 
@@ -204,7 +208,7 @@ Do not use a blanket lint/coverage suppression to make a build green. Scope ever
 
 - [ ] The change has one clear purpose and a focused diff.
 - [ ] Files remain at or under the 300-line review target, or justified exceptions are recorded.
-- [ ] Functions are cohesive, readable, and not unnecessarily nested.
+- [ ] Functions are cohesive, readable, and not unnecessarily nested (see [docs/guides/anatomy-of-a-good-function.md](./docs/guides/anatomy-of-a-good-function.md)).
 - [ ] Naming is clear; no vague new modules or unrelated helpers.
 - [ ] Dependencies respect module boundaries; no circular imports.
 - [ ] New rules follow the common contracts and do not duplicate parsing or I/O.
