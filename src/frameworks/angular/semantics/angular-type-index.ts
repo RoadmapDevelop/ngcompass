@@ -22,97 +22,72 @@ const SUBJECT_TYPE_NAMES = new Set([
 
 type OriginCache = WeakMap<ts.Symbol, boolean>;
 
+function checkCachedPackageOrigin(
+  originCaches: Map<string, OriginCache>,
+  symbol: ts.Symbol | undefined,
+  packageName: string
+): boolean {
+  if (!symbol) return false;
+  let cache = originCaches.get(packageName);
+  if (!cache) {
+    cache = new WeakMap();
+    originCaches.set(packageName, cache);
+  }
+  const cached = cache.get(symbol);
+  if (cached !== undefined) return cached;
+
+  const resolved = resolveSymbolOrigin(symbol, packageName);
+  cache.set(symbol, resolved);
+  return resolved;
+}
+
+function matchesPackageType(
+  originCaches: Map<string, OriginCache>,
+  type: ts.Type | undefined,
+  matcher: { readonly names: string | ReadonlySet<string>; readonly pkg: string }
+): boolean {
+  if (!type) return false;
+  const symbol = type.aliasSymbol ?? type.symbol;
+  if (!symbol) return false;
+  const nameMatches =
+    typeof matcher.names === 'string'
+      ? symbol.name === matcher.names
+      : matcher.names.has(symbol.name);
+  return nameMatches && checkCachedPackageOrigin(originCaches, symbol, matcher.pkg);
+}
+
 export function createAngularTypeIndex(
   program: ts.Program | undefined
 ): AngularTypeIndex {
   if (!program) return NULL_INDEX;
 
   const originCaches = new Map<string, OriginCache>();
-
   const isFromPackage = (
     symbol: ts.Symbol | undefined,
     packageName: string
-  ): boolean => {
-    if (!symbol) return false;
-
-    let cache = originCaches.get(packageName);
-    if (!cache) {
-      cache = new WeakMap();
-      originCaches.set(packageName, cache);
-    }
-
-    const cached = cache.get(symbol);
-    if (cached !== undefined) return cached;
-
-    const resolved = resolveSymbolOrigin(symbol, packageName);
-    cache.set(symbol, resolved);
-    return resolved;
-  };
-
-  const matchesType = (
+  ): boolean => checkCachedPackageOrigin(originCaches, symbol, packageName);
+  const match = (
     type: ts.Type | undefined,
-    names: ReadonlySet<string>,
-    packageName: string
-  ): boolean => {
-    if (!type) return false;
-    const symbol = type.aliasSymbol ?? type.symbol;
-    if (!symbol) return false;
-    if (!names.has(symbol.name)) return false;
-    return isFromPackage(symbol, packageName);
-  };
+    names: string | ReadonlySet<string>,
+    pkg: string
+  ): boolean => matchesPackageType(originCaches, type, { names, pkg });
 
   return {
     isFromPackage,
-
     isFromAngularCore: (symbol) => isFromPackage(symbol, '@angular/core'),
-
-    isSignal: (type) => matchesType(type, SIGNAL_TYPE_NAMES, '@angular/core'),
-
+    isSignal: (type) => match(type, SIGNAL_TYPE_NAMES, '@angular/core'),
     isWritableSignal: (type) =>
-      matchesType(type, WRITABLE_SIGNAL_TYPE_NAMES, '@angular/core'),
-
-    isObservable: (type) => {
-      if (!type) return false;
-      const symbol = type.aliasSymbol ?? type.symbol;
-      if (!symbol || symbol.name !== 'Observable') return false;
-      return isFromPackage(symbol, 'rxjs');
-    },
-
-    isSubjectLike: (type) => matchesType(type, SUBJECT_TYPE_NAMES, 'rxjs'),
-
-    isHttpClient: (type) => {
-      if (!type) return false;
-      const symbol = type.aliasSymbol ?? type.symbol;
-      if (!symbol || symbol.name !== 'HttpClient') return false;
-      return isFromPackage(symbol, '@angular/common');
-    },
-
-    isInjectionToken: (type) => {
-      if (!type) return false;
-      const symbol = type.aliasSymbol ?? type.symbol;
-      if (!symbol || symbol.name !== 'InjectionToken') return false;
-      return isFromPackage(symbol, '@angular/core');
-    },
-
-    isEventEmitter: (type) => {
-      if (!type) return false;
-      const symbol = type.aliasSymbol ?? type.symbol;
-      if (!symbol || symbol.name !== 'EventEmitter') return false;
-      return isFromPackage(symbol, '@angular/core');
-    },
-
-    isChangeDetectorRef: (type) => {
-      if (!type) return false;
-      const symbol = type.aliasSymbol ?? type.symbol;
-      if (!symbol || symbol.name !== 'ChangeDetectorRef') return false;
-      return isFromPackage(symbol, '@angular/core');
-    },
-
-    isInjectableClass: (symbol) => {
-      if (!symbol) return false;
-      if (hasInjectableDecorator(symbol)) return true;
-      return isFromAnyAngularPackage(symbol);
-    },
+      match(type, WRITABLE_SIGNAL_TYPE_NAMES, '@angular/core'),
+    isObservable: (type) => match(type, 'Observable', 'rxjs'),
+    isSubjectLike: (type) => match(type, SUBJECT_TYPE_NAMES, 'rxjs'),
+    isHttpClient: (type) => match(type, 'HttpClient', '@angular/common'),
+    isInjectionToken: (type) => match(type, 'InjectionToken', '@angular/core'),
+    isEventEmitter: (type) => match(type, 'EventEmitter', '@angular/core'),
+    isChangeDetectorRef: (type) =>
+      match(type, 'ChangeDetectorRef', '@angular/core'),
+    isInjectableClass: (symbol) =>
+      symbol !== undefined &&
+      (hasInjectableDecorator(symbol) || isFromAnyAngularPackage(symbol)),
   };
 }
 

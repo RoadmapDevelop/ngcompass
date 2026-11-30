@@ -73,72 +73,51 @@ const resolveDiskRoot = (config: CacheConfig): string => {
   return path.resolve(process.cwd(), 'node_modules', '.cache', 'ngcompass');
 };
 
-const createCacheDrivers = (config: CacheConfig) => {
-  const useMemoryOnly = !config.disk?.path;
-  const diskRoot = useMemoryOnly ? MEMORY_LOCATION : resolveDiskRoot(config);
-  const diskTtl = config.disk?.ttl;
+const createMemoryOnlyDrivers = (config: CacheConfig) => {
   const memTtl = config.memory?.ttl;
   const memMax = config.memory?.maxItems;
-
   return {
-    cacheLocation: useMemoryOnly ? MEMORY_LOCATION : diskRoot,
+    cacheLocation: MEMORY_LOCATION,
     sourceDriver: createMemoryDriver<SourceEntry>({ maxItems: memMax }),
     astL1: createMemoryDriver<AstEntry>({ maxItems: AST_L1_MAX_ENTRIES }),
-    astL2: useMemoryOnly
-      ? createAsyncMemoryDriver<AstEntry>(memMax, memTtl)
-      : createDiskDriver<AstEntry>({
-          path: path.join(diskRoot, SUBDIR.ast),
-          ttl: diskTtl,
-        }),
-    resultDriver: useMemoryOnly
-      ? createAsyncMemoryDriver<unknown>(memMax, memTtl)
-      : createPackedFileDriver<unknown>({
-          path: path.join(diskRoot, SUBDIR.results),
-        }),
-    configDriver: useMemoryOnly
-      ? createAsyncMemoryDriver<ConfigValidationResult>(memMax, memTtl)
-      : createAtomicDriver<ConfigValidationResult>({
-          path: path.join(diskRoot, SUBDIR.config),
-        }),
-    metaDriver: useMemoryOnly
-      ? createAsyncMemoryDriver<FileMeta>(memMax, memTtl)
-      : createJsonFileDriver<FileMeta>({
-          path: path.join(diskRoot, SUBDIR.meta),
-        }),
-    planDriver: useMemoryOnly
-      ? createAsyncMemoryDriver<unknown>(memMax, memTtl)
-      : createDiskDriver<unknown>({
-          path: path.join(diskRoot, SUBDIR.plans),
-          ttl: diskTtl,
-        }),
-    fileDriver: useMemoryOnly
-      ? createAsyncMemoryDriver<FileCacheEntry>(memMax, memTtl)
-      : createDiskDriver<FileCacheEntry>({
-          path: path.join(diskRoot, SUBDIR.files),
-          ttl: diskTtl,
-        }),
-    analysisDriver: useMemoryOnly
-      ? createAsyncMemoryDriver<unknown>(memMax, memTtl)
-      : createDiskDriver<unknown>({
-          path: path.join(diskRoot, SUBDIR.analysis),
-          ttl: diskTtl,
-        }),
+    astL2: createAsyncMemoryDriver<AstEntry>(memMax, memTtl),
+    resultDriver: createAsyncMemoryDriver<unknown>(memMax, memTtl),
+    configDriver: createAsyncMemoryDriver<ConfigValidationResult>(memMax, memTtl),
+    metaDriver: createAsyncMemoryDriver<FileMeta>(memMax, memTtl),
+    planDriver: createAsyncMemoryDriver<unknown>(memMax, memTtl),
+    fileDriver: createAsyncMemoryDriver<FileCacheEntry>(memMax, memTtl),
+    analysisDriver: createAsyncMemoryDriver<unknown>(memMax, memTtl),
   };
 };
+
+const createDiskBackedDrivers = (config: CacheConfig) => {
+  const diskRoot = resolveDiskRoot(config);
+  const diskTtl = config.disk?.ttl;
+  const memMax = config.memory?.maxItems;
+  return {
+    cacheLocation: diskRoot,
+    sourceDriver: createMemoryDriver<SourceEntry>({ maxItems: memMax }),
+    astL1: createMemoryDriver<AstEntry>({ maxItems: AST_L1_MAX_ENTRIES }),
+    astL2: createDiskDriver<AstEntry>({ path: path.join(diskRoot, SUBDIR.ast), ttl: diskTtl }),
+    resultDriver: createPackedFileDriver<unknown>({ path: path.join(diskRoot, SUBDIR.results) }),
+    configDriver: createAtomicDriver<ConfigValidationResult>({ path: path.join(diskRoot, SUBDIR.config) }),
+    metaDriver: createJsonFileDriver<FileMeta>({ path: path.join(diskRoot, SUBDIR.meta) }),
+    planDriver: createDiskDriver<unknown>({ path: path.join(diskRoot, SUBDIR.plans), ttl: diskTtl }),
+    fileDriver: createDiskDriver<FileCacheEntry>({ path: path.join(diskRoot, SUBDIR.files), ttl: diskTtl }),
+    analysisDriver: createDiskDriver<unknown>({ path: path.join(diskRoot, SUBDIR.analysis), ttl: diskTtl }),
+  };
+};
+
+const createCacheDrivers = (config: CacheConfig) =>
+  config.disk?.path
+    ? createDiskBackedDrivers(config)
+    : createMemoryOnlyDrivers(config);
 
 type CacheDrivers = ReturnType<typeof createCacheDrivers>;
 
 const collectCacheInfo = async (drivers: CacheDrivers) => {
   const astL1Stats = drivers.astL1.getStats();
-  const [
-    astL2Stats,
-    configStats,
-    resultStats,
-    metaStats,
-    planStats,
-    fileStats,
-    analysisStats,
-  ] = await Promise.all([
+  const [astL2, config, result, meta, plan, file, analysis] = await Promise.all([
     drivers.astL2.getStats(),
     drivers.configDriver.getStats(),
     drivers.resultDriver.getStats(),
@@ -150,109 +129,87 @@ const collectCacheInfo = async (drivers: CacheDrivers) => {
 
   const totalSize =
     astL1Stats.size +
-    astL2Stats.size +
-    configStats.size +
-    resultStats.size +
-    metaStats.size +
-    planStats.size +
-    fileStats.size +
-    analysisStats.size;
+    astL2.size +
+    config.size +
+    result.size +
+    meta.size +
+    plan.size +
+    file.size +
+    analysis.size;
 
   return {
     ast: {
-      l1: {
-        entries: astL1Stats.entries,
-        maxEntries: AST_L1_MAX_ENTRIES,
-        size: astL1Stats.size,
-      },
-      l2: { entries: astL2Stats.entries, size: astL2Stats.size },
+      l1: { entries: astL1Stats.entries, maxEntries: AST_L1_MAX_ENTRIES, size: astL1Stats.size },
+      l2: { entries: astL2.entries, size: astL2.size },
     },
-    config: { entries: configStats.entries, size: configStats.size },
-    results: { entries: resultStats.entries, size: resultStats.size },
+    config: { entries: config.entries, size: config.size },
+    results: { entries: result.entries, size: result.size },
     totalSize,
     location: drivers.cacheLocation,
     version: CACHE_VERSION,
   };
 };
 
+const clearAllCacheDrivers = async (drivers: CacheDrivers): Promise<void> => {
+  drivers.sourceDriver.clear();
+  drivers.astL1.clear();
+  await Promise.all([
+    drivers.astL2.clear(),
+    drivers.resultDriver.clear(),
+    drivers.configDriver.clear(),
+    drivers.metaDriver.clear(),
+    drivers.planDriver.clear(),
+    drivers.fileDriver.clear(),
+    drivers.analysisDriver.clear(),
+  ]);
+};
+
+const clearCacheByType = async (
+  drivers: CacheDrivers,
+  type: 'ast' | 'config' | 'results' | 'all'
+): Promise<void> => {
+  switch (type) {
+    case 'ast':
+      drivers.astL1.clear();
+      await drivers.astL2.clear();
+      return;
+    case 'config':
+      await drivers.configDriver.clear();
+      return;
+    case 'results':
+      await Promise.all([drivers.resultDriver.clear(), drivers.analysisDriver.clear()]);
+      return;
+    case 'all':
+      await clearAllCacheDrivers(drivers);
+  }
+};
+
 export const createCacheContext = (config: CacheConfig = {}): CacheContext => {
   const drivers = createCacheDrivers(config);
-  const {
-    cacheLocation,
-    sourceDriver,
-    astL1,
-    astL2,
-    resultDriver,
-    configDriver,
-    metaDriver,
-    planDriver,
-    fileDriver,
-    analysisDriver,
-  } = drivers;
-
-  const sources = createSourceCache(sourceDriver);
-  const asts = createAstCache(astL1, astL2);
-  const results = createResultCache(resultDriver);
-  const configs = createConfigCache(configDriver);
-  const metas = createMetaCache(metaDriver);
-  const plans = createPlanCache(planDriver);
-  const files = createFileCache(fileDriver);
-  const analysis = createResultCache(analysisDriver);
-
-  const clearAllDrivers = async (): Promise<void> => {
-    sourceDriver.clear();
-    astL1.clear();
-    await Promise.all([
-      astL2.clear(),
-      resultDriver.clear(),
-      configDriver.clear(),
-      metaDriver.clear(),
-      planDriver.clear(),
-      fileDriver.clear(),
-      analysisDriver.clear(),
-    ]);
-  };
-
-  const prune = async (): Promise<void> => {
-    if (isPrunableDriver(astL2)) {
-      await astL2.prune();
-    }
-  };
+  const results = createResultCache(drivers.resultDriver);
+  const metas = createMetaCache(drivers.metaDriver);
+  const analysis = createResultCache(drivers.analysisDriver);
 
   return {
-    sources,
-    asts,
+    sources: createSourceCache(drivers.sourceDriver),
+    asts: createAstCache(drivers.astL1, drivers.astL2),
     results,
-    configs,
+    configs: createConfigCache(drivers.configDriver),
     metas,
-    plans,
-    files,
+    plans: createPlanCache(drivers.planDriver),
+    files: createFileCache(drivers.fileDriver),
     analysis,
     computeHash: (content, salt) =>
       computeCompositeHash(content, salt ?? CACHE_KEY_PREFIX),
-    prune,
-    clear: clearAllDrivers,
-    clearType: async (type) => {
-      switch (type) {
-        case 'ast':
-          astL1.clear();
-          await astL2.clear();
-          break;
-        case 'config':
-          await configDriver.clear();
-          break;
-        case 'results':
-          await Promise.all([resultDriver.clear(), analysisDriver.clear()]);
-          break;
-        case 'all':
-          await clearAllDrivers();
-          break;
-      }
+    prune: async () => {
+      if (isPrunableDriver(drivers.astL2)) await drivers.astL2.prune();
     },
+    clear: () => clearAllCacheDrivers(drivers),
+    clearType: (type) => clearCacheByType(drivers, type),
     flush: async () => {
       await Promise.all([results.flush(), analysis.flush(), metas.flush()]);
     },
-    getCachePath: () => cacheLocation,
+    getCachePath: () => drivers.cacheLocation,
     getInfo: () => collectCacheInfo(drivers),
   };
 };

@@ -4,6 +4,85 @@
 import ts from 'typescript';
 import type { NgModuleInfo } from '../../../core/index.js';
 
+interface NgModuleScanState {
+  readonly ngModuleMap: Map<string, NgModuleInfo>;
+  readonly standaloneComponents: Set<string>;
+}
+
+function buildNgModuleInfo(
+  fileName: string,
+  arg: ts.ObjectLiteralExpression,
+  isStandalone: boolean
+): NgModuleInfo {
+  return {
+    filePath: fileName,
+    declarations: isStandalone
+      ? new Set<string>()
+      : new Set(extractArrayElements(arg, 'declarations')),
+    imports: new Set(extractArrayElements(arg, 'imports')),
+    exports: isStandalone
+      ? new Set<string>()
+      : new Set(extractArrayElements(arg, 'exports')),
+    providers: new Set(extractArrayElements(arg, 'providers')),
+    isStandalone,
+  };
+}
+
+function recordDecoratorInfo(
+  state: NgModuleScanState,
+  fileName: string,
+  info: { readonly name: string; readonly arg: ts.ObjectLiteralExpression | undefined }
+): boolean {
+  if (info.name === 'NgModule') {
+    if (info.arg) state.ngModuleMap.set(fileName, buildNgModuleInfo(fileName, info.arg, false));
+    return true;
+  }
+
+  if (info.name === 'Component') {
+    if (info.arg && extractBoolProp(info.arg, 'standalone')) {
+      state.standaloneComponents.add(fileName);
+      state.ngModuleMap.set(fileName, buildNgModuleInfo(fileName, info.arg, true));
+    }
+    return true;
+  }
+
+  if (info.name === 'Directive' || info.name === 'Pipe') {
+    if (info.arg && extractBoolProp(info.arg, 'standalone')) {
+      state.standaloneComponents.add(fileName);
+    }
+    return true;
+  }
+
+  return false;
+}
+
+function scanClassDecorators(
+  state: NgModuleScanState,
+  fileName: string,
+  statement: ts.ClassDeclaration
+): void {
+  const decorators = ts.canHaveDecorators(statement)
+    ? ts.getDecorators(statement)
+    : undefined;
+  if (!decorators?.length) return;
+
+  for (const decorator of decorators) {
+    const info = getDecoratorCallInfo(decorator);
+    if (info && recordDecoratorInfo(state, fileName, info)) return;
+  }
+}
+
+function scanSourceFileDecorators(
+  state: NgModuleScanState,
+  sourceFile: ts.SourceFile
+): void {
+  for (const statement of sourceFile.statements) {
+    if (ts.isClassDeclaration(statement)) {
+      scanClassDecorators(state, sourceFile.fileName, statement);
+    }
+  }
+}
+
 export function buildNgModuleMap(
   program: ts.Program,
   projectFileSet: Set<string>
@@ -12,71 +91,43 @@ export function buildNgModuleMap(
   standaloneComponents: Set<string>;
   classToFile: Map<string, string>;
 } {
-  const ngModuleMap = new Map<string, NgModuleInfo>();
-  const standaloneComponents = new Set<string>();
+  const state: NgModuleScanState = {
+    ngModuleMap: new Map(),
+    standaloneComponents: new Set(),
+  };
   const classToFile = buildClassToFileMap(program, projectFileSet);
 
   for (const sourceFile of program.getSourceFiles()) {
-    if (sourceFile.isDeclarationFile) continue;
-    if (!projectFileSet.has(sourceFile.fileName)) continue;
-
-    for (const statement of sourceFile.statements) {
-      if (!ts.isClassDeclaration(statement)) continue;
-
-      const decorators = ts.canHaveDecorators(statement)
-        ? ts.getDecorators(statement)
-        : undefined;
-      if (!decorators?.length) continue;
-
-      for (const decorator of decorators) {
-        const info = getDecoratorCallInfo(decorator);
-        if (!info) continue;
-
-        const { name, arg } = info;
-
-        if (name === 'NgModule') {
-          if (arg) {
-            ngModuleMap.set(sourceFile.fileName, {
-              filePath: sourceFile.fileName,
-              declarations: new Set(extractArrayElements(arg, 'declarations')),
-              imports: new Set(extractArrayElements(arg, 'imports')),
-              exports: new Set(extractArrayElements(arg, 'exports')),
-              providers: new Set(extractArrayElements(arg, 'providers')),
-              isStandalone: false,
-            });
-          }
-          break;
-        }
-
-        if (name === 'Component') {
-          const isStandalone = arg ? extractBoolProp(arg, 'standalone') : false;
-          if (isStandalone) {
-            standaloneComponents.add(sourceFile.fileName);
-            ngModuleMap.set(sourceFile.fileName, {
-              filePath: sourceFile.fileName,
-              declarations: new Set<string>(),
-              imports: new Set(arg ? extractArrayElements(arg, 'imports') : []),
-              exports: new Set<string>(),
-              providers: new Set(
-                arg ? extractArrayElements(arg, 'providers') : []
-              ),
-              isStandalone: true,
-            });
-          }
-          break;
-        }
-
-        if (name === 'Directive' || name === 'Pipe') {
-          if (arg && extractBoolProp(arg, 'standalone')) {
-            standaloneComponents.add(sourceFile.fileName);
-          }
-          break;
-        }
-      }
+    if (sourceFile.isDeclarationFile || !projectFileSet.has(sourceFile.fileName)) {
+      continue;
     }
+    scanSourceFileDecorators(state, sourceFile);
   }
 
-  return { ngModuleMap, standaloneComponents, classToFile };
+  return {
+    ngModuleMap: state.ngModuleMap,
+    standaloneComponents: state.standaloneComponents,
+    classToFile,
+  };
+}
+
+function isExportedClass(statement: ts.Statement): statement is ts.ClassDeclaration {
+  if (!ts.isClassDeclaration(statement) || !statement.name) return false;
+  const mods = ts.canHaveModifiers(statement)
+    ? ts.getModifiers(statement)
+    : undefined;
+  return mods?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) ?? false;
+}
+
+function collectExportedClasses(
+  sourceFile: ts.SourceFile,
+  map: Map<string, string>
+): void {
+  for (const statement of sourceFile.statements) {
+    if (isExportedClass(statement) && statement.name) {
+      map.set(statement.name.text, sourceFile.fileName);
+    }
+  }
 }
 
 function buildClassToFileMap(
@@ -84,26 +135,12 @@ function buildClassToFileMap(
   projectFileSet: Set<string>
 ): Map<string, string> {
   const map = new Map<string, string>();
-
   for (const sourceFile of program.getSourceFiles()) {
-    if (sourceFile.isDeclarationFile) continue;
-    if (!projectFileSet.has(sourceFile.fileName)) continue;
-
-    for (const statement of sourceFile.statements) {
-      if (!ts.isClassDeclaration(statement) || !statement.name) continue;
-
-      const mods = ts.canHaveModifiers(statement)
-        ? ts.getModifiers(statement)
-        : undefined;
-      const isExported = mods?.some(
-        (m) => m.kind === ts.SyntaxKind.ExportKeyword
-      );
-      if (!isExported) continue;
-
-      map.set(statement.name.text, sourceFile.fileName);
+    if (sourceFile.isDeclarationFile || !projectFileSet.has(sourceFile.fileName)) {
+      continue;
     }
+    collectExportedClasses(sourceFile, map);
   }
-
   return map;
 }
 

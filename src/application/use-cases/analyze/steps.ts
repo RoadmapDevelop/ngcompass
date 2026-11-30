@@ -120,13 +120,11 @@ export async function runAnalysisStep(
     ruleExecutor,
     fileSystem: defaultNodeFileSystemPort,
     createTypeAwareContext: (rootDir, rootFiles, parserOptions, ctxOptions) =>
-      createTypeAwareAnalysisContext(
-        rootDir,
-        rootFiles,
+      createTypeAwareAnalysisContext(rootDir, rootFiles, {
+        ...ctxOptions,
         parserOptions,
-        ctxOptions,
-        defaultNodeFileSystemPort
-      ),
+        fs: defaultNodeFileSystemPort,
+      }),
     buildFrameworkArtifacts: buildAngularArtifactsFromRuleContext,
     onProgress,
     onFileProgress,

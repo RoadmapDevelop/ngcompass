@@ -41,16 +41,12 @@ process.on('message', (message: TypeAwareWorkerData) => {
 const executeTypeAwareChunk = async (
   data: TypeAwareWorkerData
 ): Promise<void> => {
-  const context = createTypeAwareAnalysisContext(
-    data.rootDir,
-    data.files,
-    data.parserOptions,
-    {
-      buildProjectContext: data.buildProjectContext,
-      programRootFiles: data.programRootFiles,
-    },
-    defaultNodeFileSystemPort
-  );
+  const context = createTypeAwareAnalysisContext(data.rootDir, data.files, {
+    parserOptions: data.parserOptions,
+    buildProjectContext: data.buildProjectContext,
+    programRootFiles: data.programRootFiles,
+    fs: defaultNodeFileSystemPort,
+  });
 
   try {
     await context.warmup();

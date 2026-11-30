@@ -22,13 +22,35 @@ import { buildNgModuleMap } from './ngmodule-map-builder.js';
 
 export { buildImportGraphOnly } from './import-graph-builder.js';
 
+export interface BuildProjectContextParams {
+  readonly program: ts.Program;
+  readonly files: ReadonlyArray<string>;
+  readonly rootDir: string;
+  readonly componentFiles?: ReadonlyMap<string, ComponentFiles>;
+}
+
+function logProjectContextBuilt(
+  context: ProjectContext,
+  durationMs: number
+): void {
+  const edgeCount = countEdges(
+    context.importGraph as Map<string, Set<string>>
+  );
+  debug(
+    'engine',
+    `ProjectContext built in ${durationMs.toFixed(2)}ms` +
+      ` — ${context.projectFiles.size} files, ${edgeCount} import edges,` +
+      ` ${context.barrelFiles.size} barrels, ${context.externalDeps.size} files with ext deps,` +
+      ` ${context.componentGraph.size} components, ${context.templateToComponent.size} template↔component links,` +
+      ` ${context.ngModuleMap.size} NgModules/standalone, ${context.standaloneComponents.size} standalone`
+  );
+}
+
 export function buildProjectContext(
-  program: ts.Program,
-  files: ReadonlyArray<string>,
-  rootDir: string,
-  componentFiles?: ReadonlyMap<string, ComponentFiles>
+  params: BuildProjectContextParams
 ): ProjectContext {
   const start = performance.now();
+  const { program, files, rootDir, componentFiles } = params;
 
   const projectFileSet = buildProjectFileSet(files, rootDir, program);
   const { importGraph, reverseImportGraph, externalDeps } = buildImportGraphs(
@@ -36,27 +58,15 @@ export function buildProjectContext(
     projectFileSet
   );
   const barrelFiles = detectBarrelFiles(program, projectFileSet);
-
   const componentGraph =
     componentFiles ?? buildComponentGraph(projectFileSet, program);
   const templateToComponent = buildTemplateToComponentMap(componentGraph);
-
   const { ngModuleMap, standaloneComponents, classToFile } = buildNgModuleMap(
     program,
     projectFileSet
   );
 
-  const edgeCount = countEdges(importGraph);
-  debug(
-    'engine',
-    `ProjectContext built in ${(performance.now() - start).toFixed(2)}ms` +
-      ` — ${projectFileSet.size} files, ${edgeCount} import edges,` +
-      ` ${barrelFiles.size} barrels, ${externalDeps.size} files with ext deps,` +
-      ` ${componentGraph.size} components, ${templateToComponent.size} template↔component links,` +
-      ` ${ngModuleMap.size} NgModules/standalone, ${standaloneComponents.size} standalone`
-  );
-
-  return {
+  const context: ProjectContext = {
     importGraph: importGraph as ReadonlyMap<string, ReadonlySet<string>>,
     reverseImportGraph: reverseImportGraph as ReadonlyMap<
       string,
@@ -72,4 +82,7 @@ export function buildProjectContext(
     externalDeps: externalDeps as ReadonlyMap<string, ReadonlySet<string>>,
     templateToComponent: templateToComponent as ReadonlyMap<string, string>,
   };
+
+  logProjectContextBuilt(context, performance.now() - start);
+  return context;
 }

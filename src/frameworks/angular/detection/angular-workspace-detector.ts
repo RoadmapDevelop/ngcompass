@@ -169,6 +169,34 @@ async function detectFromNxProjectFiles(
   return projects;
 }
 
+function createDetectionResult(
+  confidence: FrameworkDetection['confidence'],
+  projects: readonly DetectedProject[]
+): FrameworkDetection {
+  return {
+    adapterId: 'angular',
+    detected: projects.length > 0,
+    confidence,
+    projects,
+  };
+}
+
+function buildFallbackPackageProject(
+  packageName: string | undefined,
+  version: string
+): DetectedProject {
+  const projectId = packageName ?? 'angular-app';
+  return {
+    projectId,
+    adapterId: 'angular',
+    root: '',
+    sourceRoot: 'src',
+    version,
+    configHash: hashProjectConfig(['angular-pkg', projectId, version]),
+    tags: ['application'],
+  };
+}
+
 /**
  * Detects Angular projects in a single-app or multi-project workspace.
  */
@@ -177,50 +205,20 @@ export async function detectAngularWorkspace(
 ): Promise<FrameworkDetection> {
   const { version, packageName } = await detectAngularVersion(workspace);
   const fromAngularJson = await detectFromAngularJson(workspace, version);
-
   if (fromAngularJson && fromAngularJson.length > 0) {
-    return {
-      adapterId: 'angular',
-      detected: true,
-      confidence: 'high',
-      projects: fromAngularJson,
-    };
+    return createDetectionResult('high', fromAngularJson);
   }
 
   const fromNx = await detectFromNxProjectFiles(workspace, version);
   if (fromNx.length > 0 && version) {
-    return {
-      adapterId: 'angular',
-      detected: true,
-      confidence: 'high',
-      projects: fromNx,
-    };
+    return createDetectionResult('high', fromNx);
   }
 
   if (version) {
-    const projectId = packageName ?? 'angular-app';
-    return {
-      adapterId: 'angular',
-      detected: true,
-      confidence: 'medium',
-      projects: [
-        {
-          projectId,
-          adapterId: 'angular',
-          root: '',
-          sourceRoot: 'src',
-          version,
-          configHash: hashProjectConfig(['angular-pkg', projectId, version]),
-          tags: ['application'],
-        },
-      ],
-    };
+    return createDetectionResult('medium', [
+      buildFallbackPackageProject(packageName, version),
+    ]);
   }
 
-  return {
-    adapterId: 'angular',
-    detected: false,
-    confidence: 'low',
-    projects: [],
-  };
+  return createDetectionResult('low', []);
 }

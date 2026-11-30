@@ -118,13 +118,11 @@ async function runRealDiskAnalysis(params: {
     ruleExecutor,
     fileSystem: defaultNodeFileSystemPort,
     createTypeAwareContext: (rootDir, files, parserOptions, ctxOptions) =>
-      createTypeAwareAnalysisContext(
-        rootDir,
-        files,
+      createTypeAwareAnalysisContext(rootDir, files, {
+        ...ctxOptions,
         parserOptions,
-        ctxOptions,
-        defaultNodeFileSystemPort
-      ),
+        fs: defaultNodeFileSystemPort,
+      }),
   });
   if (!analysisResult.ok) throw analysisResult.error;
   await cache.flush();

@@ -1,7 +1,7 @@
 # Epic 2 — Frameworks & Infrastructure Adapters (`frameworks`, `infrastructure`)
 
 - **Phase:** Phase 2
-- **Status:** Open
+- **Status:** Done
 - **Estimated Effort:** 2–3 dev-days
 - **Parent Initiative:** [NgCompass Function Anatomy Initiative](../README.md)
 - **Standards:** [docs/guides/anatomy-of-a-good-function.md](../../../guides/anatomy-of-a-good-function.md) · [GUIDELINES.md](../../../../GUIDELINES.md)
@@ -22,12 +22,12 @@ Zero legacy debt entries remain in `tests/architecture/function-anatomy-exceptio
 
 | Ticket | Title | Size | Priority | Dependencies | Status |
 | --- | --- | :---: | :---: | --- | :---: |
-| [`FNA-05`](./FNA-05-angular-framework-adapter-and-semantics.md) | Refactor `src/frameworks/angular/` graph builders and semantics | `M` | P1 | `FNA-02` | Open |
-| [`FNA-06`](./FNA-06-infrastructure-cache-and-workers.md) | Refactor `src/infrastructure/` cache drivers and worker ports | `M` | P1 | `FNA-02` | Open |
+| [`FNA-05`](./FNA-05-angular-framework-adapter-and-semantics.md) | Refactor `src/frameworks/angular/` graph builders and semantics | `M` | P1 | `FNA-02` | Done |
+| [`FNA-06`](./FNA-06-infrastructure-cache-and-workers.md) | Refactor `src/infrastructure/` cache drivers and worker ports | `M` | P1 | `FNA-02` | Done |
 
 ## Epic Verification Checklist
 
-- [ ] All child tickets merged and passing `pnpm build`, `pnpm typecheck`, and `pnpm test`.
-- [ ] All `src/frameworks/` and `src/infrastructure/` entries removed from legacy manifest.
-- [ ] Type-aware analysis and warm-cache benchmarks verified.
-- [ ] Epic Exit Criterion verified.
+- [x] All child tickets merged and passing `pnpm build`, `pnpm typecheck`, and `pnpm test`.
+- [x] All `src/frameworks/` and `src/infrastructure/` entries removed from legacy manifest.
+- [x] Type-aware analysis and warm-cache benchmarks verified.
+- [x] Epic Exit Criterion verified.

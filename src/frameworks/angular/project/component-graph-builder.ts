@@ -8,52 +8,61 @@ import { normalizeTsPath } from './import-graph-builder.js';
 
 const STYLE_EXTENSIONS = ['.scss', '.sass', '.css', '.less'] as const;
 
+function findSiblingStylePaths(
+  dir: string,
+  base: string,
+  projectFileSet: ReadonlySet<string>
+): string[] {
+  const stylePaths: string[] = [];
+  for (const ext of STYLE_EXTENSIONS) {
+    const stylePath = normalizeTsPath(path.join(dir, base + ext));
+    if (projectFileSet.has(stylePath)) stylePaths.push(stylePath);
+  }
+  return stylePaths;
+}
+
+function buildComponentCluster(
+  file: string,
+  projectFileSet: ReadonlySet<string>,
+  program: ts.Program
+): ComponentFiles {
+  const dir = path.dirname(file);
+  const base = path.basename(file, '.ts');
+  const htmlPath = normalizeTsPath(path.join(dir, `${base}.html`));
+  let templatePath = projectFileSet.has(htmlPath) ? htmlPath : undefined;
+  const stylePaths = findSiblingStylePaths(dir, base, projectFileSet);
+
+  if (!templatePath || stylePaths.length === 0) {
+    const decoratorPaths = extractDecoratorAssetPaths({
+      program,
+      componentFile: file,
+      dir,
+      projectFileSet,
+    });
+    if (!templatePath && decoratorPaths.templatePath) {
+      templatePath = decoratorPaths.templatePath;
+    }
+    if (stylePaths.length === 0 && decoratorPaths.stylePaths.length > 0) {
+      stylePaths.push(...decoratorPaths.stylePaths);
+    }
+  }
+
+  const specCandidate = normalizeTsPath(path.join(dir, `${base}.spec.ts`));
+  const specPath = projectFileSet.has(specCandidate)
+    ? specCandidate
+    : undefined;
+  return { tsPath: file, templatePath, stylePaths, specPath };
+}
+
 export function buildComponentGraph(
   projectFileSet: Set<string>,
   program: ts.Program
 ): Map<string, ComponentFiles> {
   const graph = new Map<string, ComponentFiles>();
-
   for (const file of projectFileSet) {
     if (!file.endsWith('.component.ts')) continue;
-
-    const dir = path.dirname(file);
-    const base = path.basename(file, '.ts');
-
-    const htmlPath = normalizeTsPath(path.join(dir, base + '.html'));
-    let templatePath: string | undefined = projectFileSet.has(htmlPath)
-      ? htmlPath
-      : undefined;
-
-    const stylePaths: string[] = [];
-    for (const ext of STYLE_EXTENSIONS) {
-      const stylePath = normalizeTsPath(path.join(dir, base + ext));
-      if (projectFileSet.has(stylePath)) stylePaths.push(stylePath);
-    }
-
-    if (!templatePath || stylePaths.length === 0) {
-      const decoratorPaths = extractDecoratorAssetPaths(
-        program,
-        file,
-        dir,
-        projectFileSet
-      );
-      if (!templatePath && decoratorPaths.templatePath) {
-        templatePath = decoratorPaths.templatePath;
-      }
-      if (stylePaths.length === 0 && decoratorPaths.stylePaths.length > 0) {
-        stylePaths.push(...decoratorPaths.stylePaths);
-      }
-    }
-
-    const specCandidate = normalizeTsPath(path.join(dir, base + '.spec.ts'));
-    const specPath = projectFileSet.has(specCandidate)
-      ? specCandidate
-      : undefined;
-
-    graph.set(file, { tsPath: file, templatePath, stylePaths, specPath });
+    graph.set(file, buildComponentCluster(file, projectFileSet, program));
   }
-
   return graph;
 }
 
@@ -69,54 +78,104 @@ export function buildTemplateToComponentMap(
   return map;
 }
 
-function extractDecoratorAssetPaths(
-  program: ts.Program,
-  componentFile: string,
-  dir: string,
-  projectFileSet: Set<string>
-): { templatePath: string | undefined; stylePaths: string[] } {
-  const sourceFile = program.getSourceFile(componentFile);
-  if (!sourceFile) return { templatePath: undefined, stylePaths: [] };
+interface DecoratorAssetLookup {
+  readonly program: ts.Program;
+  readonly componentFile: string;
+  readonly dir: string;
+  readonly projectFileSet: ReadonlySet<string>;
+}
 
-  const componentArg = findComponentDecoratorArg(sourceFile);
+function resolveProjectAsset(
+  dir: string,
+  expr: ts.Expression,
+  projectFileSet: ReadonlySet<string>
+): string | undefined {
+  const literal = getStringLiteralValue(expr);
+  if (!literal) return undefined;
+  const resolved = normalizeTsPath(path.resolve(dir, literal));
+  return projectFileSet.has(resolved) ? resolved : undefined;
+}
+
+function collectStyleUrls(
+  initializer: ts.Expression,
+  dir: string,
+  projectFileSet: ReadonlySet<string>
+): string[] {
+  if (!ts.isArrayLiteralExpression(initializer)) return [];
+  const results: string[] = [];
+  for (const element of initializer.elements) {
+    const resolved = resolveProjectAsset(dir, element, projectFileSet);
+    if (resolved) results.push(resolved);
+  }
+  return results;
+}
+
+function applyDecoratorAssetProperty(
+  prop: ts.ObjectLiteralElementLike,
+  lookup: DecoratorAssetLookup,
+  acc: { templatePath: string | undefined; readonly stylePaths: string[] }
+): void {
+  if (!ts.isPropertyAssignment(prop) || !ts.isIdentifier(prop.name)) return;
+  const name = prop.name.text;
+  if (name === 'templateUrl') {
+    acc.templatePath =
+      resolveProjectAsset(lookup.dir, prop.initializer, lookup.projectFileSet) ??
+      acc.templatePath;
+  } else if (name === 'styleUrl') {
+    const resolved = resolveProjectAsset(
+      lookup.dir,
+      prop.initializer,
+      lookup.projectFileSet
+    );
+    if (resolved) acc.stylePaths.push(resolved);
+  } else if (name === 'styleUrls') {
+    acc.stylePaths.push(
+      ...collectStyleUrls(prop.initializer, lookup.dir, lookup.projectFileSet)
+    );
+  }
+}
+
+function extractDecoratorAssetPaths(lookup: DecoratorAssetLookup): {
+  templatePath: string | undefined;
+  stylePaths: string[];
+} {
+  const sourceFile = lookup.program.getSourceFile(lookup.componentFile);
+  const componentArg = sourceFile
+    ? findComponentDecoratorArg(sourceFile)
+    : undefined;
   if (!componentArg) return { templatePath: undefined, stylePaths: [] };
 
-  let templatePath: string | undefined;
-  const stylePaths: string[] = [];
-
+  const acc: { templatePath: string | undefined; stylePaths: string[] } = {
+    templatePath: undefined,
+    stylePaths: [],
+  };
   for (const prop of componentArg.properties) {
-    if (!ts.isPropertyAssignment(prop) || !ts.isIdentifier(prop.name)) continue;
-
-    const name = prop.name.text;
-    if (name === 'templateUrl') {
-      const literal = getStringLiteralValue(prop.initializer);
-      if (literal) {
-        const resolved = normalizeTsPath(path.resolve(dir, literal));
-        if (projectFileSet.has(resolved)) templatePath = resolved;
-      }
-      continue;
-    }
-
-    if (name === 'styleUrl') {
-      const literal = getStringLiteralValue(prop.initializer);
-      if (literal) {
-        const resolved = normalizeTsPath(path.resolve(dir, literal));
-        if (projectFileSet.has(resolved)) stylePaths.push(resolved);
-      }
-      continue;
-    }
-
-    if (name === 'styleUrls' && ts.isArrayLiteralExpression(prop.initializer)) {
-      for (const element of prop.initializer.elements) {
-        const literal = getStringLiteralValue(element);
-        if (!literal) continue;
-        const resolved = normalizeTsPath(path.resolve(dir, literal));
-        if (projectFileSet.has(resolved)) stylePaths.push(resolved);
-      }
-    }
+    applyDecoratorAssetProperty(prop, lookup, acc);
   }
+  return acc;
+}
 
-  return { templatePath, stylePaths };
+function getComponentDecoratorArgFromClass(
+  stmt: ts.ClassDeclaration
+): ts.ObjectLiteralExpression | undefined {
+  const decorators = ts.canHaveDecorators(stmt)
+    ? ts.getDecorators(stmt)
+    : undefined;
+  if (!decorators) return undefined;
+
+  for (const decorator of decorators) {
+    const expr = decorator.expression;
+    if (!ts.isCallExpression(expr)) continue;
+    if (
+      !ts.isIdentifier(expr.expression) ||
+      expr.expression.text !== 'Component'
+    ) {
+      continue;
+    }
+    const arg = expr.arguments[0];
+    if (arg && ts.isObjectLiteralExpression(arg)) return arg;
+  }
+  return undefined;
 }
 
 function findComponentDecoratorArg(
@@ -124,23 +183,8 @@ function findComponentDecoratorArg(
 ): ts.ObjectLiteralExpression | undefined {
   for (const stmt of sourceFile.statements) {
     if (!ts.isClassDeclaration(stmt)) continue;
-    const decorators = ts.canHaveDecorators(stmt)
-      ? ts.getDecorators(stmt)
-      : undefined;
-    if (!decorators) continue;
-
-    for (const decorator of decorators) {
-      const expr = decorator.expression;
-      if (!ts.isCallExpression(expr)) continue;
-      if (
-        !ts.isIdentifier(expr.expression) ||
-        expr.expression.text !== 'Component'
-      ) {
-        continue;
-      }
-      const arg = expr.arguments[0];
-      if (arg && ts.isObjectLiteralExpression(arg)) return arg;
-    }
+    const arg = getComponentDecoratorArgFromClass(stmt);
+    if (arg) return arg;
   }
   return undefined;
 }

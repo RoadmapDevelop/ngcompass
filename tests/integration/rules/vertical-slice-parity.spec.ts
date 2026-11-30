@@ -184,13 +184,11 @@ describe('ARC-26 Vertical Slice End-to-End Parity (zero legacy shims)', () => {
       ruleExecutor,
       fileSystem: defaultNodeFileSystemPort,
       createTypeAwareContext: (rootDir, rootFiles, parserOptions, ctxOptions) =>
-        createTypeAwareAnalysisContext(
-          rootDir,
-          rootFiles,
+        createTypeAwareAnalysisContext(rootDir, rootFiles, {
+          ...ctxOptions,
           parserOptions,
-          ctxOptions,
-          defaultNodeFileSystemPort
-        ),
+          fs: defaultNodeFileSystemPort,
+        }),
     });
 
     expect(analysisRes.ok).toBe(true);

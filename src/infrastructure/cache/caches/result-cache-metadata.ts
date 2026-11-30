@@ -27,74 +27,85 @@ export interface ResultMetadataStore {
   delete(hash: string): Promise<void>;
 }
 
+async function getOrCreateMetadata(
+  driver: AsyncDriver<unknown>,
+  hash: string
+): Promise<CacheMetadata> {
+  const metaKey = getResultMetadataKey(hash);
+  const existing = (await driver.get(metaKey)) as CacheMetadata | undefined;
+  if (existing) return existing;
+
+  const newMeta = createInitialMetadata(hash, Date.now());
+  await driver.set(metaKey, newMeta);
+  return newMeta;
+}
+
+async function incrementMetadataHits(
+  driver: AsyncDriver<unknown>,
+  hash: string
+): Promise<void> {
+  const meta = await getOrCreateMetadata(driver, hash);
+  await driver.set(getResultMetadataKey(hash), {
+    ...meta,
+    hits: meta.hits + 1,
+    lastAccess: Date.now(),
+  });
+}
+
+async function updateMetadata(
+  driver: AsyncDriver<unknown>,
+  hash: string,
+  updates: Partial<CacheMetadata>
+): Promise<void> {
+  const existing =
+    ((await driver.get(getResultMetadataKey(hash))) as
+      | CacheMetadata
+      | undefined) ?? (await getOrCreateMetadata(driver, hash));
+  await driver.set(getResultMetadataKey(hash), { ...existing, ...updates });
+}
+
+async function writeMetadataBatch(
+  driver: AsyncDriver<unknown>,
+  updates: ReadonlyArray<readonly [string, CacheMetadata]>
+): Promise<void> {
+  for (let i = 0; i < updates.length; i += RESULT_CACHE_BATCH_SIZE) {
+    const batch = updates.slice(i, i + RESULT_CACHE_BATCH_SIZE);
+    await Promise.all(
+      batch.map(([hash, updated]) =>
+        driver.set(getResultMetadataKey(hash), updated)
+      )
+    );
+  }
+}
+
+async function deleteMetadata(
+  driver: AsyncDriver<unknown>,
+  hash: string
+): Promise<void> {
+  try {
+    await driver.delete(getResultMetadataKey(hash));
+  } catch (error) {
+    debug(
+      'cache',
+      `Failed to delete metadata for ${hash}: ${error instanceof Error ? error.message : String(error)}`
+    );
+  }
+}
+
 export const createResultMetadataStore = (
   driver: AsyncDriver<unknown>
-): ResultMetadataStore => {
-  const getOrCreate = async (hash: string): Promise<CacheMetadata> => {
-    const metaKey = getResultMetadataKey(hash);
-    const existing = (await driver.get(metaKey)) as CacheMetadata | undefined;
-    if (existing) return existing;
-
-    const newMeta = createInitialMetadata(hash, Date.now());
-    await driver.set(metaKey, newMeta);
-    return newMeta;
-  };
-
-  const incrementHits = async (hash: string): Promise<void> => {
-    const meta = await getOrCreate(hash);
-    const updated: CacheMetadata = {
-      ...meta,
-      hits: meta.hits + 1,
-      lastAccess: Date.now(),
-    };
-    await driver.set(getResultMetadataKey(hash), updated);
-  };
-
-  return {
-    getOrCreate,
-    incrementHits,
-    incrementHitsBackground(hash: string): void {
-      incrementHits(hash).catch((err) => {
-        debug(
-          'cache',
-          `incrementHits failed for ${hash}: ${err instanceof Error ? err.message : String(err)}`
-        );
-      });
-    },
-    async update(
-      hash: string,
-      updates: Partial<CacheMetadata>
-    ): Promise<void> {
-      const existing =
-        ((await driver.get(getResultMetadataKey(hash))) as
-          | CacheMetadata
-          | undefined) ?? (await getOrCreate(hash));
-      await driver.set(getResultMetadataKey(hash), {
-        ...existing,
-        ...updates,
-      });
-    },
-    async writeBatch(
-      updates: ReadonlyArray<readonly [string, CacheMetadata]>
-    ): Promise<void> {
-      for (let i = 0; i < updates.length; i += RESULT_CACHE_BATCH_SIZE) {
-        const batch = updates.slice(i, i + RESULT_CACHE_BATCH_SIZE);
-        await Promise.all(
-          batch.map(([hash, updated]) =>
-            driver.set(getResultMetadataKey(hash), updated)
-          )
-        );
-      }
-    },
-    async delete(hash: string): Promise<void> {
-      try {
-        await driver.delete(getResultMetadataKey(hash));
-      } catch (error) {
-        debug(
-          'cache',
-          `Failed to delete metadata for ${hash}: ${error instanceof Error ? error.message : String(error)}`
-        );
-      }
-    },
-  };
-};
+): ResultMetadataStore => ({
+  getOrCreate: (hash) => getOrCreateMetadata(driver, hash),
+  incrementHits: (hash) => incrementMetadataHits(driver, hash),
+  incrementHitsBackground: (hash) => {
+    incrementMetadataHits(driver, hash).catch((err) => {
+      debug(
+        'cache',
+        `incrementHits failed for ${hash}: ${err instanceof Error ? err.message : String(err)}`
+      );
+    });
+  },
+  update: (hash, updates) => updateMetadata(driver, hash, updates),
+  writeBatch: (updates) => writeMetadataBatch(driver, updates),
+  delete: (hash) => deleteMetadata(driver, hash),
+});

@@ -41,115 +41,118 @@ const tryUnlink = async (filePath: string): Promise<void> => {
   }
 };
 
+interface AtomicDriverState {
+  readonly cacheDir: string;
+  catalog: Set<string> | null;
+  catalogPromise: Promise<void> | null;
+  catalogGeneration: number;
+}
+
+const getAtomicFilePath = (cacheDir: string, key: string): string =>
+  path.join(cacheDir, `${key}${JSON_EXTENSION}`);
+
+async function ensureAtomicDir(cacheDir: string): Promise<void> {
+  try {
+    await fs.mkdir(cacheDir, { recursive: true });
+  } catch (err) {
+    const code =
+      err && typeof err === 'object' && 'code' in err ? err.code : undefined;
+    if (code !== 'EEXIST') {
+      const message = err instanceof Error ? err.message : String(err);
+      debug('cache', `Failed to create cache directory ${cacheDir}: ${message}`);
+    }
+  }
+}
+
+async function ensureAtomicCatalog(state: AtomicDriverState): Promise<void> {
+  if (state.catalog) return;
+  if (!state.catalogPromise) {
+    const localGeneration = state.catalogGeneration;
+    state.catalogPromise = (async () => {
+      try {
+        await ensureAtomicDir(state.cacheDir);
+        const files = await safeReadDir(state.cacheDir);
+        if (state.catalogGeneration === localGeneration) {
+          state.catalog = new Set(listJsonKeys(files));
+        }
+      } finally {
+        state.catalogPromise = null;
+        if (!state.catalog) state.catalog = new Set();
+      }
+    })();
+  }
+  await state.catalogPromise;
+}
+
+async function readAtomicEntry<T>(
+  state: AtomicDriverState,
+  key: string
+): Promise<T | undefined> {
+  if (state.catalog && !state.catalog.has(key)) return undefined;
+  const data = await tryReadJsonFile(getAtomicFilePath(state.cacheDir, key));
+  if (data === undefined) {
+    state.catalog?.delete(key);
+    return undefined;
+  }
+  try {
+    return JSON.parse(data) as T;
+  } catch {
+    state.catalog?.delete(key);
+    return undefined;
+  }
+}
+
+async function writeAtomicEntry<T>(
+  state: AtomicDriverState,
+  key: string,
+  value: T
+): Promise<void> {
+  await ensureAtomicDir(state.cacheDir);
+  await writeFileAtomic(getAtomicFilePath(state.cacheDir, key), JSON.stringify(value), {
+    encoding: 'utf-8',
+  });
+  if (state.catalog || state.catalogPromise) {
+    if (state.catalogPromise) await state.catalogPromise;
+    state.catalog?.add(key);
+  }
+}
+
+async function clearAtomicDir(state: AtomicDriverState): Promise<void> {
+  try {
+    await fs.rm(state.cacheDir, { recursive: true, force: true });
+  } catch {
+    // Best-effort directory cleanup before recreating cacheDir.
+  }
+  await ensureAtomicDir(state.cacheDir);
+  state.catalogGeneration += 1;
+  state.catalog = new Set();
+}
+
 export const createAtomicDriver = <T>(
   config: DiskDriverConfig
 ): AsyncDriver<T> => {
-  const cacheDir = config.path;
-  const getFilePath = (key: string): string =>
-    path.join(cacheDir, `${key}${JSON_EXTENSION}`);
-
-  let catalog: Set<string> | null = null;
-  let catalogPromise: Promise<void> | null = null;
-  let catalogGeneration = 0;
-
-  const ensureDir = async (): Promise<void> => {
-    try {
-      await fs.mkdir(cacheDir, { recursive: true });
-    } catch (err) {
-      const code =
-        err && typeof err === 'object' && 'code' in err ? err.code : undefined;
-      if (code !== 'EEXIST') {
-        const message = err instanceof Error ? err.message : String(err);
-        debug(
-          'cache',
-          `Failed to create cache directory ${cacheDir}: ${message}`
-        );
-      }
-    }
-  };
-
-  const ensureCatalog = async (): Promise<void> => {
-    if (catalog) return;
-    if (!catalogPromise) {
-      const localGeneration = catalogGeneration;
-      catalogPromise = (async () => {
-        try {
-          await ensureDir();
-          const files = await safeReadDir(cacheDir);
-          if (catalogGeneration === localGeneration) {
-            catalog = new Set(listJsonKeys(files));
-          }
-        } finally {
-          catalogPromise = null;
-          if (!catalog) catalog = new Set();
-        }
-      })();
-    }
-    await catalogPromise;
-  };
-
-  const syncCatalogInsert = async (key: string): Promise<void> => {
-    if (catalogPromise) await catalogPromise;
-    catalog?.add(key);
-  };
-
-  const syncCatalogRemove = async (key: string): Promise<void> => {
-    if (catalogPromise) await catalogPromise;
-    catalog?.delete(key);
+  const state: AtomicDriverState = {
+    cacheDir: config.path,
+    catalog: null,
+    catalogPromise: null,
+    catalogGeneration: 0,
   };
 
   return {
-    get: async (key) => {
-      if (catalog && !catalog.has(key)) return undefined;
-
-      const filePath = getFilePath(key);
-      const data = await tryReadJsonFile(filePath);
-      if (data === undefined) {
-        catalog?.delete(key);
-        return undefined;
-      }
-
-      try {
-        return JSON.parse(data) as T;
-      } catch {
-        catalog?.delete(key);
-        return undefined;
-      }
-    },
-
-    set: async (key, value) => {
-      await ensureDir();
-      await writeFileAtomic(getFilePath(key), JSON.stringify(value), {
-        encoding: 'utf-8',
-      });
-      if (catalog || catalogPromise) {
-        await syncCatalogInsert(key);
-      }
-    },
-
+    get: (key) => readAtomicEntry<T>(state, key),
+    set: (key, value) => writeAtomicEntry(state, key, value),
     has: async (key) => {
-      await ensureCatalog();
-      return catalog?.has(key) ?? false;
+      await ensureAtomicCatalog(state);
+      return state.catalog?.has(key) ?? false;
     },
-
     delete: async (key) => {
-      await tryUnlink(getFilePath(key));
-      if (catalog || catalogPromise) {
-        await syncCatalogRemove(key);
+      await tryUnlink(getAtomicFilePath(state.cacheDir, key));
+      if (state.catalog || state.catalogPromise) {
+        if (state.catalogPromise) await state.catalogPromise;
+        state.catalog?.delete(key);
       }
     },
-
-    clear: async () => {
-      try {
-        await fs.rm(cacheDir, { recursive: true, force: true });
-      } catch {
-        // Best-effort directory cleanup before recreating cacheDir.
-      }
-      await ensureDir();
-      catalogGeneration += 1;
-      catalog = new Set();
-    },
-
-    getStats: async () => getDirectoryStats(cacheDir),
+    clear: () => clearAtomicDir(state),
+    getStats: async () => getDirectoryStats(state.cacheDir),
   };
 };

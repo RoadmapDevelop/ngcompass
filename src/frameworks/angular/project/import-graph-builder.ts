@@ -36,6 +36,79 @@ export function buildProjectFileSet(
   return set;
 }
 
+interface ImportGraphBuildContext {
+  readonly compilerOptions: ts.CompilerOptions;
+  readonly resolutionCache: ts.ModuleResolutionCache;
+  readonly projectFileSet: ReadonlySet<string>;
+  readonly importGraph: Map<string, Set<string>>;
+  readonly reverseImportGraph: Map<string, Set<string>>;
+  readonly externalDeps: Map<string, Set<string>>;
+}
+
+function addMapSetEntry(
+  map: Map<string, Set<string>>,
+  key: string,
+  value: string
+): void {
+  let set = map.get(key);
+  if (!set) {
+    set = new Set();
+    map.set(key, set);
+  }
+  set.add(value);
+}
+
+function recordSpecifierEdge(
+  ctx: ImportGraphBuildContext,
+  fromFile: string,
+  specifier: string
+): void {
+  const resolved = ts.resolveModuleName(
+    specifier,
+    fromFile,
+    ctx.compilerOptions,
+    ts.sys,
+    ctx.resolutionCache
+  );
+  const toFile = resolved.resolvedModule?.resolvedFileName;
+
+  if (toFile && ctx.projectFileSet.has(toFile)) {
+    ctx.importGraph.get(fromFile)!.add(toFile);
+    addMapSetEntry(ctx.reverseImportGraph, toFile, fromFile);
+    return;
+  }
+
+  const pkgName = extractPackageName(specifier);
+  if (pkgName) addMapSetEntry(ctx.externalDeps, fromFile, pkgName);
+}
+
+function createImportGraphContext(
+  program: ts.Program,
+  projectFileSet: ReadonlySet<string>
+): ImportGraphBuildContext {
+  const compilerOptions = program.getCompilerOptions();
+  const importGraph = new Map<string, Set<string>>();
+  const reverseImportGraph = new Map<string, Set<string>>();
+  for (const file of projectFileSet) {
+    importGraph.set(file, new Set());
+    reverseImportGraph.set(file, new Set());
+  }
+  return {
+    compilerOptions,
+    resolutionCache: ts.createModuleResolutionCache(
+      program.getCurrentDirectory(),
+      ts.sys.useCaseSensitiveFileNames
+        ? (fileName) => fileName
+        : (fileName) => fileName.toLowerCase(),
+      compilerOptions
+    ),
+    projectFileSet,
+    importGraph,
+    reverseImportGraph,
+    externalDeps: new Map(),
+  };
+}
+
 export function buildImportGraphs(
   program: ts.Program,
   projectFileSet: Set<string>
@@ -44,65 +117,22 @@ export function buildImportGraphs(
   reverseImportGraph: Map<string, Set<string>>;
   externalDeps: Map<string, Set<string>>;
 } {
-  const compilerOptions = program.getCompilerOptions();
-  const moduleResolutionCache = ts.createModuleResolutionCache(
-    program.getCurrentDirectory(),
-    ts.sys.useCaseSensitiveFileNames
-      ? (fileName) => fileName
-      : (fileName) => fileName.toLowerCase(),
-    compilerOptions
-  );
-  const importGraph = new Map<string, Set<string>>();
-  const reverseImportGraph = new Map<string, Set<string>>();
-  const externalDeps = new Map<string, Set<string>>();
-
-  for (const file of projectFileSet) {
-    importGraph.set(file, new Set());
-    reverseImportGraph.set(file, new Set());
-  }
+  const ctx = createImportGraphContext(program, projectFileSet);
 
   for (const sourceFile of program.getSourceFiles()) {
-    if (sourceFile.isDeclarationFile) continue;
-    if (!projectFileSet.has(sourceFile.fileName)) continue;
-
-    const fromFile = sourceFile.fileName;
-    const moduleSpecifiers = collectModuleSpecifiers(sourceFile);
-
-    for (const specifier of moduleSpecifiers) {
-      const resolved = ts.resolveModuleName(
-        specifier,
-        fromFile,
-        compilerOptions,
-        ts.sys,
-        moduleResolutionCache
-      );
-
-      const toFile = resolved.resolvedModule?.resolvedFileName;
-
-      if (toFile && projectFileSet.has(toFile)) {
-        importGraph.get(fromFile)!.add(toFile);
-
-        let reverseSet = reverseImportGraph.get(toFile);
-        if (!reverseSet) {
-          reverseSet = new Set();
-          reverseImportGraph.set(toFile, reverseSet);
-        }
-        reverseSet.add(fromFile);
-      } else {
-        const pkgName = extractPackageName(specifier);
-        if (pkgName) {
-          let extSet = externalDeps.get(fromFile);
-          if (!extSet) {
-            extSet = new Set();
-            externalDeps.set(fromFile, extSet);
-          }
-          extSet.add(pkgName);
-        }
-      }
+    if (sourceFile.isDeclarationFile || !projectFileSet.has(sourceFile.fileName)) {
+      continue;
+    }
+    for (const specifier of collectModuleSpecifiers(sourceFile)) {
+      recordSpecifierEdge(ctx, sourceFile.fileName, specifier);
     }
   }
 
-  return { importGraph, reverseImportGraph, externalDeps };
+  return {
+    importGraph: ctx.importGraph,
+    reverseImportGraph: ctx.reverseImportGraph,
+    externalDeps: ctx.externalDeps,
+  };
 }
 
 export function detectBarrelFiles(
