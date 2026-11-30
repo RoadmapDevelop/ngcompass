@@ -3,29 +3,56 @@
  */
 import type { RuleResult, WorkerFileProgress } from '../../core/index.js';
 
-export function buildWorkerProgress(
-  filePath: string,
-  taskCount: number,
-  results: ReadonlyArray<RuleResult>,
-  duration: number,
-  typeAware: boolean
-): WorkerFileProgress {
+export interface BuildWorkerProgressParams {
+  readonly filePath: string;
+  readonly taskCount: number;
+  readonly results: ReadonlyArray<RuleResult>;
+  readonly duration: number;
+  readonly typeAware: boolean;
+}
+
+interface SeverityCounts {
+  readonly errorCount: number;
+  readonly warningCount: number;
+}
+
+function countFailureSeverities(
+  failures: RuleResult['failures']
+): SeverityCounts {
+  let errorCount = 0;
+  let warningCount = 0;
+  for (const failure of failures) {
+    if (failure.severity === 'error') errorCount++;
+    else if (failure.severity === 'warn') warningCount++;
+  }
+  return { errorCount, warningCount };
+}
+
+function countResultSeverities(
+  results: ReadonlyArray<RuleResult>
+): SeverityCounts {
   let errorCount = 0;
   let warningCount = 0;
   for (const result of results) {
-    for (const failure of result.failures) {
-      if (failure.severity === 'error') errorCount++;
-      else if (failure.severity === 'warn') warningCount++;
-    }
+    const counts = countFailureSeverities(result.failures);
+    errorCount += counts.errorCount;
+    warningCount += counts.warningCount;
   }
+  return { errorCount, warningCount };
+}
+
+export function buildWorkerProgress(
+  params: BuildWorkerProgressParams
+): WorkerFileProgress {
+  const { errorCount, warningCount } = countResultSeverities(params.results);
   return {
     kind: 'file-progress',
-    filePath,
-    taskCount,
+    filePath: params.filePath,
+    taskCount: params.taskCount,
     issueCount: errorCount + warningCount,
     errorCount,
     warningCount,
-    duration,
-    typeAware,
+    duration: params.duration,
+    typeAware: params.typeAware,
   };
 }

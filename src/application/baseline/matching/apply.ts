@@ -9,71 +9,121 @@ import { reconcileRenames } from './reconcile.js';
 
 const PAIR_SEPARATOR = String.fromCharCode(0);
 
-export function applyBaseline(
-  results: ReadonlyArray<RuleResult>,
-  baseline: BaselineFile,
-  scope: BaselineScope,
-  rootDir: string
-): BaselineOutcome {
-  const scannedKeys = toScannedKeys(scope.files, rootDir);
-  const reconciled = reconcileRenames(baseline, scannedKeys);
-  const failuresByPair = groupFailures(results, rootDir);
+export interface ApplyBaselineInput {
+  readonly results: ReadonlyArray<RuleResult>;
+  readonly baseline: BaselineFile;
+  readonly scope: BaselineScope;
+  readonly rootDir: string;
+}
 
-  const suppressed = new Set<RuleFailure>();
-  const overAllowance = new Map<RuleFailure, string>();
-  let suppressedCount = 0;
-  const staleEntries: StaleEntry[] = [];
+interface ApplyState {
+  readonly suppressed: Set<RuleFailure>;
+  readonly overAllowance: Map<RuleFailure, string>;
+  suppressedCount: number;
+  readonly staleEntries: StaleEntry[];
+}
+
+interface ApplyFileContext {
+  readonly scope: BaselineScope;
+  readonly failuresByPair: ReadonlyMap<string, RuleFailure[]>;
+  readonly state: ApplyState;
+}
+
+interface RuleAllowance {
+  readonly fileKey: string;
+  readonly ruleName: string;
+  readonly recorded: number;
+}
+
+interface FailureGroupState {
+  readonly rootDir: string;
+  readonly grouped: Map<string, RuleFailure[]>;
+  readonly keyCache: Map<string, string>;
+}
+
+export function applyBaseline(input: ApplyBaselineInput): BaselineOutcome {
+  const scannedKeys = toScannedKeys(input.scope.files, input.rootDir);
+  const reconciled = reconcileRenames(input.baseline, scannedKeys);
+  const failuresByPair = groupFailures(input.results, input.rootDir);
+  const state = createApplyState();
+  const context: ApplyFileContext = { scope: input.scope, failuresByPair, state };
 
   for (const fileKey of Object.keys(reconciled.entries)) {
     if (!scannedKeys.has(fileKey)) continue;
-    const counts = reconciled.entries[fileKey];
-
-    for (const ruleName of Object.keys(counts)) {
-      if (!scope.rules.has(ruleName)) continue;
-
-      const recorded = counts[ruleName];
-      const failures = failuresByPair.get(toPairKey(fileKey, ruleName)) ?? [];
-
-      if (failures.length > recorded) {
-        failures.sort(compareFailures);
-      }
-
-      const hidden = Math.min(recorded, failures.length);
-      for (let i = 0; i < hidden; i++) {
-        suppressed.add(failures[i]);
-      }
-      suppressedCount += hidden;
-
-      if (failures.length > recorded) {
-        const note = buildAllowanceNote(recorded, failures.length);
-        for (let i = hidden; i < failures.length; i++) {
-          overAllowance.set(failures[i], note);
-        }
-      }
-
-      if (recorded > failures.length) {
-        staleEntries.push({
-          filePath: fileKey,
-          ruleName,
-          recorded,
-          found: failures.length,
-        });
-      }
-    }
+    applyFileEntries(fileKey, reconciled.entries[fileKey], context);
   }
 
-  const isUnchanged = suppressed.size === 0 && overAllowance.size === 0;
-
+  const isUnchanged = state.suppressed.size === 0 && state.overAllowance.size === 0;
   return {
     results: isUnchanged
-      ? results
-      : rebuild(results, suppressed, overAllowance),
-    suppressedCount,
-    staleEntries,
+      ? input.results
+      : rebuild(input.results, state.suppressed, state.overAllowance),
+    suppressedCount: state.suppressedCount,
+    staleEntries: state.staleEntries,
     renamed: reconciled.renamed,
     unmatchedFiles: reconciled.unmatchedFiles,
     ambiguousFiles: reconciled.ambiguousFiles,
   };
+}
+
+function createApplyState(): ApplyState {
+  return {
+    suppressed: new Set<RuleFailure>(),
+    overAllowance: new Map<RuleFailure, string>(),
+    suppressedCount: 0,
+    staleEntries: [],
+  };
+}
+
+function applyFileEntries(
+  fileKey: string,
+  counts: Readonly<Record<string, number>>,
+  context: ApplyFileContext
+): void {
+  for (const ruleName of Object.keys(counts)) {
+    if (!context.scope.rules.has(ruleName)) continue;
+    applyRuleAllowance({ fileKey, ruleName, recorded: counts[ruleName] }, context);
+  }
+}
+
+function applyRuleAllowance(
+  allowance: RuleAllowance,
+  context: ApplyFileContext
+): void {
+  const failures =
+    context.failuresByPair.get(toPairKey(allowance.fileKey, allowance.ruleName)) ?? [];
+  if (failures.length > allowance.recorded) {
+    failures.sort(compareFailures);
+  }
+
+  const hidden = Math.min(allowance.recorded, failures.length);
+  for (let i = 0; i < hidden; i++) {
+    context.state.suppressed.add(failures[i]);
+  }
+  context.state.suppressedCount += hidden;
+
+  if (failures.length > allowance.recorded) {
+    recordOverAllowance(failures, allowance.recorded, context.state.overAllowance);
+  }
+  if (allowance.recorded > failures.length) {
+    context.state.staleEntries.push({
+      filePath: allowance.fileKey,
+      ruleName: allowance.ruleName,
+      recorded: allowance.recorded,
+      found: failures.length,
+    });
+  }
+}
+
+function recordOverAllowance(
+  failures: readonly RuleFailure[],
+  recorded: number,
+  overAllowance: Map<RuleFailure, string>
+): void {
+  const note = buildAllowanceNote(recorded, failures.length);
+  for (let i = recorded; i < failures.length; i++) {
+    overAllowance.set(failures[i], note);
+  }
 }
 
 function toScannedKeys(
@@ -91,25 +141,39 @@ function groupFailures(
   results: ReadonlyArray<RuleResult>,
   rootDir: string
 ): Map<string, RuleFailure[]> {
-  const grouped = new Map<string, RuleFailure[]>();
-  const keyCache = new Map<string, string>();
+  const state: FailureGroupState = {
+    rootDir,
+    grouped: new Map<string, RuleFailure[]>(),
+    keyCache: new Map<string, string>(),
+  };
 
   for (const result of results) {
-    for (const failure of result.failures) {
-      let fileKey = keyCache.get(failure.filePath);
-      if (fileKey === undefined) {
-        fileKey = toBaselineKey(failure.filePath, rootDir);
-        keyCache.set(failure.filePath, fileKey);
-      }
-
-      const pairKey = toPairKey(fileKey, failure.ruleName);
-      const existing = grouped.get(pairKey);
-      if (existing) existing.push(failure);
-      else grouped.set(pairKey, [failure]);
-    }
+    addResultFailures(result, state);
   }
 
-  return grouped;
+  return state.grouped;
+}
+
+function addResultFailures(result: RuleResult, state: FailureGroupState): void {
+  for (const failure of result.failures) {
+    const fileKey = resolveCachedKey(failure.filePath, state.rootDir, state.keyCache);
+    const pairKey = toPairKey(fileKey, failure.ruleName);
+    const existing = state.grouped.get(pairKey);
+    if (existing) existing.push(failure);
+    else state.grouped.set(pairKey, [failure]);
+  }
+}
+
+function resolveCachedKey(
+  filePath: string,
+  rootDir: string,
+  keyCache: Map<string, string>
+): string {
+  const cached = keyCache.get(filePath);
+  if (cached !== undefined) return cached;
+  const key = toBaselineKey(filePath, rootDir);
+  keyCache.set(filePath, key);
+  return key;
 }
 
 function rebuild(
@@ -118,37 +182,39 @@ function rebuild(
   overAllowance: ReadonlyMap<RuleFailure, string>
 ): RuleResult[] {
   const rebuilt: RuleResult[] = [];
-
   for (const result of results) {
-    const kept: RuleFailure[] = [];
-    let isChanged = false;
+    const next = rebuildResult(result, suppressed, overAllowance);
+    if (next !== null) rebuilt.push(next);
+  }
+  return rebuilt;
+}
 
-    for (const failure of result.failures) {
-      if (suppressed.has(failure)) {
-        isChanged = true;
-        continue;
-      }
+function rebuildResult(
+  result: RuleResult,
+  suppressed: ReadonlySet<RuleFailure>,
+  overAllowance: ReadonlyMap<RuleFailure, string>
+): RuleResult | null {
+  const kept: RuleFailure[] = [];
+  let isChanged = false;
 
-      const note = overAllowance.get(failure);
-      if (note === undefined) {
-        kept.push(failure);
-        continue;
-      }
-
-      kept.push({ ...failure, message: `${failure.message} ${note}` });
+  for (const failure of result.failures) {
+    if (suppressed.has(failure)) {
       isChanged = true;
-    }
-
-    if (!isChanged) {
-      rebuilt.push(result);
       continue;
     }
-    if (kept.length === 0) continue;
 
-    rebuilt.push({ ...result, failures: kept });
+    const note = overAllowance.get(failure);
+    if (note === undefined) {
+      kept.push(failure);
+      continue;
+    }
+
+    kept.push({ ...failure, message: `${failure.message} ${note}` });
+    isChanged = true;
   }
 
-  return rebuilt;
+  if (!isChanged) return result;
+  return kept.length === 0 ? null : { ...result, failures: kept };
 }
 
 function buildAllowanceNote(recorded: number, found: number): string {

@@ -17,14 +17,7 @@ export function serializeBaseline(baseline: BaselineFile): string {
     const counts = baseline.entries[filePath];
     if (!counts) continue;
 
-    const sortedRules = Object.keys(counts).sort();
-    const ruleCounts: Record<string, number> = {};
-    for (const ruleName of sortedRules) {
-      const count = counts[ruleName];
-      if (count === undefined || count <= 0) continue;
-      ruleCounts[ruleName] = count;
-    }
-
+    const ruleCounts = collectPositiveRuleCounts(counts);
     if (Object.keys(ruleCounts).length > 0) {
       entries[filePath] = ruleCounts;
     }
@@ -38,32 +31,58 @@ export function parseBaseline(
   raw: string,
   filePath: string
 ): Result<BaselineFile, BaselineError> {
+  const parsedResult = parseJsonObject(raw, filePath);
+  if (!parsedResult.ok) return parsedResult;
+
+  const versionResult = validateVersion(parsedResult.data, filePath);
+  if (!versionResult.ok) return versionResult;
+
+  const entriesResult = validateEntries(parsedResult.data['entries'], filePath);
+  if (!entriesResult.ok) return entriesResult;
+
+  return Ok({ version: versionResult.data, entries: entriesResult.data });
+}
+
+function collectPositiveRuleCounts(
+  counts: Readonly<Record<string, number>>
+): Record<string, number> {
+  const ruleCounts: Record<string, number> = {};
+  for (const ruleName of Object.keys(counts).sort()) {
+    const count = counts[ruleName];
+    if (count === undefined || count <= 0) continue;
+    ruleCounts[ruleName] = count;
+  }
+  return ruleCounts;
+}
+
+function parseJsonObject(
+  raw: string,
+  filePath: string
+): Result<Record<string, unknown>, BaselineError> {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch (error: unknown) {
-    return Err({
-      kind: 'BaselineMalformed',
-      path: filePath,
-      detail: error instanceof Error ? error.message : String(error),
-    });
+    return malformedError(
+      filePath,
+      error instanceof Error ? error.message : String(error)
+    );
   }
 
   if (!isRecord(parsed)) {
-    return Err({
-      kind: 'BaselineMalformed',
-      path: filePath,
-      detail: 'Expected a JSON object at the top level',
-    });
+    return malformedError(filePath, 'Expected a JSON object at the top level');
   }
 
+  return Ok(parsed);
+}
+
+function validateVersion(
+  parsed: Record<string, unknown>,
+  filePath: string
+): Result<number, BaselineError> {
   const version = parsed['version'];
   if (typeof version !== 'number' || !Number.isInteger(version)) {
-    return Err({
-      kind: 'BaselineMalformed',
-      path: filePath,
-      detail: 'Missing or non-integer "version" field',
-    });
+    return malformedError(filePath, 'Missing or non-integer "version" field');
   }
 
   if (version !== BASELINE_VERSION) {
@@ -75,47 +94,61 @@ export function parseBaseline(
     });
   }
 
-  const entries = parsed['entries'];
-  if (!isRecord(entries)) {
-    return Err({
-      kind: 'BaselineMalformed',
-      path: filePath,
-      detail: 'Missing or non-object "entries" field',
-    });
+  return Ok(version);
+}
+
+function validateEntries(
+  rawEntries: unknown,
+  filePath: string
+): Result<Record<string, Record<string, number>>, BaselineError> {
+  if (!isRecord(rawEntries)) {
+    return malformedError(filePath, 'Missing or non-object "entries" field');
   }
 
   const validated: Record<string, Record<string, number>> = {};
-  for (const fileKey of Object.keys(entries)) {
-    const counts = entries[fileKey];
-    if (!isRecord(counts)) {
-      return Err({
-        kind: 'BaselineMalformed',
-        path: filePath,
-        detail: `Entry "${fileKey}" is not an object of rule counts`,
-      });
-    }
-
-    const ruleCounts: Record<string, number> = {};
-    for (const ruleName of Object.keys(counts)) {
-      const count = counts[ruleName];
-      if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) {
-        return Err({
-          kind: 'BaselineMalformed',
-          path: filePath,
-          detail: `Count for "${fileKey}" / "${ruleName}" must be a non-negative integer`,
-        });
-      }
-      if (count > 0) {
-        ruleCounts[ruleName] = count;
-      }
-    }
-
-    if (Object.keys(ruleCounts).length > 0) {
-      validated[fileKey] = ruleCounts;
+  for (const fileKey of Object.keys(rawEntries)) {
+    const countsResult = validateRuleCounts(fileKey, rawEntries[fileKey], filePath);
+    if (!countsResult.ok) return countsResult;
+    if (Object.keys(countsResult.data).length > 0) {
+      validated[fileKey] = countsResult.data;
     }
   }
 
-  return Ok({ version, entries: validated });
+  return Ok(validated);
+}
+
+function validateRuleCounts(
+  fileKey: string,
+  rawCounts: unknown,
+  filePath: string
+): Result<Record<string, number>, BaselineError> {
+  if (!isRecord(rawCounts)) {
+    return malformedError(
+      filePath,
+      `Entry "${fileKey}" is not an object of rule counts`
+    );
+  }
+
+  const ruleCounts: Record<string, number> = {};
+  for (const ruleName of Object.keys(rawCounts)) {
+    const count = rawCounts[ruleName];
+    if (typeof count !== 'number' || !Number.isInteger(count) || count < 0) {
+      return malformedError(
+        filePath,
+        `Count for "${fileKey}" / "${ruleName}" must be a non-negative integer`
+      );
+    }
+    if (count > 0) ruleCounts[ruleName] = count;
+  }
+
+  return Ok(ruleCounts);
+}
+
+function malformedError(
+  filePath: string,
+  detail: string
+): Result<never, BaselineError> {
+  return Err({ kind: 'BaselineMalformed', path: filePath, detail });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

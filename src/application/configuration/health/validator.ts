@@ -26,19 +26,30 @@ import {
   VALIDATION_ERROR_CODES,
 } from './validation-result.js';
 
-interface BlockValidationOptions {
-  readonly config: unknown;
-  readonly context: ValidationContext;
-  readonly basePath?: (string | number)[];
+export interface ConfigSourceContext {
   readonly filePath?: string;
   readonly fileContent?: string;
   readonly astCache?: AstCache;
   readonly contentHash?: string;
 }
 
+interface BlockValidationOptions extends ConfigSourceContext {
+  readonly config: unknown;
+  readonly context: ValidationContext;
+  readonly basePath?: (string | number)[];
+}
+
 interface BlockValidationResult {
   readonly issues: ConfigIssue[];
   readonly validated?: ValidatedConfig;
+}
+
+interface SemanticCheckInput {
+  readonly validated: ValidatedConfig;
+  readonly config: unknown;
+  readonly context: ValidationContext;
+  readonly basePath: (string | number)[];
+  readonly filePath?: string;
 }
 
 interface CheckDescriptor {
@@ -67,14 +78,9 @@ function parseSchema(
   return { issues: [], validated: result.data, success: true };
 }
 
-function runSemanticChecks(
-  validated: ValidatedConfig,
-  config: unknown,
-  context: ValidationContext,
-  basePath: (string | number)[],
-  filePath: string | undefined
-): ConfigIssue[] {
-  const checks: CheckDescriptor[] = [
+function buildSemanticChecks(input: SemanticCheckInput): CheckDescriptor[] {
+  const { validated, config, context, basePath } = input;
+  return [
     {
       name: 'cross-fields',
       run: () => validateCrossFields(validated, context, basePath).issues,
@@ -105,9 +111,11 @@ function runSemanticChecks(
       run: () => validateDeprecatedFields(config, basePath).issues,
     },
   ];
+}
 
+function runSemanticChecks(input: SemanticCheckInput): ConfigIssue[] {
   const allIssues: ConfigIssue[] = [];
-  for (const check of checks) {
+  for (const check of buildSemanticChecks(input)) {
     try {
       allIssues.push(...check.run());
     } catch (err) {
@@ -115,9 +123,9 @@ function runSemanticChecks(
       allIssues.push({
         code: VALIDATION_ERROR_CODES.CHECK_FAILED,
         message: `Check "${check.name}" encountered an unexpected error: ${message}`,
-        path: basePath,
+        path: input.basePath,
         severity: 'error' as const,
-        file: filePath,
+        file: input.filePath,
       });
     }
   }
@@ -127,82 +135,81 @@ function runSemanticChecks(
 async function validateBlock(
   options: BlockValidationOptions
 ): Promise<BlockValidationResult> {
-  const {
-    config,
-    context,
-    basePath = [],
-    filePath,
-    fileContent,
-    astCache,
-    contentHash,
-  } = options;
-
-  const {
-    issues: schemaIssues,
-    validated,
-    success,
-  } = parseSchema(config, basePath, filePath);
-  const semanticIssues = runSemanticChecks(
-    validated,
-    config,
-    context,
+  const basePath = options.basePath ?? [];
+  const { issues: schemaIssues, validated, success } = parseSchema(
+    options.config,
     basePath,
-    filePath
+    options.filePath
   );
+  const semanticIssues = runSemanticChecks({
+    validated,
+    config: options.config,
+    context: options.context,
+    basePath,
+    filePath: options.filePath,
+  });
   const allIssues = [...schemaIssues, ...semanticIssues];
 
-  if (filePath) {
-    await attachIssueFileLocations(
-      allIssues,
-      filePath,
-      fileContent,
-      astCache,
-      contentHash
-    );
+  if (options.filePath) {
+    await attachIssueFileLocations(allIssues, {
+      filePath: options.filePath,
+      fileContent: options.fileContent,
+      astCache: options.astCache,
+      contentHash: options.contentHash,
+    });
   }
 
   return { issues: allIssues, validated: success ? validated : undefined };
 }
 
+async function validateProfileConfiguration(
+  rawConfig: unknown,
+  baseOptions: Omit<BlockValidationOptions, 'config'>,
+  availableProfiles: Record<string, unknown>
+): Promise<ConfigValidationResult> {
+  const profile = baseOptions.context.profile!;
+  const profileConfig = availableProfiles[profile];
+  if (!profileConfig) {
+    return buildProfileNotFoundResult(
+      profile,
+      availableProfiles,
+      baseOptions.filePath
+    );
+  }
+
+  const baseResult = await validateBlock({ ...baseOptions, config: rawConfig });
+  const merged = defu(
+    profileConfig as Record<string, unknown>,
+    rawConfig as Record<string, unknown>
+  );
+  const profileResult = await validateBlock({
+    ...baseOptions,
+    config: merged,
+    basePath: ['profiles', profile],
+  });
+
+  return buildValidationResult(
+    [...baseResult.issues, ...profileResult.issues],
+    profileResult.validated
+  );
+}
+
 export async function validateConfiguration(
   rawConfig: unknown,
   context: ValidationContext = createDefaultContext(),
-  filePath?: string,
-  fileContent?: string,
-  astCache?: AstCache,
-  contentHash?: string
+  source: ConfigSourceContext = {}
 ): Promise<ConfigValidationResult> {
-  const baseOptions = { context, filePath, fileContent, astCache, contentHash };
-  const availableProfiles = resolveConfigProfiles(rawConfig);
+  const baseOptions: Omit<BlockValidationOptions, 'config'> = {
+    context,
+    ...source,
+  };
 
   if (context.profile) {
-    const profileConfig = availableProfiles[context.profile];
-    if (!profileConfig) {
-      return buildProfileNotFoundResult(
-        context.profile,
-        availableProfiles,
-        filePath
-      );
-    }
-
-    const baseResult = await validateBlock({
-      ...baseOptions,
-      config: rawConfig,
-    });
-
-    const merged = defu(
-      profileConfig as Record<string, unknown>,
-      rawConfig as Record<string, unknown>
-    );
-    const profileResult = await validateBlock({
-      ...baseOptions,
-      config: merged,
-      basePath: ['profiles', context.profile],
-    });
-
-    return buildValidationResult(
-      [...baseResult.issues, ...profileResult.issues],
-      profileResult.validated
+    const availableProfiles = resolveConfigProfiles(rawConfig);
+    return validateProfileConfiguration(
+      rawConfig,
+      baseOptions,
+      availableProfiles
     );
   }
 

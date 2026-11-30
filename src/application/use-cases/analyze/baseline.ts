@@ -71,47 +71,62 @@ export function resolveBaselineConfig(
   return config.baseline;
 }
 
-export async function applyBaselineStep(
-  analysis: AnalysisResult,
-  plan: ExecutionPlanOutput,
-  scannedFiles: ReadonlyArray<string>,
-  enabledRules: ResolvedRulesMap,
-  config: NormalizedAnalyzerConfig,
-  options: AnalyzeOptions,
-  reporter: Reporter,
-  rootDir: string
-): Promise<BaselineApplication | null> {
-  const baselineConfig = resolveBaselineConfig(config, options);
+export interface ApplyBaselineStepInput {
+  readonly analysis: AnalysisResult;
+  readonly plan: ExecutionPlanOutput;
+  readonly scannedFiles: ReadonlyArray<string>;
+  readonly enabledRules: ResolvedRulesMap;
+  readonly config: NormalizedAnalyzerConfig;
+  readonly options: AnalyzeOptions;
+  readonly reporter: Reporter;
+  readonly rootDir: string;
+}
 
+export async function applyBaselineStep(
+  input: ApplyBaselineStepInput
+): Promise<BaselineApplication | null> {
+  const baselineConfig = resolveBaselineConfig(input.config, input.options);
   if (!baselineConfig.enabled) {
-    return unfiltered(analysis);
+    return unfiltered(input.analysis);
   }
 
-  const loaded = await loadBaseline(baselineConfig.path, rootDir);
+  const loaded = await loadBaseline(baselineConfig.path, input.rootDir);
   if (!loaded.ok) {
-    reporter.error(new Error(describeBaselineError(loaded.error)));
+    input.reporter.error(new Error(describeBaselineError(loaded.error)));
     return null;
   }
 
-  const outcome = applyBaseline(
-    analysis.results,
-    loaded.data,
-    buildBaselineScope(plan, scannedFiles, enabledRules),
-    rootDir
+  const scope = buildBaselineScope(
+    input.plan,
+    input.scannedFiles,
+    input.enabledRules
   );
+  const outcome = applyBaseline({
+    results: input.analysis.results,
+    baseline: loaded.data,
+    scope,
+    rootDir: input.rootDir,
+  });
 
   reportReconciliation(
     outcome.renamed.length,
     outcome.ambiguousFiles,
-    reporter
+    input.reporter
   );
-
   const failedOnStale = reportStale(
     outcome.staleEntries,
     baselineConfig.onStale,
-    reporter
+    input.reporter
   );
 
+  return buildBaselineApplication(input.analysis, outcome, failedOnStale);
+}
+
+function buildBaselineApplication(
+  analysis: AnalysisResult,
+  outcome: ReturnType<typeof applyBaseline>,
+  failedOnStale: boolean
+): BaselineApplication {
   const recomputed = calculateStats(
     outcome.results,
     performance.now(),

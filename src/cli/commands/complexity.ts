@@ -79,11 +79,11 @@ export function registerComplexityCommand(
           force: rawOptions.force,
         };
 
-        const configResult = await loadConfigurationStep(
-          stepOptions,
+        const configResult = await loadConfigurationStep({
+          options: stepOptions,
           cache,
-          reporter
-        );
+          reporter,
+        });
         if (!configResult) {
           exitCode = 1;
           return;
@@ -91,12 +91,12 @@ export function registerComplexityCommand(
 
         activeCache = createRuntimeCache(configResult.config, process.cwd());
 
-        const files = await discoverFilesStep(
-          configResult.config,
-          stepOptions,
-          activeCache,
-          reporter
-        );
+        const files = await discoverFilesStep({
+          config: configResult.config,
+          options: stepOptions,
+          cache: activeCache,
+          reporter,
+        });
         if (!files) {
           exitCode = 1;
           return;

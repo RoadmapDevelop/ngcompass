@@ -22,86 +22,127 @@ import { loadPlugins, resolveConfig } from '../../configuration/index.js';
 import type { AnalyzeOptions } from '../models/index.js';
 import { resolveParserProjectPath } from './resolve.js';
 
-export async function loadConfigurationStep(
-  options: AnalyzeOptions,
-  cache: CacheContext,
+export interface LoadConfigurationStepInput {
+  readonly options: AnalyzeOptions;
+  readonly cache: CacheContext;
+  readonly reporter: Reporter;
+  readonly registry?: RuleRegistry;
+}
+
+export interface DiscoverFilesStepInput {
+  readonly config: NormalizedAnalyzerConfig;
+  readonly options: AnalyzeOptions;
+  readonly cache: CacheContext | undefined;
+  readonly reporter: Reporter;
+}
+
+export interface ResolveRulesStepInput {
+  readonly config: NormalizedAnalyzerConfig;
+  readonly options: AnalyzeOptions;
+  readonly reporter: Reporter;
+  readonly registry?: RuleRegistry;
+}
+
+function formatConfigValidationIssues(
+  issues: ReadonlyArray<{
+    readonly path?: ReadonlyArray<string | number>;
+    readonly severity: string;
+    readonly message: string;
+  }>
+): string {
+  const issueLines = issues.map((issue) => {
+    const pathString = issue.path?.join('.') || 'root';
+    return `[${issue.severity.toUpperCase()}] ${pathString}: ${issue.message}`;
+  });
+  return ['Configuration validation failed', ...issueLines].join('\n');
+}
+
+async function loadConfiguredPlugins(
+  plugins: ReadonlyArray<string> | undefined,
   reporter: Reporter,
   registry?: RuleRegistry
+): Promise<void> {
+  if (!plugins || plugins.length === 0) return;
+
+  reporter.step(`❯ Loading ${plugins.length} plugin(s)...`);
+  const targetRegistry = registry ?? createBuiltinRuleRegistry();
+  await loadPlugins({
+    plugins,
+    configDir: process.cwd(),
+    registry: targetRegistry,
+  });
+  reporter.info(`Loaded ${plugins.length} plugin(s)`);
+}
+
+export async function loadConfigurationStep(
+  input: LoadConfigurationStepInput
 ): Promise<{ config: NormalizedAnalyzerConfig } | null> {
   const tStart = performance.now();
-  reporter.step('❯ Loading configuration...');
+  input.reporter.step('❯ Loading configuration...');
 
   const configResult = await resolveConfig({
-    profile: options.profile,
-    cache,
+    profile: input.options.profile,
+    cache: input.cache,
     cwd: process.cwd(),
   });
 
   if (!configResult.report.valid) {
-    const issueLines = configResult.report.issues.map((issue) => {
-      const pathString = issue.path?.join('.') || 'root';
-      return `[${issue.severity.toUpperCase()}] ${pathString}: ${issue.message}`;
-    });
-    reporter.error(
-      new Error(['Configuration validation failed', ...issueLines].join('\n'))
+    input.reporter.error(
+      new Error(formatConfigValidationIssues(configResult.report.issues))
     );
     return null;
   }
 
   if (!configResult.config) {
-    reporter.error(new Error('No configuration found'));
+    input.reporter.error(new Error('No configuration found'));
     return null;
   }
 
-  const pluginList = configResult.config.plugins;
-  if (pluginList && pluginList.length > 0) {
-    reporter.step(`❯ Loading ${pluginList.length} plugin(s)...`);
-    const configDir = process.cwd();
-    const targetRegistry = registry ?? createBuiltinRuleRegistry();
-    await loadPlugins(pluginList, configDir, targetRegistry);
-    reporter.info(`Loaded ${pluginList.length} plugin(s)`);
-  }
-
-  reporter.debug(
+  await loadConfiguredPlugins(
+    configResult.config.plugins,
+    input.reporter,
+    input.registry
+  );
+  input.reporter.debug(
     `Config resolve: ${(performance.now() - tStart).toFixed(2)}ms`
   );
   return { config: configResult.config };
 }
 
 export async function discoverFilesStep(
-  config: NormalizedAnalyzerConfig,
-  options: AnalyzeOptions,
-  cache: CacheContext | undefined,
-  reporter: Reporter
+  input: DiscoverFilesStepInput
 ): Promise<ReadonlyArray<string> | null> {
   const tStart = performance.now();
-  reporter.step('❯ Discovering files...');
+  input.reporter.step('❯ Discovering files...');
 
   const scanResult = await scan({
     rootDir: process.cwd(),
-    include: config.include ?? [...DEFAULT_INCLUDE_PATTERNS],
-    exclude: config.exclude ?? [],
-    ignorePatterns: config.ignorePatterns,
-    tsConfigPath: resolveParserProjectPath(config.parserOptions, process.cwd()),
+    include: input.config.include ?? [...DEFAULT_INCLUDE_PATTERNS],
+    exclude: input.config.exclude ?? [],
+    ignorePatterns: input.config.ignorePatterns,
+    tsConfigPath: resolveParserProjectPath(
+      input.config.parserOptions,
+      process.cwd()
+    ),
     respectGitignore: true,
-    debug: options.debug,
-    cache,
+    debug: input.options.debug,
+    cache: input.cache,
     fs: defaultNodeFileSystemPort,
     git: defaultNodeGitPort,
     useNativeGlob: true,
   });
 
   if (!scanResult.ok) {
-    reporter.error(
+    input.reporter.error(
       new Error(`File discovery failed: ${scanResult.error.message}`)
     );
     return null;
   }
 
-  reporter.info(
+  input.reporter.info(
     `❯ Found ${scanResult.data.files.length} files in ${(performance.now() - tStart).toFixed(0)}ms`
   );
-  reporter.debug(
+  input.reporter.debug(
     `File discovery: ${(performance.now() - tStart).toFixed(2)}ms`
   );
   return scanResult.data.files;
@@ -127,43 +168,52 @@ function reportAngularVersionGating(
   reporter.debug(`Skipped by version: ${skippedByVersion.join(', ')}`);
 }
 
-export async function resolveRulesStep(
+function applySingleRuleFilter(
   config: NormalizedAnalyzerConfig,
-  options: AnalyzeOptions,
-  reporter: Reporter,
-  registry?: RuleRegistry
+  ruleName: string | undefined,
+  reporter: Reporter
+): NormalizedAnalyzerConfig {
+  if (!ruleName) return config;
+  reporter.info(`Filtering analysis to single rule: ${ruleName}`);
+  return { ...config, rules: { [ruleName]: 'error' }, extends: [] };
+}
+
+export async function resolveRulesStep(
+  input: ResolveRulesStepInput
 ): Promise<ResolvedRulesMap | null> {
   const tStart = performance.now();
-  reporter.step('❯ Loading rules...');
-  let effectiveConfig: NormalizedAnalyzerConfig = config;
-  if (options.rule) {
-    reporter.info(`Filtering analysis to single rule: ${options.rule}`);
-    effectiveConfig = { ...config, rules: { [options.rule]: 'error' }, extends: [] };
-  }
+  input.reporter.step('❯ Loading rules...');
+  const effectiveConfig = applySingleRuleFilter(
+    input.config,
+    input.options.rule,
+    input.reporter
+  );
   const activeRegistry =
-    registry && registry.size > 0 ? registry : createBuiltinRuleRegistry();
+    input.registry && input.registry.size > 0
+      ? input.registry
+      : createBuiltinRuleRegistry();
   const rulesResult = await resolveRules(effectiveConfig, process.cwd(), {
     registry: activeRegistry,
     readPresetFile: (filePath) => readFile(filePath, 'utf8'),
   });
 
   if (!rulesResult.ok) {
-    reporter.error(
+    input.reporter.error(
       new Error(`Rule resolution failed: ${rulesResult.error.message}`)
     );
     return null;
   }
 
   const enabledRules = getEnabledRules(rulesResult.data.rules);
-  reporter.info(
+  input.reporter.info(
     `❯ Loaded ${enabledRules.size} active rules in ${(performance.now() - tStart).toFixed(0)}ms`
   );
   reportAngularVersionGating(
-    config.angularVersion,
+    input.config.angularVersion,
     rulesResult.data.metadata.skippedByVersion,
-    reporter
+    input.reporter
   );
-  reporter.debug(
+  input.reporter.debug(
     `Rule resolution: ${(performance.now() - tStart).toFixed(2)}ms`
   );
   return enabledRules;

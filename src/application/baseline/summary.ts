@@ -5,38 +5,23 @@ import type {
   BaselineRuleSummary,
 } from '../../core/index.js';
 
+interface RuleSummaryContext {
+  readonly totalViolations: number;
+  readonly filesPerRule: number;
+}
+
 export function summarizeBaseline(
   baseline: BaselineFile,
   baselinePath: string,
   filesPerRule: number
 ): BaselineReport {
   const filesByRule = groupFilesByRule(baseline);
-
-  let totalViolations = 0;
-  for (const files of filesByRule.values()) {
-    for (const file of files) {
-      totalViolations += file.count;
-    }
-  }
+  const totalViolations = countTotalViolations(filesByRule);
+  const context: RuleSummaryContext = { totalViolations, filesPerRule };
 
   const rules: BaselineRuleSummary[] = [];
   for (const [ruleName, files] of filesByRule) {
-    files.sort(compareFiles);
-
-    let total = 0;
-    for (const file of files) {
-      total += file.count;
-    }
-
-    const shown = filesPerRule > 0 ? files.slice(0, filesPerRule) : files;
-    rules.push({
-      ruleName,
-      total,
-      share: totalViolations === 0 ? 0 : total / totalViolations,
-      fileCount: files.length,
-      files: shown,
-      omittedFiles: files.length - shown.length,
-    });
+    rules.push(buildRuleSummary(ruleName, files, context));
   }
 
   return {
@@ -47,23 +32,65 @@ export function summarizeBaseline(
   };
 }
 
+function countTotalViolations(
+  filesByRule: ReadonlyMap<string, readonly BaselineRuleFile[]>
+): number {
+  let total = 0;
+  for (const files of filesByRule.values()) {
+    total += sumFileCounts(files);
+  }
+  return total;
+}
+
+function sumFileCounts(files: readonly BaselineRuleFile[]): number {
+  let total = 0;
+  for (const file of files) {
+    total += file.count;
+  }
+  return total;
+}
+
+function buildRuleSummary(
+  ruleName: string,
+  files: BaselineRuleFile[],
+  context: RuleSummaryContext
+): BaselineRuleSummary {
+  files.sort(compareFiles);
+  const total = sumFileCounts(files);
+  const shown =
+    context.filesPerRule > 0 ? files.slice(0, context.filesPerRule) : files;
+
+  return {
+    ruleName,
+    total,
+    share: context.totalViolations === 0 ? 0 : total / context.totalViolations,
+    fileCount: files.length,
+    files: shown,
+    omittedFiles: files.length - shown.length,
+  };
+}
+
 function groupFilesByRule(
   baseline: BaselineFile
 ): Map<string, BaselineRuleFile[]> {
   const byRule = new Map<string, BaselineRuleFile[]>();
-
   for (const filePath of Object.keys(baseline.entries)) {
-    const counts = baseline.entries[filePath];
-
-    for (const ruleName of Object.keys(counts)) {
-      const entry = { filePath, count: counts[ruleName] };
-      const existing = byRule.get(ruleName);
-      if (existing) existing.push(entry);
-      else byRule.set(ruleName, [entry]);
-    }
+    addFileRuleCounts(filePath, baseline.entries[filePath], byRule);
   }
-
   return byRule;
+}
+
+function addFileRuleCounts(
+  filePath: string,
+  counts: Readonly<Record<string, number>>,
+  byRule: Map<string, BaselineRuleFile[]>
+): void {
+  for (const ruleName of Object.keys(counts)) {
+    const entry = { filePath, count: counts[ruleName] };
+    const existing = byRule.get(ruleName);
+    if (existing) existing.push(entry);
+    else byRule.set(ruleName, [entry]);
+  }
 }
 
 function compareFiles(a: BaselineRuleFile, b: BaselineRuleFile): number {

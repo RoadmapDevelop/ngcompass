@@ -17,48 +17,63 @@ export function validateConfigBlock(
   context: ValidationContext,
   basePath: (string | number)[] = []
 ): ConfigBlockValidation {
-  const issues: ConfigIssue[] = [];
-
-  if (block.maxWorkers !== undefined) {
-    const cpuCores = context.os.cpus().length;
-    const workerLimit = cpuCores * LIMITS.WORKERS_CPU_MULTIPLIER;
-
-    if (block.maxWorkers < LIMITS.WORKERS_MIN) {
-      issues.push({
-        ...MESSAGES.WORKERS_BELOW_MINIMUM,
-        path: [...basePath, 'maxWorkers'],
-      });
-    } else if (block.maxWorkers > workerLimit) {
-      issues.push({
-        ...MESSAGES.WORKERS_EXCESSIVE(block.maxWorkers, workerLimit),
-        path: [...basePath, 'maxWorkers'],
-      });
-    }
-  }
-
-  if (
-    block.cache &&
-    typeof block.cache === 'object' &&
-    block.cache.ttl !== undefined
-  ) {
-    const { ttl } = block.cache;
-    if (ttl < LIMITS.CACHE_TTL_MIN) {
-      issues.push({
-        ...MESSAGES.NEGATIVE_CACHE_TTL(ttl),
-        path: [...basePath, 'cache', 'ttl'],
-      });
-    }
-  }
-
-  if (
-    typeof block.angularVersion === 'string' &&
-    parseAngularVersion(block.angularVersion) === null
-  ) {
-    issues.push({
-      ...MESSAGES.INVALID_ANGULAR_VERSION(block.angularVersion),
-      path: [...basePath, 'angularVersion'],
-    });
-  }
+  const issues: ConfigIssue[] = [
+    ...validateMaxWorkers(block, context, basePath),
+    ...validateCacheTtl(block, basePath),
+    ...validateAngularVersion(block, basePath),
+  ];
 
   return { issues };
+}
+
+function validateMaxWorkers(
+  block: ConfigBlock,
+  context: ValidationContext,
+  basePath: (string | number)[]
+): ConfigIssue[] {
+  if (block.maxWorkers === undefined) return [];
+
+  const workerLimit = context.os.cpus().length * LIMITS.WORKERS_CPU_MULTIPLIER;
+  if (block.maxWorkers < LIMITS.WORKERS_MIN) {
+    return [
+      { ...MESSAGES.WORKERS_BELOW_MINIMUM, path: [...basePath, 'maxWorkers'] },
+    ];
+  }
+  if (block.maxWorkers > workerLimit) {
+    return [
+      {
+        ...MESSAGES.WORKERS_EXCESSIVE(block.maxWorkers, workerLimit),
+        path: [...basePath, 'maxWorkers'],
+      },
+    ];
+  }
+  return [];
+}
+
+function validateCacheTtl(
+  block: ConfigBlock,
+  basePath: (string | number)[]
+): ConfigIssue[] {
+  if (!block.cache || typeof block.cache !== 'object') return [];
+  const { ttl } = block.cache;
+  if (ttl === undefined || ttl >= LIMITS.CACHE_TTL_MIN) return [];
+
+  return [
+    { ...MESSAGES.NEGATIVE_CACHE_TTL(ttl), path: [...basePath, 'cache', 'ttl'] },
+  ];
+}
+
+function validateAngularVersion(
+  block: ConfigBlock,
+  basePath: (string | number)[]
+): ConfigIssue[] {
+  if (typeof block.angularVersion !== 'string') return [];
+  if (parseAngularVersion(block.angularVersion) !== null) return [];
+
+  return [
+    {
+      ...MESSAGES.INVALID_ANGULAR_VERSION(block.angularVersion),
+      path: [...basePath, 'angularVersion'],
+    },
+  ];
 }

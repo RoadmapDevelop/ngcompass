@@ -115,7 +115,7 @@ describe('validateConfiguration — profile resolution', () => {
     const result = await validateConfiguration(
       raw,
       mockContext({ profile: 'prod' }),
-      '/project/ngcompass.config.ts'
+      { filePath: '/project/ngcompass.config.ts' }
     );
     expect(result.report.issues[0].file).toBe('/project/ngcompass.config.ts');
   });
@@ -178,7 +178,7 @@ describe('validateConfiguration — file attribution', () => {
     const result = await validateConfiguration(
       { include: ['src/**/*.ts'], maxWarnings: -1 },
       mockContext(),
-      '/project/ngcompass.config.ts'
+      { filePath: '/project/ngcompass.config.ts' }
     );
 
     for (const issue of result.report.issues) {

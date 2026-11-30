@@ -1,5 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { loadPlugins, type EngineCapabilities } from '../../../../src/application/configuration/plugin-loader.js';
+import { describe, it, expect, vi } from 'vitest';
+import {
+  loadPlugins,
+  type EngineCapabilities,
+} from '../../../../src/application/configuration/plugin-loader.js';
 import type { RuleRegistry, RulePlugin } from '../../../../src/core/index.js';
 import { PACKAGE_VERSION } from '../../../../src/core/index.js';
 
@@ -25,14 +28,6 @@ function makePlugin(overrides: Partial<RulePlugin> = {}): RulePlugin {
   } as unknown as RulePlugin;
 }
 
-async function createTempPluginModule(
-  plugin: RulePlugin | RulePlugin[]
-): Promise<string> {
-  const serialized = JSON.stringify(plugin);
-
-  return serialized;
-}
-
 const DEFAULT_CAPS: EngineCapabilities = {
   typeCheckingEnabled: false,
   templateASTEnabled: true,
@@ -42,7 +37,7 @@ const DEFAULT_CAPS: EngineCapabilities = {
 describe('loadPlugins — empty list', () => {
   it('returns immediately without touching the registry', async () => {
     const registry = makeRegistry();
-    await loadPlugins([], '/project', registry);
+    await loadPlugins({ plugins: [], configDir: '/project', registry });
     expect(registry.registered).toHaveLength(0);
   });
 });
@@ -51,18 +46,22 @@ describe('loadPlugins — resolution failure', () => {
   it('throws an aggregate error when a plugin cannot be imported', async () => {
     const registry = makeRegistry();
     await expect(
-      loadPlugins(['@totally/nonexistent-plugin-xyz-abc'], '/tmp', registry)
+      loadPlugins({
+        plugins: ['@totally/nonexistent-plugin-xyz-abc'],
+        configDir: '/tmp',
+        registry,
+      })
     ).rejects.toThrow(/Plugin Load Failure/);
   });
 
   it('includes the failing plugin specifier in the error message', async () => {
     const registry = makeRegistry();
     try {
-      await loadPlugins(
-        ['@totally/nonexistent-plugin-xyz-abc'],
-        '/tmp',
-        registry
-      );
+      await loadPlugins({
+        plugins: ['@totally/nonexistent-plugin-xyz-abc'],
+        configDir: '/tmp',
+        registry,
+      });
     } catch (err) {
       expect((err as Error).message).toContain(
         '@totally/nonexistent-plugin-xyz-abc'
@@ -73,11 +72,11 @@ describe('loadPlugins — resolution failure', () => {
   it('collects errors from multiple plugins before throwing once', async () => {
     const registry = makeRegistry();
     try {
-      await loadPlugins(
-        ['@nonexistent/plugin-a', '@nonexistent/plugin-b'],
-        '/tmp',
-        registry
-      );
+      await loadPlugins({
+        plugins: ['@nonexistent/plugin-a', '@nonexistent/plugin-b'],
+        configDir: '/tmp',
+        registry,
+      });
       expect.fail('Expected loadPlugins to throw');
     } catch (err) {
       const msg = (err as Error).message;
@@ -107,16 +106,16 @@ describe('loadPlugins — version range validation', () => {
     const tmpFile = join(tmpdir(), `test-plugin-wildcard-${Date.now()}.mjs`);
     writeFileSync(
       tmpFile,
-      `export default ${JSON.stringify({ name: plugin.name, manifest: plugin.manifest })};\n`
-    );
-
-    writeFileSync(
-      tmpFile,
       `export default { name: '${plugin.name}', manifest: ${JSON.stringify(plugin.manifest)}, handler: { handle: () => null } };\n`
     );
 
     await expect(
-      loadPlugins([tmpFile], '/tmp', registry, DEFAULT_CAPS)
+      loadPlugins({
+        plugins: [tmpFile],
+        configDir: '/tmp',
+        registry,
+        capabilities: DEFAULT_CAPS,
+      })
     ).resolves.not.toThrow();
     expect(registry.registered).toHaveLength(1);
   });
@@ -136,7 +135,12 @@ describe('loadPlugins — version range validation', () => {
 
     const registry = makeRegistry();
     await expect(
-      loadPlugins([tmpFile], '/tmp', registry, DEFAULT_CAPS)
+      loadPlugins({
+        plugins: [tmpFile],
+        configDir: '/tmp',
+        registry,
+        capabilities: DEFAULT_CAPS,
+      })
     ).resolves.not.toThrow();
     expect(registry.registered).toHaveLength(1);
   });
@@ -153,7 +157,12 @@ describe('loadPlugins — version range validation', () => {
 
     const registry = makeRegistry();
     await expect(
-      loadPlugins([tmpFile], '/tmp', registry, DEFAULT_CAPS)
+      loadPlugins({
+        plugins: [tmpFile],
+        configDir: '/tmp',
+        registry,
+        capabilities: DEFAULT_CAPS,
+      })
     ).rejects.toThrow(/Plugin Load Failure/);
   });
 });
@@ -182,12 +191,12 @@ describe('loadPlugins — capability validation', () => {
       requiresTypeInfo: true,
     });
     const registry = makeRegistry();
-    const caps: EngineCapabilities = {
+    const capabilities: EngineCapabilities = {
       ...DEFAULT_CAPS,
       typeCheckingEnabled: false,
     };
     await expect(
-      loadPlugins([tmpFile], '/tmp', registry, caps)
+      loadPlugins({ plugins: [tmpFile], configDir: '/tmp', registry, capabilities })
     ).rejects.toThrow(/Plugin Load Failure/);
   });
 
@@ -196,12 +205,12 @@ describe('loadPlugins — capability validation', () => {
       requiresTypeInfo: true,
     });
     const registry = makeRegistry();
-    const caps: EngineCapabilities = {
+    const capabilities: EngineCapabilities = {
       ...DEFAULT_CAPS,
       typeCheckingEnabled: true,
     };
     await expect(
-      loadPlugins([tmpFile], '/tmp', registry, caps)
+      loadPlugins({ plugins: [tmpFile], configDir: '/tmp', registry, capabilities })
     ).resolves.not.toThrow();
   });
 
@@ -210,21 +219,21 @@ describe('loadPlugins — capability validation', () => {
       requiresTemplateAST: true,
     });
     const registry = makeRegistry();
-    const caps: EngineCapabilities = {
+    const capabilities: EngineCapabilities = {
       ...DEFAULT_CAPS,
       templateASTEnabled: false,
     };
     await expect(
-      loadPlugins([tmpFile], '/tmp', registry, caps)
+      loadPlugins({ plugins: [tmpFile], configDir: '/tmp', registry, capabilities })
     ).rejects.toThrow(/Plugin Load Failure/);
   });
 
   it('rejects a plugin requiring cssAST when it is disabled', async () => {
     const tmpFile = await writeTmpPlugin('css-rule', { requiresCssAST: true });
     const registry = makeRegistry();
-    const caps: EngineCapabilities = { ...DEFAULT_CAPS, cssASTEnabled: false };
+    const capabilities: EngineCapabilities = { ...DEFAULT_CAPS, cssASTEnabled: false };
     await expect(
-      loadPlugins([tmpFile], '/tmp', registry, caps)
+      loadPlugins({ plugins: [tmpFile], configDir: '/tmp', registry, capabilities })
     ).rejects.toThrow(/Plugin Load Failure/);
   });
 });
@@ -246,7 +255,7 @@ describe('loadPlugins — invalid plugin structure', () => {
     const tmpFile = await writeTmpRaw('null-plugin', 'null');
     const registry = makeRegistry();
     await expect(
-      loadPlugins([tmpFile], '/tmp', registry)
+      loadPlugins({ plugins: [tmpFile], configDir: '/tmp', registry })
     ).resolves.not.toThrow();
     expect(registry.registered).toHaveLength(0);
   });
@@ -258,7 +267,7 @@ describe('loadPlugins — invalid plugin structure', () => {
     );
     const registry = makeRegistry();
     await expect(
-      loadPlugins([tmpFile], '/tmp', registry)
+      loadPlugins({ plugins: [tmpFile], configDir: '/tmp', registry })
     ).resolves.not.toThrow();
     expect(registry.registered).toHaveLength(0);
   });
@@ -267,7 +276,7 @@ describe('loadPlugins — invalid plugin structure', () => {
     const tmpFile = await writeTmpRaw('no-handler', `{ name: 'some-rule' }`);
     const registry = makeRegistry();
     await expect(
-      loadPlugins([tmpFile], '/tmp', registry)
+      loadPlugins({ plugins: [tmpFile], configDir: '/tmp', registry })
     ).resolves.not.toThrow();
     expect(registry.registered).toHaveLength(0);
   });
@@ -279,7 +288,7 @@ describe('loadPlugins — invalid plugin structure', () => {
     );
     const registry = makeRegistry();
     await expect(
-      loadPlugins([tmpFile], '/tmp', registry)
+      loadPlugins({ plugins: [tmpFile], configDir: '/tmp', registry })
     ).resolves.not.toThrow();
     expect(registry.registered).toHaveLength(0);
   });
@@ -300,7 +309,7 @@ describe('loadPlugins — array exports', () => {
     );
 
     const registry = makeRegistry();
-    await loadPlugins([tmpFile], '/tmp', registry);
+    await loadPlugins({ plugins: [tmpFile], configDir: '/tmp', registry });
     expect(registry.registered).toHaveLength(2);
     expect(registry.registered.map((r) => r.name)).toEqual([
       'rule-a',
@@ -323,7 +332,7 @@ describe('loadPlugins — array exports', () => {
     );
 
     const registry = makeRegistry();
-    await loadPlugins([tmpFile], '/tmp', registry);
+    await loadPlugins({ plugins: [tmpFile], configDir: '/tmp', registry });
     expect(registry.registered).toHaveLength(1);
     expect(registry.registered[0].name).toBe('valid-rule');
   });

@@ -1,9 +1,7 @@
 import { minimatch } from 'minimatch';
 import type { ConfigIssue } from '../../../../core/index.js';
 import { MESSAGES } from '../messages.js';
-import type {
-  ConfigBlockValidation,
-} from '../../models/index.js';
+import type { ConfigBlockValidation } from '../../models/index.js';
 import type { ValidatedConfig } from '../../validation/schema.js';
 
 const TRIPLE_SLASH_RE = /\/\/\//;
@@ -13,44 +11,45 @@ const BRACKET_OPEN_RE = /\[/g;
 const BRACKET_CLOSE_RE = /\]/g;
 const SAMPLE_FILE = 'sample.ts';
 
-function validateSingleGlob(
+function countMatches(pattern: string, regex: RegExp): number {
+  return (pattern.match(regex) ?? []).length;
+}
+
+function checkBlockingGlobError(
   field: string,
   pattern: string,
-  index: number,
-  basePath: (string | number)[]
-): ConfigIssue[] {
-  const issues: ConfigIssue[] = [];
-  const path = [...basePath, field, index];
-
+  path: (string | number)[]
+): ConfigIssue | null {
   if (!pattern || pattern.trim() === '') {
-    issues.push({ ...MESSAGES.EMPTY_GLOB_PATTERN(field), path });
-    return issues;
+    return { ...MESSAGES.EMPTY_GLOB_PATTERN(field), path };
   }
 
-  const openBrackets = (pattern.match(BRACKET_OPEN_RE) || []).length;
-  const closeBrackets = (pattern.match(BRACKET_CLOSE_RE) || []).length;
-  if (openBrackets !== closeBrackets) {
-    issues.push({
-      ...MESSAGES.INVALID_GLOB_PATTERN(
-        pattern,
-        'unmatched character class brackets'
-      ),
+  if (countMatches(pattern, BRACKET_OPEN_RE) !== countMatches(pattern, BRACKET_CLOSE_RE)) {
+    return {
+      ...MESSAGES.INVALID_GLOB_PATTERN(pattern, 'unmatched character class brackets'),
       path,
-    });
-    return issues;
+    };
   }
 
   if (TRIPLE_SLASH_RE.test(pattern) || pattern.startsWith('///')) {
-    issues.push({
-      ...MESSAGES.INVALID_GLOB_PATTERN(
-        pattern,
-        'invalid path pattern with multiple slashes'
-      ),
+    return {
+      ...MESSAGES.INVALID_GLOB_PATTERN(pattern, 'invalid path pattern with multiple slashes'),
       path,
-    });
-    return issues;
+    };
   }
 
+  return null;
+}
+
+function validateSingleGlob(
+  field: string,
+  pattern: string,
+  path: (string | number)[]
+): ConfigIssue[] {
+  const blocking = checkBlockingGlobError(field, pattern, path);
+  if (blocking) return [blocking];
+
+  const issues: ConfigIssue[] = [];
   if (pattern.endsWith('\\') || pattern.endsWith('/')) {
     issues.push({
       ...MESSAGES.INVALID_GLOB_PATTERN(pattern, 'trailing slash not allowed'),
@@ -58,23 +57,29 @@ function validateSingleGlob(
     });
   }
 
-  const openBraces = (pattern.match(BRACE_OPEN_RE) || []).length;
-  const closeBraces = (pattern.match(BRACE_CLOSE_RE) || []).length;
-  if (openBraces !== closeBraces) {
+  if (countMatches(pattern, BRACE_OPEN_RE) !== countMatches(pattern, BRACE_CLOSE_RE)) {
     issues.push({
       ...MESSAGES.INVALID_GLOB_PATTERN(pattern, 'unmatched braces'),
       path,
     });
   }
 
+  const minimatchIssue = checkMinimatchSyntax(pattern, path);
+  if (minimatchIssue) issues.push(minimatchIssue);
+  return issues;
+}
+
+function checkMinimatchSyntax(
+  pattern: string,
+  path: (string | number)[]
+): ConfigIssue | null {
   try {
     minimatch(SAMPLE_FILE, pattern);
+    return null;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    issues.push({ ...MESSAGES.INVALID_GLOB_PATTERN(pattern, message), path });
+    return { ...MESSAGES.INVALID_GLOB_PATTERN(pattern, message), path };
   }
-
-  return issues;
 }
 
 function findDuplicates(patterns: readonly string[]): string[] {
@@ -102,7 +107,7 @@ export function validateGlobPatterns(
     if (!Array.isArray(patterns)) continue;
 
     for (let i = 0; i < patterns.length; i++) {
-      issues.push(...validateSingleGlob(field, patterns[i], i, basePath));
+      issues.push(...validateSingleGlob(field, patterns[i], [...basePath, field, i]));
     }
 
     const duplicates = findDuplicates(patterns);

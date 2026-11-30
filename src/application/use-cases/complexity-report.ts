@@ -208,6 +208,31 @@ export async function writeComplexityJsonFile(
   );
 }
 
+function printFileComplexityReport(
+  file: FileReport,
+  reporter: Reporter
+): void {
+  reporter.info(
+    `\n${pc.cyan(file.filePath)} ` +
+      pc.dim(
+        `(cyclomatic ${file.fileCyclomatic}, cognitive ${file.fileCognitive})`
+      )
+  );
+  const functions = file.functions.slice(0, CONSOLE_FUNCTION_LIMIT);
+  for (const fn of functions) {
+    reporter.info(
+      `  ${pc.dim(`${fn.line}:${fn.column}`)} ${fn.name} ` +
+        pc.dim(`[${fn.kind}]`) +
+        ` — cyclomatic ${pc.yellow(String(fn.cyclomatic))}, ` +
+        `cognitive ${pc.yellow(String(fn.cognitive))}`
+    );
+  }
+  const remaining = file.functionCount - functions.length;
+  if (remaining > 0) {
+    reporter.info(pc.dim(`  …and ${remaining} more`));
+  }
+}
+
 export function printComplexitySummary(
   report: ComplexityReport,
   reporter: Reporter
@@ -231,25 +256,7 @@ export function printComplexitySummary(
 
   const shown = report.files.slice(0, CONSOLE_FILE_LIMIT);
   for (const file of shown) {
-    reporter.info(
-      `\n${pc.cyan(file.filePath)} ` +
-        pc.dim(
-          `(cyclomatic ${file.fileCyclomatic}, cognitive ${file.fileCognitive})`
-        )
-    );
-    const functions = file.functions.slice(0, CONSOLE_FUNCTION_LIMIT);
-    for (const fn of functions) {
-      reporter.info(
-        `  ${pc.dim(`${fn.line}:${fn.column}`)} ${fn.name} ` +
-          pc.dim(`[${fn.kind}]`) +
-          ` — cyclomatic ${pc.yellow(String(fn.cyclomatic))}, ` +
-          `cognitive ${pc.yellow(String(fn.cognitive))}`
-      );
-    }
-    const remaining = file.functionCount - functions.length;
-    if (remaining > 0) {
-      reporter.info(pc.dim(`  …and ${remaining} more`));
-    }
+    printFileComplexityReport(file, reporter);
   }
 
   const remainingFiles = report.fileCount - shown.length;

@@ -5,7 +5,7 @@
 | **Epic** | [Epic 4 — Application Layer](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P1 |
-| **Status** | Open |
+| **Status** | Done |
 | **Dependencies** | `FNA-10` |
 
 ## Context & Goal

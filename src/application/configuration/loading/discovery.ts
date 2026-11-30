@@ -59,13 +59,8 @@ function jsonLoader(_filepath: string, content: string): unknown {
   return JSON.parse(content.replace(/^\uFEFF/, ''));
 }
 
-export async function findAndLoadConfig(
-  cwd: string
-): Promise<ConfigDiscoveryResult | null> {
-  time('config-discovery');
-  debug('discovery', `Searching for config in: ${cwd}`);
-
-  const explorer = lilconfig(MODULE_NAME, {
+function createConfigExplorer() {
+  return lilconfig(MODULE_NAME, {
     searchPlaces: SEARCH_PLACES,
     loaders: {
       '.ts': jitiLoader,
@@ -76,8 +71,37 @@ export async function findAndLoadConfig(
       noExt: jsonLoader,
     },
   });
+}
 
-  const result = await explorer.search(cwd);
+function readConfigContentWithHash(filepath: string): {
+  readonly content: string;
+  readonly contentHash: string;
+} {
+  time('content-hash');
+  try {
+    const content = fs.readFileSync(filepath, 'utf-8');
+    const contentHash = sha1Hex(content);
+    const hashTime = timeEnd('content-hash');
+    debug(
+      'discovery',
+      `Content hash: ${contentHash.substring(0, 8)}... (${hashTime.toFixed(1)}ms)`
+    );
+    return { content, contentHash };
+  } catch (err) {
+    timeEnd('content-hash');
+    const message = err instanceof Error ? err.message : String(err);
+    debug('discovery', `Failed to re-read config file for hashing: ${message}`);
+    return { content: '', contentHash: '' };
+  }
+}
+
+export async function findAndLoadConfig(
+  cwd: string
+): Promise<ConfigDiscoveryResult | null> {
+  time('config-discovery');
+  debug('discovery', `Searching for config in: ${cwd}`);
+
+  const result = await createConfigExplorer().search(cwd);
   if (!result) {
     debug('discovery', 'No config file found');
     timeEnd('config-discovery');
@@ -85,24 +109,7 @@ export async function findAndLoadConfig(
   }
 
   debug('discovery', `Found config: ${result.filepath}`);
-
-  let content = '';
-  let contentHash = '';
-  time('content-hash');
-  try {
-    content = fs.readFileSync(result.filepath, 'utf-8');
-    contentHash = sha1Hex(content);
-    const hashTime = timeEnd('content-hash');
-    debug(
-      'discovery',
-      `Content hash: ${contentHash.substring(0, 8)}... (${hashTime.toFixed(1)}ms)`
-    );
-  } catch (err) {
-    timeEnd('content-hash');
-    const message = err instanceof Error ? err.message : String(err);
-    debug('discovery', `Failed to re-read config file for hashing: ${message}`);
-  }
-
+  const { content, contentHash } = readConfigContentWithHash(result.filepath);
   const discoveryTime = timeEnd('config-discovery');
   debug('discovery', `Discovery complete: ${discoveryTime.toFixed(1)}ms`);
 

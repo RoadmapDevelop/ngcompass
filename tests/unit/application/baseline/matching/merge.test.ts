@@ -43,25 +43,25 @@ function baselineOf(
 
 describe('mergeIntoBaseline', () => {
   it('records the violations found for pairs inside the scope', () => {
-    const merged = mergeIntoBaseline(
-      baselineOf({}),
-      [
+    const merged = mergeIntoBaseline({
+      existing: baselineOf({}),
+      results: [
         resultOf('no-subscribe', [
           failure('src/a.ts', 'no-subscribe', 1),
           failure('src/a.ts', 'no-subscribe', 2),
         ]),
       ],
-      scopeOf(['src/a.ts'], ['no-subscribe']),
-      ROOT
-    );
+      scope: scopeOf(['src/a.ts'], ['no-subscribe']),
+      rootDir: ROOT,
+    });
 
     expect(merged.entries).toEqual({ 'src/a.ts': { 'no-subscribe': 2 } });
   });
 
   it('records every rule that fired in one file when starting from empty', () => {
-    const merged = mergeIntoBaseline(
-      baselineOf({}),
-      [
+    const merged = mergeIntoBaseline({
+      existing: baselineOf({}),
+      results: [
         resultOf('no-subscribe', [failure('src/a.ts', 'no-subscribe', 1)]),
         resultOf('prefer-signals', [
           failure('src/a.ts', 'prefer-signals', 2),
@@ -69,9 +69,9 @@ describe('mergeIntoBaseline', () => {
         ]),
         resultOf('no-any', [failure('src/a.ts', 'no-any', 4)]),
       ],
-      scopeOf(['src/a.ts'], ['no-subscribe', 'prefer-signals', 'no-any']),
-      ROOT
-    );
+      scope: scopeOf(['src/a.ts'], ['no-subscribe', 'prefer-signals', 'no-any']),
+      rootDir: ROOT,
+    });
 
     expect(merged.entries['src/a.ts']).toEqual({
       'no-subscribe': 1,
@@ -81,12 +81,12 @@ describe('mergeIntoBaseline', () => {
   });
 
   it('leaves other rules untouched during a rule-scoped merge', () => {
-    const merged = mergeIntoBaseline(
-      baselineOf({ 'src/a.ts': { 'no-subscribe': 3, 'prefer-signals': 5 } }),
-      [resultOf('no-subscribe', [failure('src/a.ts', 'no-subscribe', 1)])],
-      scopeOf(['src/a.ts'], ['no-subscribe']),
-      ROOT
-    );
+    const merged = mergeIntoBaseline({
+      existing: baselineOf({ 'src/a.ts': { 'no-subscribe': 3, 'prefer-signals': 5 } }),
+      results: [resultOf('no-subscribe', [failure('src/a.ts', 'no-subscribe', 1)])],
+      scope: scopeOf(['src/a.ts'], ['no-subscribe']),
+      rootDir: ROOT,
+    });
 
     expect(merged.entries['src/a.ts']).toEqual({
       'no-subscribe': 1,
@@ -95,38 +95,38 @@ describe('mergeIntoBaseline', () => {
   });
 
   it('leaves other files untouched during a file-scoped merge', () => {
-    const merged = mergeIntoBaseline(
-      baselineOf({
+    const merged = mergeIntoBaseline({
+      existing: baselineOf({
         'src/a.ts': { 'no-subscribe': 3 },
         'src/b.ts': { 'no-subscribe': 7 },
       }),
-      [resultOf('no-subscribe', [failure('src/a.ts', 'no-subscribe', 1)])],
-      scopeOf(['src/a.ts'], ['no-subscribe']),
-      ROOT
-    );
+      results: [resultOf('no-subscribe', [failure('src/a.ts', 'no-subscribe', 1)])],
+      scope: scopeOf(['src/a.ts'], ['no-subscribe']),
+      rootDir: ROOT,
+    });
 
     expect(merged.entries['src/b.ts']).toEqual({ 'no-subscribe': 7 });
   });
 
   it('removes a pair that dropped to zero violations', () => {
-    const merged = mergeIntoBaseline(
-      baselineOf({ 'src/a.ts': { 'no-subscribe': 3 } }),
-      [],
-      scopeOf(['src/a.ts'], ['no-subscribe']),
-      ROOT
-    );
+    const merged = mergeIntoBaseline({
+      existing: baselineOf({ 'src/a.ts': { 'no-subscribe': 3 } }),
+      results: [],
+      scope: scopeOf(['src/a.ts'], ['no-subscribe']),
+      rootDir: ROOT,
+    });
 
     expect(merged.entries['src/a.ts']).toBeUndefined();
   });
 
   it('does not mutate the baseline it was given', () => {
     const existing = baselineOf({ 'src/a.ts': { 'no-subscribe': 3 } });
-    mergeIntoBaseline(
+    mergeIntoBaseline({
       existing,
-      [],
-      scopeOf(['src/a.ts'], ['no-subscribe']),
-      ROOT
-    );
+      results: [],
+      scope: scopeOf(['src/a.ts'], ['no-subscribe']),
+      rootDir: ROOT,
+    });
 
     expect(existing.entries['src/a.ts']).toEqual({ 'no-subscribe': 3 });
   });
@@ -134,21 +134,21 @@ describe('mergeIntoBaseline', () => {
 
 describe('pruneBaseline', () => {
   it('drops entries for files that no longer exist', () => {
-    const outcome = pruneBaseline(
-      baselineOf({
+    const outcome = pruneBaseline({
+      existing: baselineOf({
         'src/a.ts': { 'no-subscribe': 3 },
         'src/gone.ts': { 'no-subscribe': 2 },
       }),
-      [
+      results: [
         resultOf('no-subscribe', [
           failure('src/a.ts', 'no-subscribe', 1),
           failure('src/a.ts', 'no-subscribe', 2),
           failure('src/a.ts', 'no-subscribe', 3),
         ]),
       ],
-      scopeOf(['src/a.ts'], ['no-subscribe']),
-      ROOT
-    );
+      scope: scopeOf(['src/a.ts'], ['no-subscribe']),
+      rootDir: ROOT,
+    });
 
     expect(outcome.baseline.entries).toEqual({
       'src/a.ts': { 'no-subscribe': 3 },
@@ -157,16 +157,16 @@ describe('pruneBaseline', () => {
   });
 
   it('rewrites a renamed file under its new path', () => {
-    const outcome = pruneBaseline(
-      baselineOf({ 'src/user.component.ts': { 'no-subscribe': 1 } }),
-      [
+    const outcome = pruneBaseline({
+      existing: baselineOf({ 'src/user.component.ts': { 'no-subscribe': 1 } }),
+      results: [
         resultOf('no-subscribe', [
           failure('src/features/user.component.ts', 'no-subscribe', 1),
         ]),
       ],
-      scopeOf(['src/features/user.component.ts'], ['no-subscribe']),
-      ROOT
-    );
+      scope: scopeOf(['src/features/user.component.ts'], ['no-subscribe']),
+      rootDir: ROOT,
+    });
 
     expect(outcome.baseline.entries).toEqual({
       'src/features/user.component.ts': { 'no-subscribe': 1 },
@@ -180,12 +180,12 @@ describe('pruneBaseline', () => {
   });
 
   it('lowers counts to the violations that remain', () => {
-    const outcome = pruneBaseline(
-      baselineOf({ 'src/a.ts': { 'no-subscribe': 9 } }),
-      [resultOf('no-subscribe', [failure('src/a.ts', 'no-subscribe', 1)])],
-      scopeOf(['src/a.ts'], ['no-subscribe']),
-      ROOT
-    );
+    const outcome = pruneBaseline({
+      existing: baselineOf({ 'src/a.ts': { 'no-subscribe': 9 } }),
+      results: [resultOf('no-subscribe', [failure('src/a.ts', 'no-subscribe', 1)])],
+      scope: scopeOf(['src/a.ts'], ['no-subscribe']),
+      rootDir: ROOT,
+    });
 
     expect(outcome.baseline.entries['src/a.ts']).toEqual({ 'no-subscribe': 1 });
   });

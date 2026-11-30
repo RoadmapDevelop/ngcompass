@@ -82,7 +82,7 @@ describe('Validator: Full Pipeline', () => {
     const result = await validateConfiguration(
       { include: ['src/**/*.ts'], maxWarnings: -1 },
       createMockContext(),
-      filePath
+      { filePath }
     );
     const issue = result.report.issues.find(
       (i) => i.code === 'negative-max-warnings'

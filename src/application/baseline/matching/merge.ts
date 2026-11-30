@@ -4,59 +4,52 @@ import { toBaselineKey } from '../paths.js';
 import { BASELINE_VERSION } from '../serialization/format.js';
 import { reconcileRenames } from './reconcile.js';
 
-export function mergeIntoBaseline(
-  existing: BaselineFile,
-  results: ReadonlyArray<RuleResult>,
-  scope: BaselineScope,
-  rootDir: string
-): BaselineFile {
-  const counts = countFailures(results, rootDir);
-  const entries = copyEntries(existing);
+export interface MergeBaselineInput {
+  readonly existing: BaselineFile;
+  readonly results: ReadonlyArray<RuleResult>;
+  readonly scope: BaselineScope;
+  readonly rootDir: string;
+}
 
-  for (const file of scope.files) {
-    const fileKey = toBaselineKey(file, rootDir);
-    const found = counts.get(fileKey);
+interface FileEntryUpdate {
+  readonly found: ReadonlyMap<string, number> | undefined;
+  readonly rules: ReadonlySet<string>;
+}
 
-    for (const ruleName of scope.rules) {
-      const count = found?.get(ruleName) ?? 0;
-      const current = entries[fileKey];
+interface FailureCountState {
+  readonly rootDir: string;
+  readonly counts: Map<string, Map<string, number>>;
+  readonly keyCache: Map<string, string>;
+}
 
-      if (count > 0) {
-        if (current) current[ruleName] = count;
-        else entries[fileKey] = { [ruleName]: count };
-        continue;
-      }
+export function mergeIntoBaseline(input: MergeBaselineInput): BaselineFile {
+  const counts = countFailures(input.results, input.rootDir);
+  const entries = copyEntries(input.existing);
 
-      if (current) delete current[ruleName];
-    }
-
-    const updated = entries[fileKey];
-    if (updated && Object.keys(updated).length === 0) {
-      delete entries[fileKey];
-    }
+  for (const file of input.scope.files) {
+    const fileKey = toBaselineKey(file, input.rootDir);
+    updateFileEntry(entries, fileKey, {
+      found: counts.get(fileKey),
+      rules: input.scope.rules,
+    });
   }
 
   return { version: BASELINE_VERSION, entries };
 }
 
-export function pruneBaseline(
-  existing: BaselineFile,
-  results: ReadonlyArray<RuleResult>,
-  scope: BaselineScope,
-  rootDir: string
-): PruneOutcome {
+export function pruneBaseline(input: MergeBaselineInput): PruneOutcome {
   const scannedKeys = new Set<string>();
-  for (const file of scope.files) {
-    scannedKeys.add(toBaselineKey(file, rootDir));
+  for (const file of input.scope.files) {
+    scannedKeys.add(toBaselineKey(file, input.rootDir));
   }
 
-  const reconciled = reconcileRenames(existing, scannedKeys);
-  const baseline = mergeIntoBaseline(
-    { version: BASELINE_VERSION, entries: reconciled.entries },
-    results,
-    scope,
-    rootDir
-  );
+  const reconciled = reconcileRenames(input.existing, scannedKeys);
+  const baseline = mergeIntoBaseline({
+    existing: { version: BASELINE_VERSION, entries: reconciled.entries },
+    results: input.results,
+    scope: input.scope,
+    rootDir: input.rootDir,
+  });
 
   const removedFiles = [
     ...reconciled.unmatchedFiles,
@@ -66,32 +59,88 @@ export function pruneBaseline(
   return { baseline, renamed: reconciled.renamed, removedFiles };
 }
 
+function updateFileEntry(
+  entries: Record<string, Record<string, number>>,
+  fileKey: string,
+  update: FileEntryUpdate
+): void {
+  for (const ruleName of update.rules) {
+    applyRuleCount(entries, fileKey, {
+      ruleName,
+      count: update.found?.get(ruleName) ?? 0,
+    });
+  }
+
+  const updated = entries[fileKey];
+  if (updated && Object.keys(updated).length === 0) {
+    delete entries[fileKey];
+  }
+}
+
+function applyRuleCount(
+  entries: Record<string, Record<string, number>>,
+  fileKey: string,
+  change: { readonly ruleName: string; readonly count: number }
+): void {
+  const current = entries[fileKey];
+  if (change.count > 0) {
+    if (current) current[change.ruleName] = change.count;
+    else entries[fileKey] = { [change.ruleName]: change.count };
+    return;
+  }
+
+  if (current) delete current[change.ruleName];
+}
+
 function countFailures(
   results: ReadonlyArray<RuleResult>,
   rootDir: string
 ): Map<string, Map<string, number>> {
-  const counts = new Map<string, Map<string, number>>();
-  const keyCache = new Map<string, string>();
+  const state: FailureCountState = {
+    rootDir,
+    counts: new Map<string, Map<string, number>>(),
+    keyCache: new Map<string, string>(),
+  };
 
   for (const result of results) {
-    for (const failure of result.failures) {
-      let fileKey = keyCache.get(failure.filePath);
-      if (fileKey === undefined) {
-        fileKey = toBaselineKey(failure.filePath, rootDir);
-        keyCache.set(failure.filePath, fileKey);
-      }
-
-      let perRule = counts.get(fileKey);
-      if (!perRule) {
-        perRule = new Map<string, number>();
-        counts.set(fileKey, perRule);
-      }
-
-      perRule.set(failure.ruleName, (perRule.get(failure.ruleName) ?? 0) + 1);
-    }
+    accumulateResultFailures(result, state);
   }
 
-  return counts;
+  return state.counts;
+}
+
+function accumulateResultFailures(
+  result: RuleResult,
+  state: FailureCountState
+): void {
+  for (const failure of result.failures) {
+    const fileKey = resolveCachedKey(failure.filePath, state.rootDir, state.keyCache);
+    const perRule = getOrCreateRuleCounts(state.counts, fileKey);
+    perRule.set(failure.ruleName, (perRule.get(failure.ruleName) ?? 0) + 1);
+  }
+}
+
+function resolveCachedKey(
+  filePath: string,
+  rootDir: string,
+  keyCache: Map<string, string>
+): string {
+  const cached = keyCache.get(filePath);
+  if (cached !== undefined) return cached;
+  const key = toBaselineKey(filePath, rootDir);
+  keyCache.set(filePath, key);
+  return key;
+}
+
+function getOrCreateRuleCounts(
+  counts: Map<string, Map<string, number>>,
+  fileKey: string
+): Map<string, number> {
+  const existing = counts.get(fileKey);
+  if (existing) return existing;
+  const created = new Map<string, number>();
+  counts.set(fileKey, created);
+  return created;
 }
 
 function copyEntries(

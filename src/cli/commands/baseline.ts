@@ -75,12 +75,12 @@ function registerCreate(baselineCmd: Command, app: NgCompassApplication): void {
         return;
       }
 
-      const baseline = mergeIntoBaseline(
-        createEmptyBaseline(),
-        run.analysis.results,
-        run.scope,
-        process.cwd()
-      );
+      const baseline = mergeIntoBaseline({
+        existing: createEmptyBaseline(),
+        results: run.analysis.results,
+        scope: run.scope,
+        rootDir: process.cwd(),
+      });
       await writeBaselineResult(baseline, baselinePath, run.scope);
     });
 }
@@ -100,12 +100,12 @@ function registerUpdate(baselineCmd: Command, app: NgCompassApplication): void {
       const existing = await readExistingOrEmptyBaseline(baselinePath);
       if (!existing) return;
 
-      const baseline = mergeIntoBaseline(
+      const baseline = mergeIntoBaseline({
         existing,
-        run.analysis.results,
-        run.scope,
-        process.cwd()
-      );
+        results: run.analysis.results,
+        scope: run.scope,
+        rootDir: process.cwd(),
+      });
       const kept = countUnscannedBaselineEntries(existing, run.scope);
       await writeBaselineResult(baseline, baselinePath, run.scope);
 
@@ -135,12 +135,12 @@ function registerPrune(baselineCmd: Command, app: NgCompassApplication): void {
       return;
     }
 
-    const outcome = pruneBaseline(
-      existing.data,
-      run.analysis.results,
-      run.scope,
-      process.cwd()
-    );
+    const outcome = pruneBaseline({
+      existing: existing.data,
+      results: run.analysis.results,
+      scope: run.scope,
+      rootDir: process.cwd(),
+    });
     await writeBaselineResult(outcome.baseline, baselinePath, run.scope);
 
     for (const rename of outcome.renamed) {
@@ -165,12 +165,12 @@ function registerShow(baselineCmd: Command, app: NgCompassApplication): void {
     .option('--top <n>', 'Files to list under each rule (default 3)')
     .action(async (options: BaselineCommandOptions) => {
       const reporter = getReporter('console', {});
-      const configResult = await loadConfigurationStep(
-        { profile: options.profile },
-        app.cache,
+      const configResult = await loadConfigurationStep({
+        options: { profile: options.profile },
+        cache: app.cache,
         reporter,
-        app.ruleRegistry
-      );
+        registry: app.ruleRegistry,
+      });
       if (!configResult) {
         exitWithError();
         return;

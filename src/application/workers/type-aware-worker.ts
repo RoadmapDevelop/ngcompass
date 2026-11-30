@@ -13,7 +13,10 @@ import {
 import { createTypeAwareAnalysisContext } from '../../frameworks/angular/index.js';
 import { defaultNodeFileSystemPort } from '../../infrastructure/index.js';
 import { createBuiltinRuleRegistry } from '../../rules/index.js';
-import { buildWorkerProgress } from './worker-progress.js';
+import {
+  buildWorkerProgress,
+  type BuildWorkerProgressParams,
+} from './worker-progress.js';
 
 interface TypeAwareWorkerData {
   readonly rootDir: string;
@@ -38,6 +41,49 @@ process.on('message', (message: TypeAwareWorkerData) => {
   void executeTypeAwareChunk(message);
 });
 
+type TypeAwareContext = ReturnType<typeof createTypeAwareAnalysisContext>;
+
+function emitTypeAwareFileOutcome(
+  params: Omit<BuildWorkerProgressParams, 'typeAware'>
+): void {
+  process.send?.(buildWorkerProgress({ ...params, typeAware: true }));
+  process.send?.({
+    kind: 'file-result',
+    filePath: params.filePath,
+    results: params.results,
+  });
+}
+
+async function executeTypeAwareFile(
+  filePath: string,
+  fileTasks: Task[],
+  context: TypeAwareContext
+): Promise<void> {
+  process.send?.({ kind: 'file-start', filePath });
+  const fileStart = performance.now();
+  try {
+    const fileResults = await executeBatchedTasks(fileTasks, context, {
+      ruleExecutor,
+    });
+    emitTypeAwareFileOutcome({
+      filePath,
+      taskCount: fileTasks.length,
+      results: fileResults,
+      duration: performance.now() - fileStart,
+    });
+  } catch {
+    emitTypeAwareFileOutcome({
+      filePath,
+      taskCount: fileTasks.length,
+      results: [],
+      duration: performance.now() - fileStart,
+    });
+  } finally {
+    context.evict(filePath);
+    requestGarbageCollectionUnderPressure(CHILD_GC_PRESSURE_RATIO);
+  }
+}
+
 const executeTypeAwareChunk = async (
   data: TypeAwareWorkerData
 ): Promise<void> => {
@@ -56,43 +102,8 @@ const executeTypeAwareChunk = async (
     await runWithConcurrency(
       Array.from(tasksByFile),
       Math.max(1, data.fileConcurrency ?? 1),
-      async ([filePath, fileTasks]) => {
-        process.send?.({ kind: 'file-start', filePath });
-        const fileStart = performance.now();
-        try {
-          const fileResults = await executeBatchedTasks(fileTasks, context, {
-            ruleExecutor,
-          });
-          process.send?.(
-            buildWorkerProgress(
-              filePath,
-              fileTasks.length,
-              fileResults,
-              performance.now() - fileStart,
-              true
-            )
-          );
-          process.send?.({
-            kind: 'file-result',
-            filePath,
-            results: fileResults,
-          });
-        } catch {
-          process.send?.(
-            buildWorkerProgress(
-              filePath,
-              fileTasks.length,
-              [],
-              performance.now() - fileStart,
-              true
-            )
-          );
-          process.send?.({ kind: 'file-result', filePath, results: [] });
-        } finally {
-          context.evict(filePath);
-          requestGarbageCollectionUnderPressure(CHILD_GC_PRESSURE_RATIO);
-        }
-      }
+      ([filePath, fileTasks]) =>
+        executeTypeAwareFile(filePath, fileTasks, context)
     );
 
     process.send?.({ kind: 'complete' });

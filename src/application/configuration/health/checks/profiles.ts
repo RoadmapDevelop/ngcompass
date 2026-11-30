@@ -7,37 +7,42 @@ import type {
 import type { ValidatedConfig } from '../../validation/schema.js';
 import { validateConfigBlock } from './base.js';
 
+interface CycleDetectionState {
+  readonly profiles: Record<string, unknown>;
+  readonly visited: Set<string>;
+  readonly issues: ConfigIssue[];
+}
+
 function readExtends(profile: unknown): string | undefined {
   if (!profile || typeof profile !== 'object') return undefined;
   const value = (profile as { extends?: unknown }).extends;
   return typeof value === 'string' ? value : undefined;
 }
 
-function detectCycleFrom(
-  start: string,
-  profiles: Record<string, unknown>,
-  visited: Set<string>,
-  issues: ConfigIssue[]
-): void {
+function markVisited(visited: Set<string>, chain: readonly string[]): void {
+  for (const name of chain) visited.add(name);
+}
+
+function detectCycleFrom(start: string, state: CycleDetectionState): void {
   const chain: string[] = [];
   let current: string | undefined = start;
 
   while (current !== undefined) {
-    if (visited.has(current)) return;
+    if (state.visited.has(current)) return;
     if (chain.includes(current)) {
-      issues.push({
+      state.issues.push({
         ...MESSAGES.PROFILE_CIRCULAR_INHERITANCE([...chain, current]),
         path: ['profiles', chain[0], 'extends'],
       });
-      for (const name of chain) visited.add(name);
+      markVisited(state.visited, chain);
       return;
     }
 
     chain.push(current);
-    current = readExtends(profiles[current]);
+    current = readExtends(state.profiles[current]);
   }
 
-  for (const name of chain) visited.add(name);
+  markVisited(state.visited, chain);
 }
 
 export function validateProfiles(
@@ -67,9 +72,13 @@ export function validateProfiles(
     issues.push(...blockIssues);
   }
 
-  const visited = new Set<string>();
+  const state: CycleDetectionState = {
+    profiles: profiles as Record<string, unknown>,
+    visited: new Set<string>(),
+    issues,
+  };
   for (const name of profileNames) {
-    detectCycleFrom(name, profiles as Record<string, unknown>, visited, issues);
+    detectCycleFrom(name, state);
   }
 
   return { issues };

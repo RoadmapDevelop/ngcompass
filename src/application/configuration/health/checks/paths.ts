@@ -21,88 +21,123 @@ function isUnderNodeModulesCache(location: string): boolean {
   return idx !== -1 && segments[idx + 1] === '.cache';
 }
 
+function resolveFromCwd(
+  targetPath: string,
+  context: ValidationContext
+): string {
+  return context.path.isAbsolute(targetPath)
+    ? targetPath
+    : context.path.resolve(context.cwd, targetPath);
+}
+
 export function validatePaths(
   config: ValidatedConfig,
   context: ValidationContext,
   basePath: (string | number)[] = []
 ): ConfigBlockValidation {
+  const issues: ConfigIssue[] = [
+    ...validateOutputPath(config.outputPath, context, basePath),
+    ...validateCacheLocation(config.cache, context, basePath),
+    ...validateParserOptions(config.parserOptions, context, basePath),
+  ];
+
+  return { issues };
+}
+
+function validateOutputPath(
+  outputPath: string | undefined,
+  context: ValidationContext,
+  basePath: (string | number)[]
+): ConfigIssue[] {
+  if (!outputPath) return [];
+
   const issues: ConfigIssue[] = [];
+  const path = [...basePath, 'outputPath'];
 
-  const resolveFromCwd = (targetPath: string): string =>
-    context.path.isAbsolute(targetPath)
-      ? targetPath
-      : context.path.resolve(context.cwd, targetPath);
+  if (outputPath.includes(TRAVERSAL_TOKEN)) {
+    issues.push({ ...MESSAGES.OUTPUT_PATH_TRAVERSAL(outputPath), path });
+  }
+  if (SENSITIVE_DIRS.some((dir) => outputPath.includes(dir))) {
+    issues.push({ ...MESSAGES.OUTPUT_PATH_SYSTEM_DIR(outputPath), path });
+  }
 
-  if (config.outputPath) {
-    const { outputPath } = config;
-    const path = [...basePath, 'outputPath'];
+  const dirIssue = checkOutputDirectoryAccess(outputPath, context, path);
+  if (dirIssue) issues.push(dirIssue);
+  return issues;
+}
 
-    if (outputPath.includes(TRAVERSAL_TOKEN)) {
-      issues.push({ ...MESSAGES.OUTPUT_PATH_TRAVERSAL(outputPath), path });
-    }
+function checkOutputDirectoryAccess(
+  outputPath: string,
+  context: ValidationContext,
+  path: (string | number)[]
+): ConfigIssue | null {
+  const dir = context.path.dirname(resolveFromCwd(outputPath, context));
+  if (!context.fs.existsSync(dir)) {
+    return { ...MESSAGES.OUTPUT_PATH_NOT_FOUND(dir), path };
+  }
 
-    if (SENSITIVE_DIRS.some((dir) => outputPath.includes(dir))) {
-      issues.push({ ...MESSAGES.OUTPUT_PATH_SYSTEM_DIR(outputPath), path });
-    }
+  try {
+    context.fs.accessSync(dir, fs.constants.W_OK);
+    return null;
+  } catch {
+    return { ...MESSAGES.OUTPUT_PATH_NOT_WRITABLE(dir), path };
+  }
+}
 
-    const dir = context.path.dirname(resolveFromCwd(outputPath));
-    if (!context.fs.existsSync(dir)) {
-      issues.push({ ...MESSAGES.OUTPUT_PATH_NOT_FOUND(dir), path });
-    } else {
-      try {
-        context.fs.accessSync(dir, fs.constants.W_OK);
-      } catch {
-        issues.push({ ...MESSAGES.OUTPUT_PATH_NOT_WRITABLE(dir), path });
-      }
-    }
+function validateCacheLocation(
+  cache: ValidatedConfig['cache'],
+  context: ValidationContext,
+  basePath: (string | number)[]
+): ConfigIssue[] {
+  if (!cache || typeof cache !== 'object' || !cache.enabled || !cache.location) {
+    return [];
+  }
+
+  const { location } = cache;
+  const issues: ConfigIssue[] = [];
+  const path = [...basePath, 'cache', 'location'];
+
+  if (
+    containsNodeModulesSegment(location) &&
+    !isUnderNodeModulesCache(location)
+  ) {
+    issues.push({ ...MESSAGES.CACHE_IN_NODE_MODULES(location), path });
+  }
+
+  const cacheDir = context.path.dirname(resolveFromCwd(location, context));
+  if (!context.fs.existsSync(cacheDir)) {
+    issues.push({ ...MESSAGES.CACHE_PARENT_NOT_FOUND(cacheDir), path });
+  }
+
+  return issues;
+}
+
+function validateParserOptions(
+  parserOptions: ValidatedConfig['parserOptions'],
+  context: ValidationContext,
+  basePath: (string | number)[]
+): ConfigIssue[] {
+  if (!parserOptions) return [];
+
+  const issues: ConfigIssue[] = [];
+  const { project, tsconfigRootDir } = parserOptions;
+
+  if (project && !context.fs.existsSync(resolveFromCwd(project, context))) {
+    issues.push({
+      ...MESSAGES.TSCONFIG_PROJECT_NOT_FOUND(project),
+      path: [...basePath, 'parserOptions', 'project'],
+    });
   }
 
   if (
-    config.cache &&
-    typeof config.cache === 'object' &&
-    config.cache.enabled
+    tsconfigRootDir &&
+    !context.fs.existsSync(resolveFromCwd(tsconfigRootDir, context))
   ) {
-    const { location } = config.cache;
-    if (location) {
-      const path = [...basePath, 'cache', 'location'];
-
-      if (
-        containsNodeModulesSegment(location) &&
-        !isUnderNodeModulesCache(location)
-      ) {
-        issues.push({ ...MESSAGES.CACHE_IN_NODE_MODULES(location), path });
-      }
-
-      const cacheDir = context.path.dirname(resolveFromCwd(location));
-      if (!context.fs.existsSync(cacheDir)) {
-        issues.push({ ...MESSAGES.CACHE_PARENT_NOT_FOUND(cacheDir), path });
-      }
-    }
+    issues.push({
+      ...MESSAGES.TSCONFIG_ROOT_NOT_FOUND(tsconfigRootDir),
+      path: [...basePath, 'parserOptions', 'tsconfigRootDir'],
+    });
   }
 
-  if (config.parserOptions) {
-    const { project, tsconfigRootDir } = config.parserOptions;
-
-    if (project) {
-      const resolved = resolveFromCwd(project);
-      if (!context.fs.existsSync(resolved)) {
-        issues.push({
-          ...MESSAGES.TSCONFIG_PROJECT_NOT_FOUND(project),
-          path: [...basePath, 'parserOptions', 'project'],
-        });
-      }
-    }
-
-    if (tsconfigRootDir) {
-      const resolved = resolveFromCwd(tsconfigRootDir);
-      if (!context.fs.existsSync(resolved)) {
-        issues.push({
-          ...MESSAGES.TSCONFIG_ROOT_NOT_FOUND(tsconfigRootDir),
-          path: [...basePath, 'parserOptions', 'tsconfigRootDir'],
-        });
-      }
-    }
-  }
-
-  return { issues };
+  return issues;
 }

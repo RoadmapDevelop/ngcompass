@@ -20,33 +20,32 @@ import type {
 } from '../models/index.js';
 import { findAndLoadConfig } from './discovery.js';
 
+interface CacheLookupInput {
+  readonly loaded: ConfigDiscoveryResult | null;
+  readonly profile: string | undefined;
+  readonly detection: AngularVersionDetection;
+  readonly cache?: CacheContext;
+}
+
 export async function resolveConfig(
   options: ValidateConfigOptions
 ): Promise<ConfigValidationResult> {
   time('config-resolution');
   const { cwd, profile, cache } = options;
-
   debug(
     'loader',
     `Starting config resolution (cwd: ${cwd}, profile: ${profile || 'none'})`
   );
 
   const loaded = await findAndLoadConfig(cwd);
-  const detection = detectAngularVersion(
-    resolveAnchorDir(loaded, cwd),
-    readConfiguredAngularVersion(loaded)
-  );
-  debug(
-    'loader',
-    `Angular version: ${detection.version ?? 'unknown'} (source: ${detection.source})${detection.reason ? ` - ${detection.reason}` : ''}`
-  );
-
-  const { hash, cachedResult } = await tryLoadFromCache(
+  const detection = detectWorkspaceAngularVersion(loaded, cwd);
+  const { hash, cachedResult } = await tryLoadFromCache({
     loaded,
     profile,
     detection,
-    cache
-  );
+    cache,
+  });
+
   if (cachedResult) {
     const resolutionTime = timeEnd('config-resolution');
     debug(
@@ -55,24 +54,47 @@ export async function resolveConfig(
     );
     return cachedResult;
   }
-  debug('loader', 'Cache MISS - running validation');
 
+  debug('loader', 'Cache MISS - running validation');
   const validated = await runValidation(loaded, profile, cache);
   const result = applyDetectedAngularVersion(validated, detection.version);
+  await persistValidationCache(cache, hash, result);
+
+  const resolutionTime = timeEnd('config-resolution');
+  debug('loader', `Config resolution complete: ${resolutionTime.toFixed(1)}ms`);
+  return result;
+}
+
+function detectWorkspaceAngularVersion(
+  loaded: ConfigDiscoveryResult | null,
+  cwd: string
+): AngularVersionDetection {
+  const detection = detectAngularVersion(
+    resolveAnchorDir(loaded, cwd),
+    readConfiguredAngularVersion(loaded)
+  );
+  const reasonSuffix = detection.reason ? ` - ${detection.reason}` : '';
   debug(
     'loader',
-    `Validation complete: ${result.report.valid ? 'valid' : `invalid (${result.report.issues.length} issues)`}`
+    `Angular version: ${detection.version ?? 'unknown'} (source: ${detection.source})${reasonSuffix}`
   );
+  return detection;
+}
+
+async function persistValidationCache(
+  cache: CacheContext | undefined,
+  hash: string | undefined,
+  result: ConfigValidationResult
+): Promise<void> {
+  const status = result.report.valid
+    ? 'valid'
+    : `invalid (${result.report.issues.length} issues)`;
+  debug('loader', `Validation complete: ${status}`);
 
   if (cache && hash) {
     await cache.configs.set(hash, result);
     debug('loader', `Cached validation result: key=${hash.substring(0, 8)}...`);
   }
-
-  const resolutionTime = timeEnd('config-resolution');
-  debug('loader', `Config resolution complete: ${resolutionTime.toFixed(1)}ms`);
-
-  return result;
 }
 
 function resolveAnchorDir(
@@ -101,25 +123,22 @@ function applyDetectedAngularVersion(
 }
 
 async function tryLoadFromCache(
-  loaded: ConfigDiscoveryResult | null,
-  profile: string | undefined,
-  detection: AngularVersionDetection,
-  cache?: CacheContext
+  input: CacheLookupInput
 ): Promise<{ hash?: string; cachedResult?: ConfigValidationResult }> {
-  if (!cache) return {};
+  if (!input.cache) return {};
 
   const hashInput = [
-    loaded?.contentHash ?? '',
-    profile ?? '',
+    input.loaded?.contentHash ?? '',
+    input.profile ?? '',
     PACKAGE_VERSION,
     CACHE_VERSION,
-    detection.version ?? 'unknown',
+    input.detection.version ?? 'unknown',
   ].join('::');
 
-  const hash = cache.computeHash(hashInput);
+  const hash = input.cache.computeHash(hashInput);
   debug('loader', `Cache lookup: key=${hash.substring(0, 8)}...`);
 
-  const cachedResult = await cache.configs.get(hash);
+  const cachedResult = await input.cache.configs.get(hash);
   return { hash, cachedResult };
 }
 
@@ -131,12 +150,10 @@ async function runValidation(
   const rawConfig = (loaded?.config ?? {}) as Record<string, unknown>;
   const context = createDefaultContext({ profile });
 
-  return validateConfiguration(
-    rawConfig,
-    context,
-    loaded?.filepath,
-    loaded?.content,
-    cache?.asts,
-    loaded?.contentHash
-  );
+  return validateConfiguration(rawConfig, context, {
+    filePath: loaded?.filepath,
+    fileContent: loaded?.content,
+    astCache: cache?.asts,
+    contentHash: loaded?.contentHash,
+  });
 }

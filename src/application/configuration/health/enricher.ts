@@ -9,6 +9,13 @@ import {
 import { sha1Hex } from '../hashing.js';
 import type { WritableIssue } from '../models/index.js';
 
+export interface IssueEnrichmentSource {
+  readonly fileContent: string;
+  readonly filePath: string;
+  readonly astCache?: AstCache;
+  readonly contentHash?: string;
+}
+
 function buildVersionedCacheKey(contentHash: string): string {
   return `v${CACHE_VERSION}:${contentHash}`;
 }
@@ -27,22 +34,25 @@ function isLocationMap(value: unknown): value is LocationMap {
 }
 
 async function resolveLocationMap(
-  fileContent: string,
-  filePath: string,
-  astCache: AstCache | undefined,
+  source: IssueEnrichmentSource,
   contentHash: string
 ): Promise<LocationMap> {
-  if (!astCache) return buildLocationMap(fileContent, filePath);
+  if (!source.astCache) {
+    return buildLocationMap(source.fileContent, source.filePath);
+  }
 
   const versionedKey = buildVersionedCacheKey(contentHash);
-  const cachedEntry = await astCache.get(versionedKey);
+  const cachedEntry = await source.astCache.get(versionedKey);
 
   if (cachedEntry && isLocationMap(cachedEntry.ast)) {
     return cachedEntry.ast;
   }
 
-  const locationMap = buildLocationMap(fileContent, filePath);
-  await astCache.set(versionedKey, { filePath, ast: locationMap });
+  const locationMap = buildLocationMap(source.fileContent, source.filePath);
+  await source.astCache.set(versionedKey, {
+    filePath: source.filePath,
+    ast: locationMap,
+  });
   return locationMap;
 }
 
@@ -70,20 +80,12 @@ function applyLocationsToIssues(
 
 export async function enrichIssueLocations(
   issues: ConfigIssue[],
-  fileContent: string,
-  filePath: string,
-  astCache?: AstCache,
-  contentHash?: string
+  source: IssueEnrichmentSource
 ): Promise<void> {
   if (issues.length === 0) return;
 
-  const hash = contentHash ?? sha1Hex(fileContent);
-  const locationMap = await resolveLocationMap(
-    fileContent,
-    filePath,
-    astCache,
-    hash
-  );
+  const hash = source.contentHash ?? sha1Hex(source.fileContent);
+  const locationMap = await resolveLocationMap(source, hash);
 
-  applyLocationsToIssues(issues, locationMap, filePath);
+  applyLocationsToIssues(issues, locationMap, source.filePath);
 }

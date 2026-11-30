@@ -100,26 +100,30 @@ export const ProfileConfigSchema: z.ZodType<
   Partial<z.infer<typeof BaseAnalyzerConfigSchema>>
 > = z.lazy(() => BaseAnalyzerConfigSchema.partial());
 
+function normalizeCacheOptions(
+  cache: boolean | z.infer<typeof CacheOptionsSchema> | undefined,
+  cacheLocation: string | undefined
+): Required<CacheOptions> {
+  if (cache === false) {
+    return { ...DEFAULT_CACHE_OPTIONS, enabled: false };
+  }
+  if (cache === true || cache === undefined) {
+    const location = cacheLocation ?? DEFAULT_CACHE_OPTIONS.location;
+    return { ...DEFAULT_CACHE_OPTIONS, location };
+  }
+  return { ...DEFAULT_CACHE_OPTIONS, ...cache };
+}
+
 export const AnalyzerConfigSchema = BaseAnalyzerConfigSchema.extend({
   profiles: z.record(z.string(), ProfileConfigSchema).optional(),
 }).transform((data) => {
   const maxWorkers =
     data.maxWorkers ?? data.concurrency ?? getDefaultMaxWorkers();
 
-  let cache: Required<CacheOptions>;
-  if (data.cache === false) {
-    cache = { ...DEFAULT_CACHE_OPTIONS, enabled: false };
-  } else if (data.cache === true || data.cache === undefined) {
-    const location = data.cacheLocation ?? DEFAULT_CACHE_OPTIONS.location;
-    cache = { ...DEFAULT_CACHE_OPTIONS, location };
-  } else {
-    cache = { ...DEFAULT_CACHE_OPTIONS, ...data.cache };
-  }
-
   return {
     ...data,
     maxWorkers,
-    cache,
+    cache: normalizeCacheOptions(data.cache, data.cacheLocation),
     baseline: normalizeBaseline(data.baseline),
     rules: data.rules ?? {},
     overrides: data.overrides ?? [],

@@ -9,35 +9,44 @@ import type {
 } from '../../core/index.js';
 import type { EngineCapabilities } from './models/index.js';
 
+export type { EngineCapabilities } from './models/index.js';
+
+export interface LoadPluginsInput {
+  readonly plugins: readonly string[];
+  readonly configDir: string;
+  readonly registry: RuleRegistry;
+  readonly capabilities?: EngineCapabilities;
+}
+
+interface PluginLoadContext {
+  readonly requireFn: NodeJS.Require;
+  readonly capabilities: EngineCapabilities;
+  readonly registry: RuleRegistry;
+}
+
 const DEFAULT_CAPABILITIES: EngineCapabilities = {
   typeCheckingEnabled: false,
   templateASTEnabled: true,
   cssASTEnabled: true,
 };
 
-export async function loadPlugins(
-  plugins: string[],
-  configDir: string,
-  registry: RuleRegistry,
-  capabilities: EngineCapabilities = DEFAULT_CAPABILITIES
-): Promise<void> {
-  if (plugins.length === 0) return;
+export async function loadPlugins(input: LoadPluginsInput): Promise<void> {
+  if (input.plugins.length === 0) return;
 
   debug(
     'plugin-loader',
-    `Initializing loader for ${plugins.length} plugin(s) at ${configDir}`
+    `Initializing loader for ${input.plugins.length} plugin(s) at ${input.configDir}`
   );
 
-  const requireFn = createRequire(path.join(configDir, 'package.json'));
+  const context: PluginLoadContext = {
+    requireFn: createRequire(path.join(input.configDir, 'package.json')),
+    capabilities: input.capabilities ?? DEFAULT_CAPABILITIES,
+    registry: input.registry,
+  };
 
   const errors: string[] = [];
-  for (const pluginRef of plugins) {
-    const error = await loadSinglePlugin(
-      pluginRef,
-      requireFn,
-      capabilities,
-      registry
-    );
+  for (const pluginRef of input.plugins) {
+    const error = await loadSinglePlugin(pluginRef, context);
     if (error) errors.push(`- "${pluginRef}": ${error}`);
   }
 
@@ -51,49 +60,16 @@ export async function loadPlugins(
 
 async function loadSinglePlugin(
   pluginRef: string,
-  requireFn: NodeJS.Require,
-  capabilities: EngineCapabilities,
-  registry: RuleRegistry
+  context: PluginLoadContext
 ): Promise<string | null> {
   try {
-    const resolved = resolvePluginPath(pluginRef, requireFn);
+    const resolved = resolvePluginPath(pluginRef, context.requireFn);
     const rawExport = await importPluginModule(resolved);
-    const pluginList: RulePlugin[] = Array.isArray(rawExport)
+    const pluginList: unknown[] = Array.isArray(rawExport)
       ? rawExport
       : [rawExport];
 
-    let registered = 0;
-    for (const plugin of pluginList) {
-      if (!isValidPlugin(plugin)) {
-        warn(
-          'plugin-loader',
-          `Plugin "${pluginRef}" exported an invalid structure. Skipping.`
-        );
-        continue;
-      }
-
-      if (plugin.manifest) {
-        const error = validateManifestCompatibility(
-          plugin.manifest,
-          capabilities
-        );
-        if (error) throw new Error(error);
-        debug(
-          'plugin-loader',
-          `❯ Validated: ${plugin.manifest.name}@${plugin.manifest.version}`
-        );
-      } else {
-        warn(
-          'plugin-loader',
-          `Plugin "${pluginRef}" is missing a manifest. Please update for future compatibility.`
-        );
-      }
-
-      registry.register(plugin);
-      registered++;
-      debug('plugin-loader', `❯ Registered Rule: ${plugin.name}`);
-    }
-
+    const registered = registerPluginList(pluginList, pluginRef, context);
     debug(
       'plugin-loader',
       `Plugin "${pluginRef}" processed: ${registered} rules active.`
@@ -102,6 +78,58 @@ async function loadSinglePlugin(
   } catch (err) {
     return err instanceof Error ? err.message : String(err);
   }
+}
+
+function registerPluginList(
+  pluginList: readonly unknown[],
+  pluginRef: string,
+  context: PluginLoadContext
+): number {
+  let registered = 0;
+  for (const plugin of pluginList) {
+    if (registerPluginEntry(plugin, pluginRef, context)) registered++;
+  }
+  return registered;
+}
+
+function registerPluginEntry(
+  plugin: unknown,
+  pluginRef: string,
+  context: PluginLoadContext
+): boolean {
+  if (!isValidPlugin(plugin)) {
+    warn(
+      'plugin-loader',
+      `Plugin "${pluginRef}" exported an invalid structure. Skipping.`
+    );
+    return false;
+  }
+
+  validatePluginManifest(plugin, pluginRef, context.capabilities);
+  context.registry.register(plugin);
+  debug('plugin-loader', `❯ Registered Rule: ${plugin.name}`);
+  return true;
+}
+
+function validatePluginManifest(
+  plugin: RulePlugin,
+  pluginRef: string,
+  capabilities: EngineCapabilities
+): void {
+  if (!plugin.manifest) {
+    warn(
+      'plugin-loader',
+      `Plugin "${pluginRef}" is missing a manifest. Please update for future compatibility.`
+    );
+    return;
+  }
+
+  const error = validateManifestCompatibility(plugin.manifest, capabilities);
+  if (error) throw new Error(error);
+  debug(
+    'plugin-loader',
+    `❯ Validated: ${plugin.manifest.name}@${plugin.manifest.version}`
+  );
 }
 
 function resolvePluginPath(
@@ -139,13 +167,7 @@ function validateManifestCompatibility(
   capabilities: EngineCapabilities
 ): string | null {
   const currentVersion = PACKAGE_VERSION.replace(/^v/, '');
-
-  const rangeError = checkVersionRange(
-    currentVersion,
-    manifest.engineVersionRange,
-    manifest.name,
-    manifest.version
-  );
+  const rangeError = checkVersionRange(currentVersion, manifest);
   if (rangeError) return rangeError;
 
   const capabilityChecks = [
@@ -180,6 +202,15 @@ type VersionTuple = [number, number, number];
 const VERSION_RE = /^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/;
 const CONSTRAINT_RE = /^(>=|<=|>|<|=|==)(\d+\.\d+\.\d+.*)$/;
 
+const VERSION_OPERATORS: Readonly<Record<string, (diff: number) => boolean>> = {
+  '>=': (diff) => diff >= 0,
+  '<=': (diff) => diff <= 0,
+  '>': (diff) => diff > 0,
+  '<': (diff) => diff < 0,
+  '=': (diff) => diff === 0,
+  '==': (diff) => diff === 0,
+};
+
 function parseVersion(v: string): VersionTuple | null {
   const match = v.trim().match(VERSION_RE);
   if (!match) return null;
@@ -198,46 +229,33 @@ function expandCaretRange(base: string): string | null {
   return parsed ? `>=${base} <${parsed[0] + 1}.0.0` : null;
 }
 
+function satisfiesConstraint(current: VersionTuple, constraint: string): boolean {
+  const match = constraint.match(CONSTRAINT_RE);
+  if (!match) return true;
+
+  const required = parseVersion(match[2]);
+  if (!required) return true;
+
+  const comparator = VERSION_OPERATORS[match[1]];
+  return comparator ? comparator(compareVersions(current, required)) : true;
+}
+
 function checkVersionRange(
   currentVersion: string,
-  range: string,
-  pluginName: string,
-  pluginVersion: string
+  manifest: PluginManifest
 ): string | null {
-  const trimmed = range.trim();
+  const trimmed = manifest.engineVersionRange.trim();
   if (!trimmed || trimmed === '*') return null;
 
   const current = parseVersion(currentVersion);
-  if (!current) return null;
-
   const expanded = trimmed.startsWith('^')
     ? expandCaretRange(trimmed.slice(1))
     : trimmed;
-  if (!expanded) return null;
+  if (!current || !expanded) return null;
 
-  const constraints = expanded.split(/\s+/).filter(Boolean);
-  for (const constraint of constraints) {
-    const match = constraint.match(CONSTRAINT_RE);
-    if (!match) continue;
-
-    const op = match[1];
-    const required = parseVersion(match[2]);
-    if (!required) continue;
-
-    const diff = compareVersions(current, required);
-    const satisfied =
-      op === '>='
-        ? diff >= 0
-        : op === '<='
-          ? diff <= 0
-          : op === '>'
-            ? diff > 0
-            : op === '<'
-              ? diff < 0
-              : diff === 0;
-
-    if (!satisfied) {
-      return `Plugin "${pluginName}@${pluginVersion}" requires engine "${range}", found "${currentVersion}".`;
+  for (const constraint of expanded.split(/\s+/).filter(Boolean)) {
+    if (!satisfiesConstraint(current, constraint)) {
+      return `Plugin "${manifest.name}@${manifest.version}" requires engine "${manifest.engineVersionRange}", found "${currentVersion}".`;
     }
   }
 

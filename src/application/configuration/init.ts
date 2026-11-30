@@ -163,14 +163,10 @@ async function resolveNxProjectSourceRoot(
 ): Promise<string> {
   const projectJsonPath = path.join(cwd, projectPath, 'project.json');
   const raw = await readOptionalFile(projectJsonPath);
-  if (raw) {
-    const config = parseJsonRecord(raw, projectJsonPath);
-    if (config) {
-      const sourceRoot = config['sourceRoot'];
-      if (typeof sourceRoot === 'string' && sourceRoot.trim() !== '') {
-        return normalizeProjectPath(sourceRoot);
-      }
-    }
+  const config = raw ? parseJsonRecord(raw, projectJsonPath) : undefined;
+  const sourceRoot = config?.['sourceRoot'];
+  if (typeof sourceRoot === 'string' && sourceRoot.trim() !== '') {
+    return normalizeProjectPath(sourceRoot);
   }
   return normalizeProjectPath(`${projectPath}/src`);
 }

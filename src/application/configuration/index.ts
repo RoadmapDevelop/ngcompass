@@ -13,4 +13,4 @@ export * from './loading/discovery.js';
 export * from './loading/loader.js';
 export * from './validation/defaults.js';
 export * from './validation/schema.js';
-export { loadPlugins } from './plugin-loader.js';
+export { loadPlugins, type LoadPluginsInput } from './plugin-loader.js';

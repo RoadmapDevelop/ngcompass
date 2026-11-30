@@ -2,10 +2,33 @@ import type { BaselineFile } from '../../../core/index.js';
 import type { ReconcileOutcome, RenameMatch } from '../models/index.js';
 import { baseNameOf } from '../paths.js';
 
+interface PartitionedEntries {
+  readonly entries: Record<string, Record<string, number>>;
+  readonly missingByBaseName: Map<string, string[]>;
+}
+
 export function reconcileRenames(
   baseline: BaselineFile,
   scannedKeys: ReadonlySet<string>
 ): ReconcileOutcome {
+  const partitioned = partitionExistingEntries(baseline, scannedKeys);
+  if (partitioned.missingByBaseName.size === 0) {
+    return {
+      entries: partitioned.entries,
+      renamed: [],
+      unmatchedFiles: [],
+      ambiguousFiles: [],
+    };
+  }
+
+  const candidatesByBaseName = collectCandidates(baseline, scannedKeys);
+  return matchMissingEntries(baseline, partitioned, candidatesByBaseName);
+}
+
+function partitionExistingEntries(
+  baseline: BaselineFile,
+  scannedKeys: ReadonlySet<string>
+): PartitionedEntries {
   const missingByBaseName = new Map<string, string[]>();
   const entries: Record<string, Record<string, number>> = {};
 
@@ -20,28 +43,24 @@ export function reconcileRenames(
     else missingByBaseName.set(baseName, [fileKey]);
   }
 
-  if (missingByBaseName.size === 0) {
-    return {
-      entries,
-      renamed: [],
-      unmatchedFiles: [],
-      ambiguousFiles: [],
-    };
-  }
+  return { entries, missingByBaseName };
+}
 
-  const candidatesByBaseName = collectCandidates(baseline, scannedKeys);
+function matchMissingEntries(
+  baseline: BaselineFile,
+  partitioned: PartitionedEntries,
+  candidatesByBaseName: ReadonlyMap<string, string[]>
+): ReconcileOutcome {
   const renamed: RenameMatch[] = [];
   const unmatchedFiles: string[] = [];
   const ambiguousFiles: string[] = [];
 
-  for (const [baseName, missing] of missingByBaseName) {
+  for (const [baseName, missing] of partitioned.missingByBaseName) {
     const candidates = candidatesByBaseName.get(baseName) ?? [];
-
     if (candidates.length === 0) {
       unmatchedFiles.push(...missing);
       continue;
     }
-
     if (missing.length > 1 || candidates.length > 1) {
       ambiguousFiles.push(...missing);
       continue;
@@ -49,12 +68,12 @@ export function reconcileRenames(
 
     const from = missing[0];
     const to = candidates[0];
-    entries[to] = { ...baseline.entries[from] };
+    partitioned.entries[to] = { ...baseline.entries[from] };
     renamed.push({ from, to });
   }
 
   return {
-    entries,
+    entries: partitioned.entries,
     renamed: renamed.sort(compareRenames),
     unmatchedFiles: unmatchedFiles.sort(),
     ambiguousFiles: ambiguousFiles.sort(),

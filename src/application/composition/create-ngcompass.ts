@@ -89,26 +89,143 @@ export interface NgCompassApplication {
   dispose(): Promise<void>;
 }
 
+const WORKER_EXTENSIONS = ['.js', '.cjs'] as const;
+
+function findWorkerInDir(dir: string, baseName: string): string | undefined {
+  for (const ext of WORKER_EXTENSIONS) {
+    const candidate = join(dir, `${baseName}${ext}`);
+    if (existsSync(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+function findBuiltWorker(
+  candidateDirs: readonly string[],
+  baseName: string
+): string | undefined {
+  for (const dir of candidateDirs) {
+    const match = findWorkerInDir(dir, baseName);
+    if (match) return match;
+  }
+  return undefined;
+}
+
 function resolveDefaultWorkerPaths(): NgCompassWorkerPaths {
   const here = dirname(fileURLToPath(import.meta.url));
-  const candidateDirs = [
-    here,
-    join(here, '..', '..', '..', 'dist'),
-  ];
-
-  const findBuiltWorker = (baseName: string): string | undefined => {
-    for (const dir of candidateDirs) {
-      for (const ext of ['.js', '.cjs']) {
-        const candidate = join(dir, `${baseName}${ext}`);
-        if (existsSync(candidate)) return candidate;
-      }
-    }
-    return undefined;
-  };
+  const candidateDirs = [here, join(here, '..', '..', '..', 'dist')];
 
   return {
-    executionWorkerPath: findBuiltWorker('execution-worker'),
-    typeAwareWorkerPath: findBuiltWorker('type-aware-worker'),
+    executionWorkerPath: findBuiltWorker(candidateDirs, 'execution-worker'),
+    typeAwareWorkerPath: findBuiltWorker(candidateDirs, 'type-aware-worker'),
+  };
+}
+
+interface ResolvedApplicationDeps {
+  readonly frameworks: readonly FrameworkAdapter<unknown>[];
+  readonly capabilities: CapabilityRegistry;
+  readonly cache: CacheContext;
+  readonly artifactCache: CachePort<unknown>;
+  readonly ruleRegistry: RuleRegistry;
+  readonly fileSystem: FileSystemPort;
+  readonly reporterFactory: ReporterFactory;
+  readonly initBuiltinRules: (registry: RuleRegistry) => void;
+  readonly customRules: readonly RuleDefinition<unknown, unknown>[];
+  readonly workerPaths: NgCompassWorkerPaths;
+}
+
+function resolveArtifactCache(
+  options: CreateNgCompassOptions,
+  cache: CacheContext
+): CachePort<unknown> {
+  if (options.artifactCache) return options.artifactCache;
+  const cachePath =
+    typeof cache.getCachePath === 'function'
+      ? cache.getCachePath()
+      : '[memory]';
+  if (cachePath && cachePath !== '[memory]') {
+    return createDiskCachePortAdapter({ path: join(cachePath, 'artifacts') });
+  }
+  return createMemoryCachePortAdapter();
+}
+
+function resolveReporterFactory(
+  options: CreateNgCompassOptions,
+  fileSystem: FileSystemPort
+): ReporterFactory {
+  if (options.createReporter) return options.createReporter;
+  return (format, reporterOptions) =>
+    getReporter(format, {
+      fileSystem,
+      ...reporterOptions,
+    });
+}
+
+function resolveDependencies(
+  options: CreateNgCompassOptions
+): ResolvedApplicationDeps {
+  const frameworks: readonly FrameworkAdapter<unknown>[] =
+    options.frameworks ?? [createAngularAdapter(angularRules)];
+  const capabilities =
+    options.capabilities ??
+    createCapabilityRegistry([
+      ...CORE_CAPABILITIES,
+      ...frameworks.flatMap((fw) => fw.capabilities),
+    ]);
+  const cache = options.cache ?? createCacheContext();
+  const fileSystem: FileSystemPort =
+    options.fileSystem ?? createNodeFileSystemPort();
+  const initBuiltinRules =
+    options.initializeBuiltinRules ??
+    ((registry: RuleRegistry) => {
+      registerAllBuiltinRules(registry);
+    });
+
+  return {
+    frameworks,
+    capabilities,
+    cache,
+    artifactCache: resolveArtifactCache(options, cache),
+    ruleRegistry: options.ruleRegistry ?? new RuleRegistry(),
+    fileSystem,
+    reporterFactory: resolveReporterFactory(options, fileSystem),
+    initBuiltinRules,
+    customRules: options.customRules ?? [],
+    workerPaths: options.workerPaths ?? resolveDefaultWorkerPaths(),
+  };
+}
+
+function buildApplication(deps: ResolvedApplicationDeps): NgCompassApplication {
+  const frameworksById = new Map<string, FrameworkAdapter<unknown>>(
+    deps.frameworks.map((fw) => [fw.id, fw])
+  );
+  let rulesInitialized = deps.ruleRegistry.size > 0;
+
+  return {
+    frameworks: deps.frameworks,
+    capabilities: deps.capabilities,
+    cache: deps.cache,
+    artifactCache: deps.artifactCache,
+    ruleRegistry: deps.ruleRegistry,
+    customRules: deps.customRules,
+    workerPaths: deps.workerPaths,
+    fileSystem: deps.fileSystem,
+    getFramework(id: string): FrameworkAdapter<unknown> | undefined {
+      return frameworksById.get(id);
+    },
+    createReporter(
+      format: ReporterFormat,
+      reporterOptions?: ReporterFactoryOptions
+    ): Reporter {
+      return deps.reporterFactory(format, reporterOptions);
+    },
+    initializeRules(): void {
+      if (rulesInitialized) return;
+      deps.initBuiltinRules(deps.ruleRegistry);
+      rulesInitialized = true;
+    },
+    async dispose(): Promise<void> {
+      await deps.cache.flush();
+    },
   };
 }
 
@@ -119,75 +236,5 @@ function resolveDefaultWorkerPaths(): NgCompassWorkerPaths {
 export function createNgCompass(
   options: CreateNgCompassOptions = {}
 ): NgCompassApplication {
-  const frameworks: readonly FrameworkAdapter<unknown>[] =
-    options.frameworks ?? [createAngularAdapter(angularRules)];
-
-  const capabilities =
-    options.capabilities ??
-    createCapabilityRegistry([
-      ...CORE_CAPABILITIES,
-      ...frameworks.flatMap((fw) => fw.capabilities),
-    ]);
-
-  const cache = options.cache ?? createCacheContext();
-  const cachePath =
-    typeof cache.getCachePath === 'function'
-      ? cache.getCachePath()
-      : '[memory]';
-  const artifactCache: CachePort<unknown> =
-    options.artifactCache ??
-    (cachePath && cachePath !== '[memory]'
-      ? createDiskCachePortAdapter({ path: join(cachePath, 'artifacts') })
-      : createMemoryCachePortAdapter());
-  const ruleRegistry = options.ruleRegistry ?? new RuleRegistry();
-  const fileSystem: FileSystemPort =
-    options.fileSystem ?? createNodeFileSystemPort();
-  const defaultReporterFactory: ReporterFactory = (format, reporterOptions) =>
-    getReporter(format, {
-      fileSystem,
-      ...reporterOptions,
-    });
-  const reporterFactory = options.createReporter ?? defaultReporterFactory;
-  const initBuiltinRules =
-    options.initializeBuiltinRules ??
-    ((registry: RuleRegistry) => {
-      registerAllBuiltinRules(registry);
-    });
-  const customRules = options.customRules ?? [];
-  const workerPaths: NgCompassWorkerPaths =
-    options.workerPaths ?? resolveDefaultWorkerPaths();
-
-  const frameworksById = new Map<string, FrameworkAdapter<unknown>>(
-    frameworks.map((fw) => [fw.id, fw])
-  );
-
-  let rulesInitialized = ruleRegistry.size > 0;
-
-  return {
-    frameworks,
-    capabilities,
-    cache,
-    artifactCache,
-    ruleRegistry,
-    customRules,
-    workerPaths,
-    fileSystem,
-    getFramework(id: string): FrameworkAdapter<unknown> | undefined {
-      return frameworksById.get(id);
-    },
-    createReporter(
-      format: ReporterFormat,
-      reporterOptions?: ReporterFactoryOptions
-    ): Reporter {
-      return reporterFactory(format, reporterOptions);
-    },
-    initializeRules(): void {
-      if (rulesInitialized) return;
-      initBuiltinRules(ruleRegistry);
-      rulesInitialized = true;
-    },
-    async dispose(): Promise<void> {
-      await cache.flush();
-    },
-  };
+  return buildApplication(resolveDependencies(options));
 }

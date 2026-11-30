@@ -71,11 +71,11 @@ export function registerCircularCommand(
           force: rawOptions.force,
         };
 
-        const configResult = await loadConfigurationStep(
-          stepOptions,
+        const configResult = await loadConfigurationStep({
+          options: stepOptions,
           cache,
-          reporter
-        );
+          reporter,
+        });
         if (!configResult) {
           exitCode = 1;
           return;
@@ -84,12 +84,12 @@ export function registerCircularCommand(
         const { config } = configResult;
         activeCache = createRuntimeCache(config, process.cwd());
 
-        const files = await discoverFilesStep(
+        const files = await discoverFilesStep({
           config,
-          stepOptions,
-          activeCache,
-          reporter
-        );
+          options: stepOptions,
+          cache: activeCache,
+          reporter,
+        });
         if (!files) {
           exitCode = 1;
           return;

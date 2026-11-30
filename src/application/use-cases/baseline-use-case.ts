@@ -52,11 +52,25 @@ export interface ColdRun {
 
 const DEFAULT_FILES_PER_RULE = 3;
 
-export async function runBaselineColdAnalysis(
-  options: BaselineCommandOptions,
-  app: NgCompassApplication
-): Promise<ColdRun | null> {
-  const analyzeOptions: AnalyzeOptions = {
+interface BaselineRunContext {
+  readonly config: NormalizedAnalyzerConfig;
+  readonly analyzeOptions: AnalyzeOptions;
+  readonly runtimeCache: CacheContext | undefined;
+  readonly performanceOptions: { readonly maxWorkers: number };
+  readonly reporter: Reporter;
+  readonly app: NgCompassApplication;
+}
+
+interface PreparedBaselinePlan {
+  readonly files: ReadonlyArray<string>;
+  readonly plan: ExecutionPlanOutput;
+  readonly scope: BaselineScope;
+}
+
+function toBaselineAnalyzeOptions(
+  options: BaselineCommandOptions
+): AnalyzeOptions {
+  return {
     profile: options.profile,
     rule: options.rule,
     force: true,
@@ -64,101 +78,116 @@ export async function runBaselineColdAnalysis(
     maxWorkers: options.maxWorkers,
     skipTypeCheck: options.skipTypeCheck,
   };
+}
 
-  const reporter = getReporter('console', {});
-  const configResult = await loadConfigurationStep(
-    analyzeOptions,
-    app.cache,
-    reporter,
-    app.ruleRegistry
+function validateNonEmptyBaselineScope(
+  scope: BaselineScope,
+  files: ReadonlyArray<string>,
+  reporter: Reporter
+): boolean {
+  if (scope.files.size > 0 || files.length === 0) return true;
+  reporter.error(
+    new Error(
+      'The execution plan produced no tasks for the discovered files, so a baseline written now would be empty. This is a bug - please report it.'
+    )
   );
+  return false;
+}
+
+async function prepareBaselinePlan(
+  ctx: BaselineRunContext
+): Promise<PreparedBaselinePlan | null> {
+  const { config, analyzeOptions, runtimeCache, reporter, app } = ctx;
+  const files = await discoverFilesStep({
+    config,
+    options: analyzeOptions,
+    cache: runtimeCache,
+    reporter,
+  });
+  if (!files) return null;
+
+  const rules = await resolveRulesStep({
+    config,
+    options: analyzeOptions,
+    reporter,
+    registry: app.ruleRegistry,
+  });
+  if (!rules) return null;
+
+  const plan = await buildPlanStep({
+    files,
+    rules,
+    cache: runtimeCache,
+    options: analyzeOptions,
+    reporter,
+    config,
+    maxWorkers: ctx.performanceOptions.maxWorkers,
+  });
+  if (!plan) return null;
+
+  const scope = buildBaselineScope(plan, files, rules);
+  if (!validateNonEmptyBaselineScope(scope, files, reporter)) return null;
+  return { files, plan, scope };
+}
+
+export async function runBaselineColdAnalysis(
+  options: BaselineCommandOptions,
+  app: NgCompassApplication
+): Promise<ColdRun | null> {
+  const analyzeOptions = toBaselineAnalyzeOptions(options);
+  const reporter = getReporter('console', {});
+  const configResult = await loadConfigurationStep({
+    options: analyzeOptions,
+    cache: app.cache,
+    reporter,
+    registry: app.ruleRegistry,
+  });
   if (!configResult) return abortBaseline();
 
   const { config } = configResult;
   const runtimeCache = createRuntimeCache(config, process.cwd());
-  const performanceOptions = resolvePerformanceOptions(analyzeOptions, config);
-
-  const files = await discoverFilesStep(
+  const ctx: BaselineRunContext = {
     config,
     analyzeOptions,
     runtimeCache,
-    reporter
-  );
-  if (!files) return abortBaseline();
-
-  const rules = await resolveRulesStep(
-    config,
-    analyzeOptions,
+    performanceOptions: resolvePerformanceOptions(analyzeOptions, config),
     reporter,
-    app.ruleRegistry
-  );
-  if (!rules) return abortBaseline();
+    app,
+  };
 
-  const plan = await buildPlanStep(
-    files,
-    rules,
-    runtimeCache,
-    analyzeOptions,
-    reporter,
-    config,
-    performanceOptions.maxWorkers
-  );
-  if (!plan) return abortBaseline();
+  const prepared = await prepareBaselinePlan(ctx);
+  if (!prepared) return abortBaseline();
 
-  const scope = buildBaselineScope(plan, files, rules);
-  if (scope.files.size === 0 && files.length > 0) {
-    reporter.error(
-      new Error(
-        'The execution plan produced no tasks for the discovered files, so a baseline written now would be empty. This is a bug - please report it.'
-      )
-    );
-    return abortBaseline();
-  }
-
-  const analysis = await runColdExecution(
-    plan,
-    runtimeCache,
-    analyzeOptions,
-    performanceOptions,
-    reporter,
-    files,
-    config,
-    app
-  );
+  const analysis = await runColdExecution(ctx, prepared);
   if (!analysis) return abortBaseline();
 
   await runtimeCache?.flush();
-  return { config, plan, analysis, scope };
+  return { config, plan: prepared.plan, analysis, scope: prepared.scope };
 }
 
 async function runColdExecution(
-  plan: ExecutionPlanOutput,
-  runtimeCache: CacheContext | undefined,
-  analyzeOptions: AnalyzeOptions,
-  performanceOptions: { maxWorkers: number },
-  reporter: Reporter,
-  files: ReadonlyArray<string>,
-  config: NormalizedAnalyzerConfig,
-  app: NgCompassApplication
+  ctx: BaselineRunContext,
+  prepared: PreparedBaselinePlan
 ): Promise<AnalysisResult | null> {
   const spinner = new Spinner(process.stderr);
   spinner.start('Running a full analysis for the baseline...');
 
-  const analysis = await runAnalysisStep(
-    plan,
-    runtimeCache,
-    performanceOptions,
-    analyzeOptions,
-    reporter,
-    files,
-    config,
-    () => {},
-    () => {},
-    (message: string) => spinner.writeLine(pc.yellow(`[!] ${message}`)),
-    () => {},
-    app.workerPaths,
-    app.ruleRegistry
-  );
+  const analysis = await runAnalysisStep({
+    plan: prepared.plan,
+    cache: ctx.runtimeCache,
+    performanceOptions: ctx.performanceOptions,
+    options: ctx.analyzeOptions,
+    reporter: ctx.reporter,
+    files: prepared.files,
+    config: ctx.config,
+    onProgress: () => {},
+    onFileProgress: () => {},
+    onNotice: (message: string) =>
+      spinner.writeLine(pc.yellow(`[!] ${message}`)),
+    onFileSkipped: () => {},
+    workerPaths: ctx.app.workerPaths,
+    registry: ctx.app.ruleRegistry,
+  });
 
   spinner.stop();
   return analysis;

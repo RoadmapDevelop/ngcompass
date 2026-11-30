@@ -83,12 +83,12 @@ export function registerAnalyzeCommand(
       let exitCode = 0;
 
       try {
-        const configResult = await loadConfigurationStep(
+        const configResult = await loadConfigurationStep({
           options,
           cache,
           reporter,
-          app.ruleRegistry
-        );
+          registry: app.ruleRegistry,
+        });
         if (!configResult) {
           exitCode = 1;
           return;
@@ -108,37 +108,37 @@ export function registerAnalyzeCommand(
           noRecommendation: options.recommendation === false,
         });
 
-        const files = await discoverFilesStep(
+        const files = await discoverFilesStep({
           config,
           options,
-          activeCache,
-          reporter
-        );
+          cache: activeCache,
+          reporter,
+        });
         if (!files) {
           exitCode = 1;
           return;
         }
 
-        const enabledRules = await resolveRulesStep(
+        const enabledRules = await resolveRulesStep({
           config,
           options,
           reporter,
-          app.ruleRegistry
-        );
+          registry: app.ruleRegistry,
+        });
         if (!enabledRules) {
           exitCode = 1;
           return;
         }
 
-        const plan = await buildPlanStep(
+        const plan = await buildPlanStep({
           files,
-          enabledRules,
-          activeCache,
+          rules: enabledRules,
+          cache: activeCache,
           options,
           reporter,
           config,
-          performanceOptions.maxWorkers
-        );
+          maxWorkers: performanceOptions.maxWorkers,
+        });
         if (!plan) {
           exitCode = 1;
           return;
@@ -168,37 +168,37 @@ export function registerAnalyzeCommand(
         const recordSkippedFile = (filePath: string): void => {
           skippedFiles.push(filePath);
         };
-        const analysis = await runAnalysisStep(
+        const analysis = await runAnalysisStep({
           plan,
-          activeCache,
+          cache: activeCache,
           performanceOptions,
           options,
           reporter,
           files,
           config,
-          updateAnalysisProgress,
-          logFileProgress,
-          logNotice,
-          recordSkippedFile,
-          app.workerPaths,
-          app.ruleRegistry
-        );
+          onProgress: updateAnalysisProgress,
+          onFileProgress: logFileProgress,
+          onNotice: logNotice,
+          onFileSkipped: recordSkippedFile,
+          workerPaths: app.workerPaths,
+          registry: app.ruleRegistry,
+        });
         spinner.stop();
         if (!analysis) {
           exitCode = 1;
           return;
         }
 
-        const baselined = await applyBaselineStep(
+        const baselined = await applyBaselineStep({
           analysis,
           plan,
-          files,
+          scannedFiles: files,
           enabledRules,
           config,
           options,
           reporter,
-          process.cwd()
-        );
+          rootDir: process.cwd(),
+        });
         if (!baselined) {
           exitCode = 1;
           return;
@@ -239,12 +239,12 @@ export function registerAnalyzeCommand(
         }
 
         if (!plan.precomputedAnalysis) {
-          await saveToCacheStep(
-            analysis.results,
-            activeCache,
+          await saveToCacheStep({
+            results: analysis.results,
+            cache: activeCache,
             options,
-            reporter
-          );
+            reporter,
+          });
         }
 
         if (

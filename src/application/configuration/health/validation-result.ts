@@ -12,6 +12,13 @@ export const VALIDATION_ERROR_CODES = {
   PROFILE_NOT_FOUND: 'error-profile-not-found',
 } as const;
 
+export interface IssueFileLocationSource {
+  readonly filePath: string;
+  readonly fileContent?: string;
+  readonly astCache?: AstCache;
+  readonly contentHash?: string;
+}
+
 const BUILTIN_PRESETS = new Set([
   'recommended',
   'strict',
@@ -22,23 +29,19 @@ const BUILTIN_PRESETS = new Set([
 
 export async function attachIssueFileLocations(
   issues: ConfigIssue[],
-  filePath: string,
-  fileContent: string | undefined,
-  astCache: AstCache | undefined,
-  contentHash: string | undefined
+  source: IssueFileLocationSource
 ): Promise<void> {
-  if (fileContent) {
-    await enrichIssueLocations(
-      issues,
-      fileContent,
-      filePath,
-      astCache,
-      contentHash
-    );
+  if (source.fileContent) {
+    await enrichIssueLocations(issues, {
+      fileContent: source.fileContent,
+      filePath: source.filePath,
+      astCache: source.astCache,
+      contentHash: source.contentHash,
+    });
     return;
   }
   for (const issue of issues as WritableIssue[]) {
-    if (!issue.file) issue.file = filePath;
+    if (!issue.file) issue.file = source.filePath;
   }
 }
 

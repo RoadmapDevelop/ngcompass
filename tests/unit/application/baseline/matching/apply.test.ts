@@ -53,12 +53,12 @@ describe('applyBaseline', () => {
       failure('src/a.ts', 'no-subscribe', 20),
       failure('src/a.ts', 'no-subscribe', 30),
     ];
-    const outcome = applyBaseline(
-      [resultOf('no-subscribe', failures)],
-      baselineOf({ 'src/a.ts': { 'no-subscribe': 2 } }),
-      scopeOf(['src/a.ts'], ['no-subscribe']),
-      ROOT
-    );
+    const outcome = applyBaseline({
+      results: [resultOf('no-subscribe', failures)],
+      baseline: baselineOf({ 'src/a.ts': { 'no-subscribe': 2 } }),
+      scope: scopeOf(['src/a.ts'], ['no-subscribe']),
+      rootDir: ROOT,
+    });
 
     expect(outcome.suppressedCount).toBe(2);
     expect(outcome.results.flatMap((r) => r.failures)).toEqual([
@@ -72,12 +72,12 @@ describe('applyBaseline', () => {
       failure('src/a.ts', 'no-subscribe', 20),
       failure('src/a.ts', 'no-subscribe', 30),
     ];
-    const outcome = applyBaseline(
-      [resultOf('no-subscribe', failures)],
-      baselineOf({ 'src/a.ts': { 'no-subscribe': 1 } }),
-      scopeOf(['src/a.ts'], ['no-subscribe']),
-      ROOT
-    );
+    const outcome = applyBaseline({
+      results: [resultOf('no-subscribe', failures)],
+      baseline: baselineOf({ 'src/a.ts': { 'no-subscribe': 1 } }),
+      scope: scopeOf(['src/a.ts'], ['no-subscribe']),
+      rootDir: ROOT,
+    });
 
     const reported = outcome.results.flatMap((r) => r.failures);
     expect(reported.map((f) => f.message)).toEqual([
@@ -88,12 +88,12 @@ describe('applyBaseline', () => {
 
   it('leaves the message alone for a file with no baseline entry', () => {
     const failures = [failure('src/b.ts', 'no-subscribe', 10)];
-    const outcome = applyBaseline(
-      [resultOf('no-subscribe', failures)],
-      baselineOf({ 'src/a.ts': { 'no-subscribe': 1 } }),
-      scopeOf(['src/a.ts', 'src/b.ts'], ['no-subscribe']),
-      ROOT
-    );
+    const outcome = applyBaseline({
+      results: [resultOf('no-subscribe', failures)],
+      baseline: baselineOf({ 'src/a.ts': { 'no-subscribe': 1 } }),
+      scope: scopeOf(['src/a.ts', 'src/b.ts'], ['no-subscribe']),
+      rootDir: ROOT,
+    });
 
     expect(outcome.results.flatMap((r) => r.failures)).toEqual(failures);
   });
@@ -103,23 +103,23 @@ describe('applyBaseline', () => {
       failure('src/a.ts', 'no-subscribe', 10),
       failure('src/a.ts', 'no-subscribe', 20),
     ];
-    const outcome = applyBaseline(
-      [resultOf('no-subscribe', failures)],
-      baselineOf({ 'src/a.ts': { 'no-subscribe': 2 } }),
-      scopeOf(['src/a.ts'], ['no-subscribe']),
-      ROOT
-    );
+    const outcome = applyBaseline({
+      results: [resultOf('no-subscribe', failures)],
+      baseline: baselineOf({ 'src/a.ts': { 'no-subscribe': 2 } }),
+      scope: scopeOf(['src/a.ts'], ['no-subscribe']),
+      rootDir: ROOT,
+    });
 
     expect(outcome.results).toEqual([]);
   });
 
   it('records a stale entry when fewer violations remain than recorded', () => {
-    const outcome = applyBaseline(
-      [resultOf('no-subscribe', [failure('src/a.ts', 'no-subscribe', 10)])],
-      baselineOf({ 'src/a.ts': { 'no-subscribe': 3 } }),
-      scopeOf(['src/a.ts'], ['no-subscribe']),
-      ROOT
-    );
+    const outcome = applyBaseline({
+      results: [resultOf('no-subscribe', [failure('src/a.ts', 'no-subscribe', 10)])],
+      baseline: baselineOf({ 'src/a.ts': { 'no-subscribe': 3 } }),
+      scope: scopeOf(['src/a.ts'], ['no-subscribe']),
+      rootDir: ROOT,
+    });
 
     expect(outcome.staleEntries).toEqual([
       { filePath: 'src/a.ts', ruleName: 'no-subscribe', recorded: 3, found: 1 },
@@ -131,12 +131,12 @@ describe('applyBaseline', () => {
       failure('src/b.ts', 'no-subscribe', 5),
       failure('src/b.ts', 'no-subscribe', 6),
     ];
-    const outcome = applyBaseline(
-      [resultOf('no-subscribe', failures)],
-      baselineOf({ 'src/a.ts': { 'no-subscribe': 2 } }),
-      scopeOf(['src/a.ts', 'src/b.ts'], ['no-subscribe']),
-      ROOT
-    );
+    const outcome = applyBaseline({
+      results: [resultOf('no-subscribe', failures)],
+      baseline: baselineOf({ 'src/a.ts': { 'no-subscribe': 2 } }),
+      scope: scopeOf(['src/a.ts', 'src/b.ts'], ['no-subscribe']),
+      rootDir: ROOT,
+    });
 
     expect(outcome.suppressedCount).toBe(0);
     expect(outcome.results.flatMap((r) => r.failures)).toHaveLength(2);
@@ -153,8 +153,8 @@ describe('applyBaseline', () => {
     const baseline = baselineOf({ 'src/a.ts': { 'no-subscribe': 2 } });
     const scope = scopeOf(['src/a.ts'], ['no-subscribe']);
 
-    const first = applyBaseline(build(), baseline, scope, ROOT);
-    const second = applyBaseline(build(), baseline, scope, ROOT);
+    const first = applyBaseline({ results: build(), baseline, scope, rootDir: ROOT });
+    const second = applyBaseline({ results: build(), baseline, scope, rootDir: ROOT });
 
     const lineOf = (outcome: typeof first): number =>
       outcome.results.flatMap((r) => r.failures)[0].line;
@@ -167,12 +167,12 @@ describe('applyBaseline', () => {
       { ...failure('src/a.ts', 'prefer-signals', 1), severity: 'warn' },
       { ...failure('src/a.ts', 'prefer-signals', 2), severity: 'error' },
     ];
-    const outcome = applyBaseline(
-      [resultOf('prefer-signals', failures)],
-      baselineOf({ 'src/a.ts': { 'prefer-signals': 2 } }),
-      scopeOf(['src/a.ts'], ['prefer-signals']),
-      ROOT
-    );
+    const outcome = applyBaseline({
+      results: [resultOf('prefer-signals', failures)],
+      baseline: baselineOf({ 'src/a.ts': { 'prefer-signals': 2 } }),
+      scope: scopeOf(['src/a.ts'], ['prefer-signals']),
+      rootDir: ROOT,
+    });
 
     expect(outcome.suppressedCount).toBe(2);
   });
@@ -181,34 +181,34 @@ describe('applyBaseline', () => {
     const results = [
       resultOf('no-subscribe', [failure('src/b.ts', 'no-subscribe', 5)]),
     ];
-    const outcome = applyBaseline(
+    const outcome = applyBaseline({
       results,
-      baselineOf({}),
-      scopeOf(['src/b.ts'], ['no-subscribe']),
-      ROOT
-    );
+      baseline: baselineOf({}),
+      scope: scopeOf(['src/b.ts'], ['no-subscribe']),
+      rootDir: ROOT,
+    });
 
     expect(outcome.results).toBe(results);
   });
 
   it('ignores baseline entries for rules outside the run scope', () => {
-    const outcome = applyBaseline(
-      [],
-      baselineOf({ 'src/a.ts': { 'other-rule': 4 } }),
-      scopeOf(['src/a.ts'], ['no-subscribe']),
-      ROOT
-    );
+    const outcome = applyBaseline({
+      results: [],
+      baseline: baselineOf({ 'src/a.ts': { 'other-rule': 4 } }),
+      scope: scopeOf(['src/a.ts'], ['no-subscribe']),
+      rootDir: ROOT,
+    });
 
     expect(outcome.staleEntries).toEqual([]);
   });
 
   it('ignores baseline entries for files outside the run scope', () => {
-    const outcome = applyBaseline(
-      [],
-      baselineOf({ 'src/other.ts': { 'no-subscribe': 4 } }),
-      scopeOf(['src/a.ts'], ['no-subscribe']),
-      ROOT
-    );
+    const outcome = applyBaseline({
+      results: [],
+      baseline: baselineOf({ 'src/other.ts': { 'no-subscribe': 4 } }),
+      scope: scopeOf(['src/a.ts'], ['no-subscribe']),
+      rootDir: ROOT,
+    });
 
     expect(outcome.staleEntries).toEqual([]);
     expect(outcome.unmatchedFiles).toEqual(['src/other.ts']);
@@ -219,12 +219,12 @@ describe('applyBaseline', () => {
       failure('src/features/user.component.ts', 'no-subscribe', 10),
       failure('src/features/user.component.ts', 'no-subscribe', 20),
     ];
-    const outcome = applyBaseline(
-      [resultOf('no-subscribe', failures)],
-      baselineOf({ 'src/user.component.ts': { 'no-subscribe': 2 } }),
-      scopeOf(['src/features/user.component.ts'], ['no-subscribe']),
-      ROOT
-    );
+    const outcome = applyBaseline({
+      results: [resultOf('no-subscribe', failures)],
+      baseline: baselineOf({ 'src/user.component.ts': { 'no-subscribe': 2 } }),
+      scope: scopeOf(['src/features/user.component.ts'], ['no-subscribe']),
+      rootDir: ROOT,
+    });
 
     expect(outcome.suppressedCount).toBe(2);
     expect(outcome.renamed).toEqual([
@@ -236,15 +236,15 @@ describe('applyBaseline', () => {
   });
 
   it('refuses to guess when two candidates share a basename', () => {
-    const outcome = applyBaseline(
-      [],
-      baselineOf({ 'src/user.component.ts': { 'no-subscribe': 2 } }),
-      scopeOf(
+    const outcome = applyBaseline({
+      results: [],
+      baseline: baselineOf({ 'src/user.component.ts': { 'no-subscribe': 2 } }),
+      scope: scopeOf(
         ['src/a/user.component.ts', 'src/b/user.component.ts'],
         ['no-subscribe']
       ),
-      ROOT
-    );
+      rootDir: ROOT,
+    });
 
     expect(outcome.renamed).toEqual([]);
     expect(outcome.ambiguousFiles).toEqual(['src/user.component.ts']);
