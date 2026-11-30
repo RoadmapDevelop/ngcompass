@@ -2129,96 +2129,6 @@
       "targetTicket": "FNA-21"
     },
     {
-      "file": "src/core/ast/source-location-map.ts",
-      "id": "generateLocationMap",
-      "maxLength": 55,
-      "maxParams": 1,
-      "maxNesting": 0,
-      "maxComplexity": 1,
-      "allowMissingExportedReturnType": false,
-      "targetTicket": "FNA-03"
-    },
-    {
-      "file": "src/core/ast/source-location-map.ts",
-      "id": "generateLocationMap > visit",
-      "maxLength": 41,
-      "maxParams": 2,
-      "maxNesting": 2,
-      "maxComplexity": 9,
-      "allowMissingExportedReturnType": false,
-      "targetTicket": "FNA-03"
-    },
-    {
-      "file": "src/core/capabilities/capability-registry.ts",
-      "id": "createCapabilityRegistry",
-      "maxLength": 52,
-      "maxParams": 1,
-      "maxNesting": 0,
-      "maxComplexity": 1,
-      "allowMissingExportedReturnType": false,
-      "targetTicket": "FNA-03"
-    },
-    {
-      "file": "src/core/diagnostics/legacy-mappers.ts",
-      "id": "ruleFailureToDiagnostic",
-      "maxLength": 41,
-      "maxParams": 2,
-      "maxNesting": 0,
-      "maxComplexity": 11,
-      "allowMissingExportedReturnType": false,
-      "targetTicket": "FNA-03"
-    },
-    {
-      "file": "src/core/logger.ts",
-      "id": "Logger > log",
-      "maxLength": 25,
-      "maxParams": 4,
-      "maxNesting": 1,
-      "maxComplexity": 5,
-      "allowMissingExportedReturnType": false,
-      "targetTicket": "FNA-03"
-    },
-    {
-      "file": "src/core/ports/memory-ports.ts",
-      "id": "createMemoryFileSystemPort",
-      "maxLength": 93,
-      "maxParams": 2,
-      "maxNesting": 1,
-      "maxComplexity": 3,
-      "allowMissingExportedReturnType": false,
-      "targetTicket": "FNA-03"
-    },
-    {
-      "file": "src/core/ports/memory-ports.ts",
-      "id": "listDirectChildren",
-      "maxLength": 35,
-      "maxParams": 2,
-      "maxNesting": 3,
-      "maxComplexity": 7,
-      "allowMissingExportedReturnType": false,
-      "targetTicket": "FNA-03"
-    },
-    {
-      "file": "src/core/rules/rule-runner.ts",
-      "id": "buildDiagnosticFromReport",
-      "maxLength": 39,
-      "maxParams": 3,
-      "maxNesting": 0,
-      "maxComplexity": 12,
-      "allowMissingExportedReturnType": false,
-      "targetTicket": "FNA-03"
-    },
-    {
-      "file": "src/core/utils/stable-serialize.ts",
-      "id": "stableSerialize",
-      "maxLength": 82,
-      "maxParams": 3,
-      "maxNesting": 4,
-      "maxComplexity": 17,
-      "allowMissingExportedReturnType": false,
-      "targetTicket": "FNA-03"
-    },
-    {
       "file": "src/frameworks/angular/detection/angular-workspace-detector.ts",
       "id": "detectAngularWorkspace",
       "maxLength": 52,
@@ -2487,66 +2397,6 @@
       "maxComplexity": 4,
       "allowMissingExportedReturnType": false,
       "targetTicket": "FNA-06"
-    },
-    {
-      "file": "src/languages/analyzers/template-analyzer.ts",
-      "id": "visitAttributes",
-      "maxLength": 28,
-      "maxParams": 4,
-      "maxNesting": 2,
-      "maxComplexity": 8,
-      "allowMissingExportedReturnType": false,
-      "targetTicket": "FNA-04"
-    },
-    {
-      "file": "src/languages/analyzers/template-analyzer.ts",
-      "id": "visitBlock",
-      "maxLength": 36,
-      "maxParams": 4,
-      "maxNesting": 2,
-      "maxComplexity": 14,
-      "allowMissingExportedReturnType": false,
-      "targetTicket": "FNA-04"
-    },
-    {
-      "file": "src/languages/context/analysis-context.ts",
-      "id": "createAnalysisContext",
-      "maxLength": 85,
-      "maxParams": 2,
-      "maxNesting": 0,
-      "maxComplexity": 1,
-      "allowMissingExportedReturnType": false,
-      "targetTicket": "FNA-04"
-    },
-    {
-      "file": "src/languages/parsers/template-extractor.ts",
-      "id": "extractStringValueWithOffset",
-      "maxLength": 31,
-      "maxParams": 1,
-      "maxNesting": 1,
-      "maxComplexity": 11,
-      "allowMissingExportedReturnType": false,
-      "targetTicket": "FNA-04"
-    },
-    {
-      "file": "src/languages/parsers/template-extractor.ts",
-      "id": "tryExtractFromClass",
-      "maxLength": 24,
-      "maxParams": 1,
-      "maxNesting": 2,
-      "maxComplexity": 11,
-      "allowMissingExportedReturnType": false,
-      "targetTicket": "FNA-04"
-    },
-    {
-      "file": "src/languages/visitor.ts",
-      "id": "walkProgram",
-      "maxLength": 37,
-      "maxParams": 2,
-      "maxNesting": 5,
-      "maxComplexity": 14,
-      "allowMissingExportedReturnType": false,
-      "targetTicket": "FNA-04"
     },
     {
       "file": "src/reporters/console/console-reporter.ts",
@@ -3387,16 +3237,6 @@
       "maxComplexity": 1,
       "allowMissingExportedReturnType": false,
       "targetTicket": "FNA-18"
-    },
-    {
-      "file": "src/testing/fake-framework.ts",
-      "id": "createFakeFrameworkAdapter",
-      "maxLength": 44,
-      "maxParams": 1,
-      "maxNesting": 0,
-      "maxComplexity": 7,
-      "allowMissingExportedReturnType": false,
-      "targetTicket": "FNA-04"
     }
   ]
 }

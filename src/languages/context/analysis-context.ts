@@ -21,89 +21,88 @@ const PROGRAM_CACHE_MAX = 64;
 const TEMPLATE_CACHE_MAX = 64;
 const STYLE_CACHE_MAX = 64;
 
+function getOrLoad<T extends {}>(
+  cache: LRUCache<string, T>,
+  key: string,
+  loader: () => T
+): T {
+  const cached = cache.get(key);
+  if (cached !== undefined) return cached;
+  const value = loader();
+  cache.set(key, value);
+  return value;
+}
+
+function loadStyleAst(
+  filePath: string,
+  readFileCached: (p: string) => Promise<string>
+): Promise<StyleAst | undefined> {
+  const ext = path.extname(filePath).toLowerCase();
+  if (!CSS_EXTENSIONS.has(ext)) {
+    return Promise.resolve<StyleAst | undefined>(undefined);
+  }
+  return readFileCached(filePath).then(
+    (content) => parseCss(content, filePath) as StyleAst
+  );
+}
+
+function createContextCaches() {
+  return {
+    file: new LRUCache<string, Promise<string>>({ max: FILE_CACHE_MAX }),
+    program: new LRUCache<string, Promise<Program>>({ max: PROGRAM_CACHE_MAX }),
+    template: new LRUCache<string, Promise<TemplateAst | undefined>>({
+      max: TEMPLATE_CACHE_MAX,
+    }),
+    style: new LRUCache<string, Promise<StyleAst | undefined>>({
+      max: STYLE_CACHE_MAX,
+    }),
+  };
+}
+
+type ContextCaches = ReturnType<typeof createContextCaches>;
+
+function evictFromCaches(caches: ContextCaches, filePath: string): void {
+  caches.file.delete(filePath);
+  caches.program.delete(filePath);
+  caches.template.delete(filePath);
+  caches.style.delete(filePath);
+}
+
+function clearCaches(caches: ContextCaches): void {
+  caches.file.clear();
+  caches.program.clear();
+  caches.template.clear();
+  caches.style.clear();
+}
+
 export function createAnalysisContext(
   rootDir: string,
   fs: FileSystemPort
 ): AnalysisContext {
-  const fileCache = new LRUCache<string, Promise<string>>({
-    max: FILE_CACHE_MAX,
-  });
-  const programCache = new LRUCache<string, Promise<Program>>({
-    max: PROGRAM_CACHE_MAX,
-  });
-  const templateCache = new LRUCache<string, Promise<TemplateAst | undefined>>({
-    max: TEMPLATE_CACHE_MAX,
-  });
-  const styleCache = new LRUCache<string, Promise<StyleAst | undefined>>({
-    max: STYLE_CACHE_MAX,
-  });
-
-  const readFileCached = (filePath: string): Promise<string> => {
-    const cached = fileCache.get(filePath);
-    if (cached) return cached;
-    const promise = readFileSafe(rootDir, filePath, fs);
-    fileCache.set(filePath, promise);
-    return promise;
-  };
-
-  const getProgram = (filePath: string): Promise<Program> => {
-    const cached = programCache.get(filePath);
-    if (cached) return cached;
-    const promise = readFileCached(filePath).then(
-      (content) => parseTs(content, filePath).program
+  const caches = createContextCaches();
+  const readFileCached = (filePath: string): Promise<string> =>
+    getOrLoad(caches.file, filePath, () => readFileSafe(rootDir, filePath, fs));
+  const getProgram = (filePath: string): Promise<Program> =>
+    getOrLoad(caches.program, filePath, () =>
+      readFileCached(filePath).then(
+        (content) => parseTs(content, filePath).program
+      )
     );
-    programCache.set(filePath, promise);
-    return promise;
-  };
-
-  const getTemplate = (filePath: string): Promise<TemplateAst | undefined> => {
-    const cached = templateCache.get(filePath);
-    if (cached) return cached;
-    const promise = resolveTemplate(filePath, readFileCached, getProgram);
-    templateCache.set(filePath, promise);
-    return promise;
-  };
-
-  const getStyle = (filePath: string): Promise<StyleAst | undefined> => {
-    const cached = styleCache.get(filePath);
-    if (cached) return cached;
-
-    const ext = path.extname(filePath).toLowerCase();
-    if (!CSS_EXTENSIONS.has(ext)) {
-      const promise = Promise.resolve<StyleAst | undefined>(undefined);
-      styleCache.set(filePath, promise);
-      return promise;
-    }
-
-    const promise = readFileCached(filePath).then(
-      (content) => parseCss(content, filePath) as StyleAst
-    );
-    styleCache.set(filePath, promise);
-    return promise;
-  };
-
-  const evict = (filePath: string): void => {
-    fileCache.delete(filePath);
-    programCache.delete(filePath);
-    templateCache.delete(filePath);
-    styleCache.delete(filePath);
-  };
-
-  const dispose = (): void => {
-    fileCache.clear();
-    programCache.clear();
-    templateCache.clear();
-    styleCache.clear();
-  };
 
   return {
     rootDir,
     readFile: readFileCached,
     getProgram,
-    getTemplate,
-    getStyle,
-    evict,
-    dispose,
+    getTemplate: (filePath: string): Promise<TemplateAst | undefined> =>
+      getOrLoad(caches.template, filePath, () =>
+        resolveTemplate(filePath, readFileCached, getProgram)
+      ),
+    getStyle: (filePath: string): Promise<StyleAst | undefined> =>
+      getOrLoad(caches.style, filePath, () =>
+        loadStyleAst(filePath, readFileCached)
+      ),
+    evict: (filePath: string): void => evictFromCaches(caches, filePath),
+    dispose: (): void => clearCaches(caches),
   };
 }
 

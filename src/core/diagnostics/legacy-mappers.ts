@@ -40,6 +40,21 @@ function toRuleSeverity(severity: DiagnosticSeverity): RuleSeverity {
   return severity === 'error' ? 'error' : 'warn';
 }
 
+function buildLegacyProvenance(
+  failure: RuleFailure,
+  options: LegacyDiagnosticMappingOptions
+): Diagnostic['provenance'] {
+  return {
+    engine: options.engine ?? 'ngcompass',
+    ...(options.provider !== undefined ? { provider: options.provider } : {}),
+    ...(options.taskId !== undefined ? { taskId: options.taskId } : {}),
+    ...(failure.codeExample !== undefined
+      ? { codeExample: failure.codeExample }
+      : {}),
+    ...(options.cached !== undefined ? { cached: options.cached } : {}),
+  };
+}
+
 /**
  * Converts a legacy RuleFailure into an immutable core Diagnostic with a deterministic fingerprint.
  */
@@ -73,15 +88,7 @@ export function ruleFailureToDiagnostic(
       column: failure.column,
     },
     relatedLocations: [],
-    provenance: {
-      engine: options.engine ?? 'ngcompass',
-      ...(options.provider !== undefined ? { provider: options.provider } : {}),
-      ...(options.taskId !== undefined ? { taskId: options.taskId } : {}),
-      ...(failure.codeExample !== undefined
-        ? { codeExample: failure.codeExample }
-        : {}),
-      ...(options.cached !== undefined ? { cached: options.cached } : {}),
-    },
+    provenance: buildLegacyProvenance(failure, options),
   };
 }
 

@@ -5,7 +5,7 @@
 | **Epic** | [Epic 1 — Foundation & Leaf Layers](./EPIC.md) |
 | **Size** | `S` |
 | **Priority** | P1 |
-| **Status** | Open |
+| **Status** | Done |
 | **Dependencies** | `FNA-02` |
 
 ## Context & Goal

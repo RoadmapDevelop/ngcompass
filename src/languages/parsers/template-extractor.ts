@@ -24,36 +24,50 @@ const findPropertyValue = (
   return null;
 };
 
+const getNodeStartOffset = (node: AstNode | undefined): number => {
+  if (!node) return 0;
+  const span = node.span as { start?: number } | undefined;
+  return (node.start as number | undefined) ?? span?.start ?? 0;
+};
+
+const extractTemplateLiteral = (node: AstNode): ExtractedTemplate => {
+  const quasis = (node.quasis as ReadonlyArray<AstNode> | undefined) ?? [];
+  const content = quasis
+    .map((q) => (q.value as { raw?: string } | undefined)?.raw ?? '')
+    .join('');
+  return {
+    content,
+    startOffset: getNodeStartOffset(quasis[0]) + 1,
+  };
+};
+
 const extractStringValueWithOffset = (node: AstNode): ExtractedTemplate => {
   if (!node) return EMPTY;
 
   if (node.type === 'StringLiteral' || node.type === 'Literal') {
-    const span = node.span as { start?: number } | undefined;
-    const nodeStart = (node.start as number | undefined) ?? span?.start ?? 0;
     return {
       content: (node.value as string | undefined) ?? '',
-      startOffset: nodeStart + 1,
+      startOffset: getNodeStartOffset(node) + 1,
     };
   }
 
   if (node.type === 'TemplateLiteral') {
-    const quasis = (node.quasis as ReadonlyArray<AstNode> | undefined) ?? [];
-    const content = quasis
-      .map((q) => {
-        const quasiValue = q.value as { raw?: string } | undefined;
-        return quasiValue?.raw ?? '';
-      })
-      .join('');
-    const firstSpan = quasis[0]?.span as { start?: number } | undefined;
-    const firstStart =
-      (quasis[0]?.start as number | undefined) ?? firstSpan?.start ?? 0;
-    return {
-      content,
-      startOffset: firstStart + 1,
-    };
+    return extractTemplateLiteral(node);
   }
 
   return EMPTY;
+};
+
+const getComponentDecoratorMetadata = (decorator: AstNode): AstNode | null => {
+  const call = decorator?.expression as AstNode | undefined;
+  if (!call || call.type !== 'CallExpression') return null;
+
+  const callee = call.callee as AstNode | undefined;
+  if (callee?.type !== 'Identifier' || callee.name !== 'Component') return null;
+
+  const args = call.arguments as ReadonlyArray<AstNode> | undefined;
+  const objectArg = args?.[0];
+  return objectArg?.type === 'ObjectExpression' ? objectArg : null;
 };
 
 const tryExtractFromClass = (classNode: AstNode): ExtractedTemplate | null => {
@@ -61,19 +75,10 @@ const tryExtractFromClass = (classNode: AstNode): ExtractedTemplate | null => {
   if (!decorators) return null;
 
   for (const decorator of decorators) {
-    const call = decorator?.expression as AstNode | undefined;
-    if (!call || call.type !== 'CallExpression') continue;
-
-    const callee = call.callee as AstNode | undefined;
-    if (!callee || callee.type !== 'Identifier' || callee.name !== 'Component')
-      continue;
-
-    const args = call.arguments as ReadonlyArray<AstNode> | undefined;
-    const objectArg = args?.[0];
-    if (!objectArg || objectArg.type !== 'ObjectExpression') continue;
-
+    const metadata = getComponentDecoratorMetadata(decorator);
+    if (!metadata) continue;
     const templateValue = findPropertyValue(
-      objectArg.properties as ReadonlyArray<AstNode>,
+      metadata.properties as ReadonlyArray<AstNode>,
       'template'
     );
     if (templateValue) return extractStringValueWithOffset(templateValue);

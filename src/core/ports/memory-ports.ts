@@ -29,6 +29,25 @@ function normalizeMemoryPath(filePath: string): string {
   return replaced;
 }
 
+function recordDirectChild(
+  entries: Map<string, DirectoryEntry>,
+  remainder: string
+): void {
+  const slashIdx = remainder.indexOf('/');
+  if (slashIdx === -1) {
+    entries.set(remainder, {
+      name: remainder,
+      isFile: true,
+      isDirectory: false,
+    });
+    return;
+  }
+  const dirName = remainder.slice(0, slashIdx);
+  if (!entries.has(dirName)) {
+    entries.set(dirName, { name: dirName, isFile: false, isDirectory: true });
+  }
+}
+
 function listDirectChildren(
   files: ReadonlyMap<string, MemoryFileRecord>,
   dirPath: string
@@ -40,24 +59,7 @@ function listDirectChildren(
   for (const fullPath of files.keys()) {
     if (!fullPath.startsWith(prefix)) continue;
     const remainder = fullPath.slice(prefix.length);
-    if (!remainder) continue;
-    const slashIdx = remainder.indexOf('/');
-    if (slashIdx === -1) {
-      entries.set(remainder, {
-        name: remainder,
-        isFile: true,
-        isDirectory: false,
-      });
-    } else {
-      const dirName = remainder.slice(0, slashIdx);
-      if (!entries.has(dirName)) {
-        entries.set(dirName, {
-          name: dirName,
-          isFile: false,
-          isDirectory: true,
-        });
-      }
-    }
+    if (remainder) recordDirectChild(entries, remainder);
   }
 
   return Array.from(entries.values()).sort((a, b) =>
@@ -77,6 +79,73 @@ function hasDirectory(
   return false;
 }
 
+function seedMemoryFiles(
+  initialFiles: Readonly<Record<string, string>>,
+  defaultMtimeMs: number
+): Map<string, MemoryFileRecord> {
+  const files = new Map<string, MemoryFileRecord>();
+  for (const [filePath, content] of Object.entries(initialFiles)) {
+    files.set(normalizeMemoryPath(filePath), {
+      content,
+      mtimeMs: defaultMtimeMs,
+    });
+  }
+  return files;
+}
+
+function readMemoryFile(
+  files: ReadonlyMap<string, MemoryFileRecord>,
+  filePath: string
+): string {
+  const record = files.get(normalizeMemoryPath(filePath));
+  if (!record) {
+    throw new Error(`ENOENT: no such file in memory filesystem: ${filePath}`);
+  }
+  return record.content;
+}
+
+function upsertMemoryFile(
+  files: Map<string, MemoryFileRecord>,
+  input: {
+    readonly filePath: string;
+    readonly content: string;
+    readonly defaultMtimeMs: number;
+    readonly mtimeMs?: number;
+  }
+): void {
+  const key = normalizeMemoryPath(input.filePath);
+  const prev = files.get(key);
+  const nextMtime =
+    input.mtimeMs ?? (prev ? prev.mtimeMs + 1 : input.defaultMtimeMs);
+  files.set(key, { content: input.content, mtimeMs: nextMtime });
+}
+
+function statMemoryPath(
+  files: ReadonlyMap<string, MemoryFileRecord>,
+  filePath: string,
+  defaultMtimeMs: number
+): FileStat {
+  const key = normalizeMemoryPath(filePath);
+  const record = files.get(key);
+  if (record) {
+    return {
+      size: Buffer.byteLength(record.content, 'utf8'),
+      mtimeMs: record.mtimeMs,
+      isFile: true,
+      isDirectory: false,
+    };
+  }
+  if (hasDirectory(files, key)) {
+    return {
+      size: 0,
+      mtimeMs: defaultMtimeMs,
+      isFile: false,
+      isDirectory: true,
+    };
+  }
+  throw new Error(`ENOENT: no such path in memory filesystem: ${filePath}`);
+}
+
 /**
  * Creates a deterministic in-memory FileSystemPort suitable for unit tests
  * across scanner, planner, engine, and reporters.
@@ -86,89 +155,34 @@ export function createMemoryFileSystemPort(
   options: { readonly defaultMtimeMs?: number } = {}
 ): MemoryFileSystemPort {
   const defaultMtimeMs = options.defaultMtimeMs ?? 1_700_000_000_000;
-  const files = new Map<string, MemoryFileRecord>();
+  const files = seedMemoryFiles(initialFiles, defaultMtimeMs);
 
-  for (const [filePath, content] of Object.entries(initialFiles)) {
-    files.set(normalizeMemoryPath(filePath), {
-      content,
-      mtimeMs: defaultMtimeMs,
-    });
-  }
-
-  const readFileSync = (filePath: string): string => {
-    const key = normalizeMemoryPath(filePath);
-    const record = files.get(key);
-    if (!record) {
-      throw new Error(`ENOENT: no such file in memory filesystem: ${filePath}`);
-    }
-    return record.content;
-  };
-
-  const writeFileSync = (filePath: string, content: string): void => {
-    const key = normalizeMemoryPath(filePath);
-    const prev = files.get(key);
-    files.set(key, {
-      content,
-      mtimeMs: prev ? prev.mtimeMs + 1 : defaultMtimeMs,
-    });
-  };
-
+  const readFileSync = (filePath: string): string =>
+    readMemoryFile(files, filePath);
+  const writeFileSync = (filePath: string, content: string): void =>
+    upsertMemoryFile(files, { filePath, content, defaultMtimeMs });
   const existsSync = (filePath: string): boolean => {
     const key = normalizeMemoryPath(filePath);
     return files.has(key) || hasDirectory(files, key);
   };
 
   return {
-    setFile(filePath: string, content: string, mtimeMs?: number): void {
-      const key = normalizeMemoryPath(filePath);
-      const prev = files.get(key);
-      files.set(key, {
-        content,
-        mtimeMs: mtimeMs ?? (prev ? prev.mtimeMs + 1 : defaultMtimeMs),
-      });
-    },
-    deleteFile(filePath: string): void {
+    setFile: (filePath, content, mtimeMs): void =>
+      upsertMemoryFile(files, { filePath, content, defaultMtimeMs, mtimeMs }),
+    deleteFile: (filePath): void => {
       files.delete(normalizeMemoryPath(filePath));
     },
-    listAllFiles(): readonly string[] {
-      return Array.from(files.keys()).sort();
-    },
-    async readFile(filePath: string): Promise<string> {
-      return readFileSync(filePath);
-    },
-    async writeFile(filePath: string, content: string): Promise<void> {
-      writeFileSync(filePath, content);
-    },
-    async exists(filePath: string): Promise<boolean> {
-      return existsSync(filePath);
-    },
-    async stat(filePath: string): Promise<FileStat> {
-      const key = normalizeMemoryPath(filePath);
-      const record = files.get(key);
-      if (record) {
-        return {
-          size: Buffer.byteLength(record.content, 'utf8'),
-          mtimeMs: record.mtimeMs,
-          isFile: true,
-          isDirectory: false,
-        };
-      }
-      if (hasDirectory(files, key)) {
-        return {
-          size: 0,
-          mtimeMs: defaultMtimeMs,
-          isFile: false,
-          isDirectory: true,
-        };
-      }
-      throw new Error(`ENOENT: no such path in memory filesystem: ${filePath}`);
-    },
-    async readdir(dirPath: string): Promise<readonly string[]> {
-      return listDirectChildren(files, dirPath).map((entry) => entry.name);
-    },
-    async readdirEntries(dirPath: string): Promise<readonly DirectoryEntry[]> {
-      return listDirectChildren(files, dirPath);
-    },
+    listAllFiles: (): readonly string[] => Array.from(files.keys()).sort(),
+    readFile: async (filePath): Promise<string> => readFileSync(filePath),
+    writeFile: async (filePath, content): Promise<void> =>
+      writeFileSync(filePath, content),
+    exists: async (filePath): Promise<boolean> => existsSync(filePath),
+    stat: async (filePath): Promise<FileStat> =>
+      statMemoryPath(files, filePath, defaultMtimeMs),
+    readdir: async (dirPath): Promise<readonly string[]> =>
+      listDirectChildren(files, dirPath).map((entry) => entry.name),
+    readdirEntries: async (dirPath): Promise<readonly DirectoryEntry[]> =>
+      listDirectChildren(files, dirPath),
     readFileSync,
     writeFileSync,
     existsSync,

@@ -100,19 +100,19 @@ class Logger {
   }
 
   public debug(namespace: Namespace, message: string, ...args: unknown[]) {
-    this.log('debug', namespace, message, ...args);
+    this.log(namespace, message, args);
   }
 
   public info(namespace: Namespace, message: string, ...args: unknown[]) {
-    this.log('info', namespace, message, ...args);
+    this.log(namespace, message, args);
   }
 
   public warn(namespace: Namespace, message: string, ...args: unknown[]) {
-    this.log('warn', namespace, message, ...args);
+    this.log(namespace, message, args);
   }
 
   public error(namespace: Namespace, message: string, ...args: unknown[]) {
-    this.log('error', namespace, message, ...args);
+    this.log(namespace, message, args);
   }
 
   public time(label: string) {
@@ -144,10 +144,9 @@ class Logger {
   }
 
   private log(
-    _level: LogLevel,
     namespace: Namespace,
     message: string,
-    ...args: unknown[]
+    args: readonly unknown[]
   ) {
     if (!this.config.enabled) return;
     if (

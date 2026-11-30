@@ -1,7 +1,7 @@
 # Epic 1 — Foundation & Leaf Layers (`core`, `languages`, `testing`)
 
 - **Phase:** Phase 1
-- **Status:** Open
+- **Status:** Done
 - **Estimated Effort:** 1–2 dev-days
 - **Parent Initiative:** [NgCompass Function Anatomy Initiative](../README.md)
 - **Standards:** [docs/guides/anatomy-of-a-good-function.md](../../../guides/anatomy-of-a-good-function.md) · [GUIDELINES.md](../../../../GUIDELINES.md)
@@ -22,12 +22,12 @@ Zero legacy debt entries remain in `tests/architecture/function-anatomy-exceptio
 
 | Ticket | Title | Size | Priority | Dependencies | Status |
 | --- | --- | :---: | :---: | --- | :---: |
-| [`FNA-03`](./FNA-03-core-contracts-and-domain-helpers.md) | Refactor `src/core/` domain helpers and memory ports | `S` | P1 | `FNA-02` | Open |
-| [`FNA-04`](./FNA-04-language-parsers-and-test-harness.md) | Refactor `src/languages/` and `src/testing/` | `S` | P1 | `FNA-02` | Open |
+| [`FNA-03`](./FNA-03-core-contracts-and-domain-helpers.md) | Refactor `src/core/` domain helpers and memory ports | `S` | P1 | `FNA-02` | Done |
+| [`FNA-04`](./FNA-04-language-parsers-and-test-harness.md) | Refactor `src/languages/` and `src/testing/` | `S` | P1 | `FNA-02` | Done |
 
 ## Epic Verification Checklist
 
-- [ ] All child tickets merged and passing `pnpm build`, `pnpm typecheck`, and `pnpm test`.
-- [ ] All `src/core/`, `src/languages/`, and `src/testing/` entries removed from legacy manifest.
-- [ ] Parser/visitor benchmark parity verified.
-- [ ] Epic Exit Criterion verified.
+- [x] All child tickets merged and passing `pnpm build`, `pnpm typecheck`, and `pnpm test`.
+- [x] All `src/core/`, `src/languages/`, and `src/testing/` entries removed from legacy manifest.
+- [x] Parser/visitor benchmark parity verified.
+- [x] Epic Exit Criterion verified.

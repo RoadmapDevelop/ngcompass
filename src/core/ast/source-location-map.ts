@@ -19,60 +19,79 @@ export const parseSourceFile = (
 ): ts.SourceFile =>
   ts.createSourceFile(fileName, content, ts.ScriptTarget.Latest, true);
 
+interface LocationVisitContext {
+  readonly sourceFile: ts.SourceFile;
+  readonly map: LocationMap;
+}
+
+function recordNodeLocation(
+  ctx: LocationVisitContext,
+  node: ts.Node,
+  path: readonly string[]
+): void {
+  const { line, character } = ctx.sourceFile.getLineAndCharacterOfPosition(
+    node.getStart()
+  );
+  ctx.map[path.join('.')] = { line: line + 1, column: character + 1 };
+}
+
+function visitLocationNode(
+  ctx: LocationVisitContext,
+  node: ts.Node,
+  currentPath: readonly string[]
+): void {
+  if (ts.isPropertyAssignment(node) && node.name) {
+    const name = getPropertyName(node.name);
+    if (name) {
+      const nextPath = [...currentPath, name];
+      recordNodeLocation(ctx, node.name, nextPath);
+      visitLocationNode(ctx, node.initializer, nextPath);
+      return;
+    }
+  }
+
+  if (ts.isObjectLiteralExpression(node)) {
+    node.properties.forEach((prop) => visitLocationNode(ctx, prop, currentPath));
+    return;
+  }
+
+  if (ts.isArrayLiteralExpression(node)) {
+    visitArrayLiteral(ctx, node, currentPath);
+    return;
+  }
+
+  if (ts.isExportAssignment(node)) {
+    visitLocationNode(ctx, node.expression, currentPath);
+    return;
+  }
+
+  if (ts.isExpressionStatement(node)) {
+    const target = ts.isParenthesizedExpression(node.expression)
+      ? node.expression.expression
+      : node.expression;
+    visitLocationNode(ctx, target, currentPath);
+    return;
+  }
+
+  ts.forEachChild(node, (child) => visitLocationNode(ctx, child, currentPath));
+}
+
+function visitArrayLiteral(
+  ctx: LocationVisitContext,
+  node: ts.ArrayLiteralExpression,
+  currentPath: readonly string[]
+): void {
+  node.elements.forEach((elem, idx) => {
+    const nextPath = [...currentPath, String(idx)];
+    recordNodeLocation(ctx, elem, nextPath);
+    visitLocationNode(ctx, elem, nextPath);
+  });
+}
+
 export const generateLocationMap = (sourceFile: ts.SourceFile): LocationMap => {
-  const map: LocationMap = {};
-
-  const record = (node: ts.Node, path: readonly string[]): void => {
-    const { line, character } = sourceFile.getLineAndCharacterOfPosition(
-      node.getStart()
-    );
-    map[path.join('.')] = { line: line + 1, column: character + 1 };
-  };
-
-  const visit = (node: ts.Node, currentPath: string[]): void => {
-    if (ts.isPropertyAssignment(node) && node.name) {
-      const name = getPropertyName(node.name);
-      if (name) {
-        const newPath = [...currentPath, name];
-        record(node.name, newPath);
-        visit(node.initializer, newPath);
-        return;
-      }
-    }
-
-    if (ts.isObjectLiteralExpression(node)) {
-      node.properties.forEach((prop) => visit(prop, currentPath));
-      return;
-    }
-
-    if (ts.isArrayLiteralExpression(node)) {
-      node.elements.forEach((elem, idx) => {
-        const newPath = [...currentPath, String(idx)];
-        record(elem, newPath);
-        visit(elem, newPath);
-      });
-      return;
-    }
-
-    if (ts.isExportAssignment(node)) {
-      visit(node.expression, currentPath);
-      return;
-    }
-
-    if (ts.isExpressionStatement(node)) {
-      if (ts.isParenthesizedExpression(node.expression)) {
-        visit(node.expression.expression, currentPath);
-      } else {
-        visit(node.expression, currentPath);
-      }
-      return;
-    }
-
-    ts.forEachChild(node, (child) => visit(child, currentPath));
-  };
-
-  visit(sourceFile, []);
-  return map;
+  const ctx: LocationVisitContext = { sourceFile, map: {} };
+  visitLocationNode(ctx, sourceFile, []);
+  return ctx.map;
 };
 
 export const ASTUtils = {

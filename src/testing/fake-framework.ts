@@ -28,47 +28,47 @@ export interface CreateFakeFrameworkAdapterOptions {
   ) => readonly ArtifactProvider<unknown>[];
 }
 
+function buildDetectedProject(
+  options: CreateFakeFrameworkAdapterOptions
+): DetectedProject {
+  const id = options.id ?? 'fake-framework';
+  const projectId = options.projectId ?? 'default';
+  const projectRoot = options.projectRoot ?? '';
+  const version = options.version ?? '1.0.0';
+  return {
+    projectId,
+    adapterId: id,
+    root: projectRoot,
+    sourceRoot: projectRoot ? `${projectRoot}/src` : 'src',
+    version,
+    configHash: `${id}-${projectId}-${version}`,
+  };
+}
+
 export function createFakeFrameworkAdapter(
   options: CreateFakeFrameworkAdapterOptions = {}
 ): FrameworkAdapter<FakeProjectModel> {
   const id = options.id ?? 'fake-framework';
-  const displayName = options.displayName ?? 'FakeFramework';
-  const projectId = options.projectId ?? 'default';
-  const projectRoot = options.projectRoot ?? '';
-  const version = options.version ?? '1.0.0';
-  const capabilities = options.capabilities ?? [];
+  const detected = buildDetectedProject(options);
 
   return {
     id,
-    displayName,
-    capabilities,
-    detect(_workspace: Workspace) {
-      const detected: DetectedProject = {
-        projectId,
-        adapterId: id,
-        root: projectRoot,
-        sourceRoot: projectRoot ? `${projectRoot}/src` : 'src',
-        version,
-        configHash: `${id}-${projectId}-${version}`,
-      };
-      return {
-        adapterId: id,
-        detected: true,
-        confidence: 'high',
-        projects: [detected],
-      };
-    },
-    loadProject(_workspace: Workspace, detected: DetectedProject): FakeProjectModel {
-      return {
-        projectId: detected.projectId,
-        root: detected.root,
-        configHash: detected.configHash,
-      };
-    },
-    createArtifactProviders(
+    displayName: options.displayName ?? 'FakeFramework',
+    capabilities: options.capabilities ?? [],
+    detect: (_workspace: Workspace) => ({
+      adapterId: id,
+      detected: true,
+      confidence: 'high',
+      projects: [detected],
+    }),
+    loadProject: (_workspace: Workspace, project: DetectedProject): FakeProjectModel => ({
+      projectId: project.projectId,
+      root: project.root,
+      configHash: project.configHash,
+    }),
+    createArtifactProviders: (
       project: FakeProjectModel
-    ): readonly ArtifactProvider<unknown>[] {
-      return options.createArtifactProviders?.(project) ?? [];
-    },
+    ): readonly ArtifactProvider<unknown>[] =>
+      options.createArtifactProviders?.(project) ?? [],
   };
 }

@@ -17,6 +17,19 @@ export interface RunRuleDefinitionParams<TOptions, TNode> {
   readonly nodes: readonly TNode[];
 }
 
+function resolveOptionalDiagnosticFields(
+  definition: RuleDefinition<unknown, unknown>,
+  input: DiagnosticReportInput
+): Partial<Pick<Diagnostic, 'suggestion' | 'fix' | 'migration'>> {
+  const suggestion = input.suggestion ?? definition.meta.recommendation;
+  const migration = input.migration ?? definition.meta.migration;
+  return {
+    ...(suggestion !== undefined ? { suggestion } : {}),
+    ...(input.fix !== undefined ? { fix: input.fix } : {}),
+    ...(migration !== undefined ? { migration } : {}),
+  };
+}
+
 /**
  * Normalizes a rule's report() call into a complete, deterministic Diagnostic.
  */
@@ -34,10 +47,7 @@ export function buildDiagnosticFromReport(
     column: input.location.column,
     message: input.message,
   });
-
-  const suggestion = input.suggestion ?? definition.meta.recommendation;
   const codeExample = input.codeExample ?? definition.meta.codeExample;
-  const migration = input.migration ?? definition.meta.migration;
 
   return {
     fingerprint,
@@ -48,11 +58,9 @@ export function buildDiagnosticFromReport(
     confidence: input.confidence ?? definition.meta.confidence ?? 'high',
     analysisKind: definition.meta.analysisKind,
     message: input.message,
-    ...(suggestion !== undefined ? { suggestion } : {}),
     location: input.location,
     relatedLocations: input.relatedLocations ?? [],
-    ...(input.fix !== undefined ? { fix: input.fix } : {}),
-    ...(migration !== undefined ? { migration } : {}),
+    ...resolveOptionalDiagnosticFields(definition, input),
     provenance: {
       engine: 'ngcompass',
       ...(codeExample !== undefined ? { codeExample } : {}),

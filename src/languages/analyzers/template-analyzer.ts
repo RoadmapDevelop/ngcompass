@@ -42,54 +42,62 @@ const INTERPOLATION_OPEN_LEN = 2;
 const FOR_OF = ' of ';
 const FOR_TRACK = ' track ';
 
+interface TemplateVisitContext {
+  readonly expressions: TemplateExpressionNode[];
+  readonly attributes: TemplateAttributeNode[];
+  readonly blocks: TemplateBlockNode[];
+  readonly offset: number;
+}
+
 export const analyzeTemplate = (
   htmlResult: HtmlParserResult
 ): TemplateAnalysis => {
-  const expressions: TemplateExpressionNode[] = [];
-  const attributes: TemplateAttributeNode[] = [];
-  const blocks: TemplateBlockNode[] = [];
-  const offset = htmlResult.templateStartOffset;
+  const ctx: TemplateVisitContext = {
+    expressions: [],
+    attributes: [],
+    blocks: [],
+    offset: htmlResult.templateStartOffset,
+  };
 
   const visit = (node: HtmlAstNode | undefined | null): void => {
     if (!node) return;
     if (node.children) {
       for (const child of node.children) visit(child);
     }
-    visitAttributes(node, attributes, expressions, offset);
-    visitTextNode(node, expressions, offset);
-    visitBlock(node, blocks, expressions, offset);
+    visitAttributes(node, ctx);
+    visitTextNode(node, ctx.expressions, ctx.offset);
+    visitBlock(node, ctx);
   };
 
   for (const rootNode of htmlResult.rootNodes) visit(rootNode as HtmlAstNode);
 
-  return { expressions, attributes, blocks };
+  return {
+    expressions: ctx.expressions,
+    attributes: ctx.attributes,
+    blocks: ctx.blocks,
+  };
 };
 
 const visitAttributes = (
   node: HtmlAstNode,
-  attributes: TemplateAttributeNode[],
-  expressions: TemplateExpressionNode[],
-  offset: number
+  ctx: TemplateVisitContext
 ): void => {
   if (!node.attrs) return;
 
   for (const attr of node.attrs) {
-    const name = attr.name;
-    const value = attr.value;
-    const attrOffset = (attr.valueSpan?.start?.offset ?? 0) + offset;
+    const attrOffset = (attr.valueSpan?.start?.offset ?? 0) + ctx.offset;
 
-    attributes.push({
-      name,
-      value,
+    ctx.attributes.push({
+      name: attr.name,
+      value: attr.value,
       sourceSpan: {
-        start: (attr.sourceSpan?.start?.offset ?? 0) + offset,
-        end: (attr.sourceSpan?.end?.offset ?? 0) + offset,
+        start: (attr.sourceSpan?.start?.offset ?? 0) + ctx.offset,
+        end: (attr.sourceSpan?.end?.offset ?? 0) + ctx.offset,
       },
     });
 
-    if (!value) continue;
-    if (isBindingAttribute(name)) {
-      parseAndAdd(value, attrOffset, expressions);
+    if (attr.value && isBindingAttribute(attr.name)) {
+      parseAndAdd(attr.value, attrOffset, ctx.expressions);
     }
   }
 };
@@ -112,41 +120,48 @@ const visitTextNode = (
   }
 };
 
-const visitBlock = (
-  node: HtmlAstNode,
-  blocks: TemplateBlockNode[],
-  expressions: TemplateExpressionNode[],
-  offset: number
+type BlockParameter = NonNullable<HtmlAstNode['parameters']>[number];
+
+const mapBlockParameter = (param: BlockParameter, offset: number) => ({
+  expression: param.expression ?? '',
+  sourceSpan: {
+    start: (param.sourceSpan?.start?.offset ?? 0) + offset,
+    end: (param.sourceSpan?.end?.offset ?? 0) + offset,
+  },
+});
+
+const extractBlockExpressions = (
+  blockName: string,
+  parameters: readonly BlockParameter[],
+  ctx: TemplateVisitContext
 ): void => {
+  for (const param of parameters) {
+    if (!param.expression) continue;
+    const paramOffset = (param.sourceSpan?.start?.offset ?? 0) + ctx.offset;
+    if (blockName === 'for') {
+      extractForBlockExpressions(param.expression, paramOffset, ctx.expressions);
+    } else {
+      parseAndAdd(param.expression, paramOffset, ctx.expressions);
+    }
+  }
+};
+
+const visitBlock = (node: HtmlAstNode, ctx: TemplateVisitContext): void => {
   if (node.kind !== 'block' && node.constructor?.name !== 'Block') return;
 
   const blockName = node.name ?? '';
   const parameters = node.parameters ?? [];
 
-  blocks.push({
+  ctx.blocks.push({
     name: blockName,
-    parameters: parameters.map((p) => ({
-      expression: p.expression ?? '',
-      sourceSpan: {
-        start: (p.sourceSpan?.start?.offset ?? 0) + offset,
-        end: (p.sourceSpan?.end?.offset ?? 0) + offset,
-      },
-    })),
+    parameters: parameters.map((p) => mapBlockParameter(p, ctx.offset)),
     sourceSpan: {
-      start: (node.sourceSpan?.start?.offset ?? 0) + offset,
-      end: (node.sourceSpan?.end?.offset ?? 0) + offset,
+      start: (node.sourceSpan?.start?.offset ?? 0) + ctx.offset,
+      end: (node.sourceSpan?.end?.offset ?? 0) + ctx.offset,
     },
   });
 
-  for (const param of parameters) {
-    if (!param.expression) continue;
-    const paramOffset = (param.sourceSpan?.start?.offset ?? 0) + offset;
-    if (blockName === 'for') {
-      extractForBlockExpressions(param.expression, paramOffset, expressions);
-    } else {
-      parseAndAdd(param.expression, paramOffset, expressions);
-    }
-  }
+  extractBlockExpressions(blockName, parameters, ctx);
 };
 
 const extractInterpolationsFromTokens = (
