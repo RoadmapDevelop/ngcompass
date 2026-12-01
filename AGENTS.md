@@ -10,7 +10,7 @@ All coding, architecture, testing, performance, compatibility, and review standa
 
 1. Read and follow **[GUIDELINES.md](./GUIDELINES.md)** in full — it is the single source of truth for all handwritten code in this repository.
 2. Consult **[docs/initiative/architecture-redesign.md](./docs/initiative/architecture-redesign.md)** and **[docs/initiative/rule-expansion.md](./docs/initiative/rule-expansion.md)** when planning or executing architecture and rule-coverage work.
-3. Keep **[CLAUDE.md](./CLAUDE.md)** and `AGENTS.md` aligned; do not duplicate or diverge from `GUIDELINES.md`.
+3. Keep **[AGENTS.md](./AGENTS.md)** and **[CLAUDE.md](./CLAUDE.md)** aligned; do not duplicate or diverge from `GUIDELINES.md`.
 
 ## Non-Negotiable Summary (Details in `GUIDELINES.md`)
 
@@ -27,11 +27,10 @@ Repository-local agent skills live in `.agents/skills/`:
 
 - **[anatomy-of-a-good-function](./.agents/skills/anatomy-of-a-good-function/SKILL.md)** — Function structure, principles, metrics, categories, and review checklist ([docs/guides/anatomy-of-a-good-function.md](./docs/guides/anatomy-of-a-good-function.md)).
 - **[rule-authoring-guidelines](./.agents/skills/rule-authoring-guidelines/SKILL.md)** — Semantic, non-heuristic rule authoring, evidence hierarchy, and anti-heuristic testing ([docs/guides/rule-authoring-guidelines.md](./docs/guides/rule-authoring-guidelines.md)).
-- **[rule-migration-and-authoring](./.agents/skills/rule-migration-and-authoring/SKILL.md)** — Rule layout, capability discipline, and Epic 6 migration workflow.
+- **[rule-migration-and-authoring](./.agents/skills/rule-migration-and-authoring/SKILL.md)** — Authoring and maintaining self-contained `RuleDefinition` modules with typed capabilities.
 - **[boundary-and-di-refactoring](./.agents/skills/boundary-and-di-refactoring/SKILL.md)** — Modular-monolith boundaries, DI, and 300-line file decomposition.
 - **[parity-and-characterization](./.agents/skills/parity-and-characterization/SKILL.md)** — Golden snapshots, CLI contracts, and performance benchmarks.
 - **[pr-quality-gate](./.agents/skills/pr-quality-gate/SKILL.md)** — Pre-commit and pre-PR self-audit against `GUIDELINES.md` §14.
-- **[redesign-ticket-workflow](./.agents/skills/redesign-ticket-workflow/SKILL.md)** — End-to-end execution of `ARC-*` architecture redesign tickets.
 
 ## Workspace Commands
 
@@ -39,4 +38,5 @@ Repository-local agent skills live in `.agents/skills/`:
 pnpm build
 pnpm typecheck
 pnpm test
+pnpm check:anatomy
 ```

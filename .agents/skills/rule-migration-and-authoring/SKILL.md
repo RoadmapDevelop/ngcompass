@@ -1,32 +1,28 @@
 ---
 name: rule-migration-and-authoring
 description: >-
-  Standardizes migrating the 48 built-in rules to self-contained RuleDefinition
-  modules and authoring new rules with typed capabilities, fixtures, and
-  hot-path discipline. Use during Epic 6 (ARC-26 through ARC-30) and
-  docs/initiative/rule-expansion.md work.
+  Standardizes authoring and maintaining self-contained RuleDefinition modules
+  under src/rules/{angular,shared}/<domain>/<rule-id>/ with typed capabilities,
+  fixtures, domain catalog registration, and hot-path discipline. Use when
+  adding or updating rules (including docs/initiative/rule-expansion.md work).
 ---
 
-# Rule Migration & Authoring
+# Rule Authoring & Maintenance
 
-Playbook for migrating existing rules off legacy factories / `register-all.ts` and authoring new rules cleanly.
+Playbook for authoring and maintaining self-contained `RuleDefinition` modules under `src/rules/` and registering them cleanly in domain catalogs.
 
-## 1. Vertical Slice First
-
-Before batch-migrating a category (syntax TS, testing, template, style, type-aware, project-level), migrate **one representative rule** end-to-end and prove golden parity before repeating the pattern across the group.
-
-## 2. Rule Ownership & Layout
+## 1. Rule Ownership & Layout
 
 Choose placement strictly by semantic ownership:
 
-- `rules/shared/<domain>/` — genuinely framework-independent JS/TS rules with identical semantics, fixes, and false-positive behavior.
-- `rules/angular/<domain>/` — Angular decorators, templates, signals, lifecycle, DI, SSR, RxJS-in-Angular, or sanitizer rules.
+- `src/rules/shared/<domain>/<rule-id>/` — genuinely framework-independent JS/TS rules with identical semantics, fixes, and false-positive behavior.
+- `src/rules/angular/<domain>/<rule-id>/` — Angular decorators, templates, signals, lifecycle, DI, SSR, RxJS-in-Angular, or sanitizer rules.
 
-Follow the canonical rule layout in `docs/initiative/redesign/folder-structure.md` (≤300 physical lines per production file, strict `src/` vs `tests/` separation):
+Follow the canonical rule layout in `docs/architecture.md` and `GUIDELINES.md §7–§8` (≤300 physical lines per production file, strict `src/` vs `tests/` separation):
 
 ```text
-# Production rule module (under packages/rules/src/ in Epic 6 -> src/rules/ in Epic 7)
-<shared|angular>/<domain>/<rule-id>/
+# Production rule module
+src/rules/<shared|angular>/<domain>/<rule-id>/
 ├── index.ts         # Public export of the RuleDefinition
 ├── rule.ts          # Self-contained RuleDefinition (meta, requirements, create)
 └── options.ts       # Optional, when rule has non-trivial options/schema
@@ -38,12 +34,18 @@ tests/fixtures/rules/<shared|angular>/<domain>/<rule-id>/
 └── invalid/
 ```
 
+## 2. Catalog Registration
+
+Export each new rule from its domain catalog `index.ts` (e.g., `src/rules/angular/<domain>/index.ts` or `src/rules/shared/index.ts`) and ensure it is wired into `src/rules/catalog.ts` (`builtinRules`). Recommendations and code examples are derived automatically from `rule.meta` in `src/rules/catalog.ts` — do not maintain separate parallel lookup tables.
+
 ## 3. Contract & Capability Discipline
 
-1. **Preserve compatibility:** Keep the exact existing `id`, `defaultSeverity`, preset membership, Angular version gating (`minAngularVersion`), options schema compatibility, diagnostic message/location semantics, and deterministic fingerprint.
-2. **Declare minimal capabilities:** Request only the narrowest `CapabilityToken`s actually needed (e.g., `typescriptAst` instead of `angularTypeChecker`). Mark non-essential capabilities `{ capability, optional: true }`.
+1. **Preserve compatibility:** For existing rules, keep the exact `id`, `defaultSeverity`, preset membership, Angular version gating (`minAngularVersion`), options schema compatibility, diagnostic message/location semantics, and deterministic fingerprint.
+2. **Declare minimal capabilities:** Request only the narrowest `CapabilityToken`s actually needed:
+   - Core tokens (`src/core/index.ts`): `SOURCE_TEXT_CAPABILITY`, `TYPESCRIPT_AST_CAPABILITY`, `STYLE_AST_CAPABILITY`.
+   - Angular tokens (`src/frameworks/angular/index.ts`): `ANGULAR_TEMPLATE_AST_CAPABILITY`, `ANGULAR_TYPE_CHECKER_CAPABILITY`, `ANGULAR_PROJECT_CAPABILITY`, `ANGULAR_COMPONENT_GRAPH_CAPABILITY`.
+   - Prefer `TYPESCRIPT_AST_CAPABILITY` over `ANGULAR_TYPE_CHECKER_CAPABILITY` whenever syntax-level analysis suffices, and mark non-essential capabilities `{ capability, optional: true }`.
 3. **Pure & deterministic:** Rules must never read the filesystem, inspect environment variables, write to `console`, use global mutable state, or trigger their own file parsing.
-4. **No manual central registration:** Export rules through domain index catalogs so `register-all.ts` and `recommendations.ts` can be eliminated cleanly in `ARC-30`.
 
 ## 4. Hot-Path Performance Rules
 
@@ -57,13 +59,13 @@ Built-in rules run as passive single-pass observers across large Angular repos. 
 
 ## 5. Testing & Parity Verification
 
-Every migrated or new rule must include:
+Every new or updated rule must include:
 
 - Positive (valid) cases, negative (invalid) cases, and edge cases (including relevant Angular syntax variants such as standalone vs NgModule, `@if`/`@for` vs `*ngIf`/`*ngFor`, signals).
 - Tests exercising the rule through the public rule contract with real contexts (avoid mocking NgCompass-owned core types).
-- Verification via focused test + full golden parity suite:
+- Verification via focused unit test + full test suite:
   ```bash
-  pnpm --filter @ngcompass/rules vitest run
+  pnpm vitest run tests/unit/rules/<path>
   pnpm test
   ```
-- Confirm 1:1 diagnostic count, location, severity, and fingerprint parity against `ARC-01` golden snapshots before removing legacy shims.
+- For existing rule edits, confirm 1:1 diagnostic count, location, severity, and fingerprint parity against golden characterization snapshots.

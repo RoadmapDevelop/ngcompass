@@ -1,6 +1,6 @@
 /**
  * @fileoverview Single-package Allowed Dependency Matrix rules for ARC-03 / ARC-33
- * boundary enforcement, derived from docs/initiative/redesign/folder-structure.md §4.
+ * boundary enforcement, derived from GUIDELINES.md §5.
  */
 
 export const FS_SPECIFIERS: ReadonlySet<string> = new Set([

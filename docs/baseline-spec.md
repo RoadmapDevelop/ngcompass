@@ -5,6 +5,9 @@ Branch: `feat/baseline`
 
 Four things changed during implementation; they are reflected below and listed in §15.
 
+> [!NOTE]
+> **Historical context:** This design spec was authored during the pre-consolidation monorepo layout (`packages/*`, `@ngcompass/*`). Following the single-package modular-monolith consolidation, the implemented baseline subsystem now lives under `src/application/baseline/`, `src/cli/commands/baseline.ts`, and `src/reporters/reporters/baseline.ts`.
+
 ## Problem
 
 Running ngcompass on an existing Angular codebase produces thousands of violations on day one. Teams respond by disabling rules or dropping the tool. A baseline lets a team adopt strict rules immediately by recording existing debt and failing CI only on newly introduced violations.
@@ -514,6 +517,12 @@ Schema, defaults, normalization, `--baseline` / `--no-baseline` flags, both heal
 | `onStale` default | `warn` | Yes — config-only |
 | Rename detection strategy | Basename matching | Yes — git detection is additive |
 
+## 14. Explicitly out of scope
+
+- `CACHE_SCHEMA_VERSION` / `PLAN_CACHE_VERSION` bumps — the baseline never enters a cache key
+- Changes to `@ngcompass/engine`, `@ngcompass/rules`, `@ngcompass/planner`, `@ngcompass/ast`
+- Fingerprint matching mode
+
 ## 15. What changed during implementation
 
 **`applyBaseline` takes a `BaselineScope`, not a file list.** Without the rule dimension, `analyze --rule X` reported every other rule's entries as stale — a false "you fixed 3,000 violations" on every scoped run. The read path and the write path now share one scope type.
@@ -523,9 +532,3 @@ Schema, defaults, normalization, `--baseline` / `--no-baseline` flags, both heal
 **The missing-baseline health check is a warning, not an error.** As an error it failed config validation, which blocked `ngcompass baseline create` — the command that creates the missing file. The hard failure still happens, but in the analyze read path where `create` never goes. Caught by the integration test, not by review.
 
 **`pruneBaseline` reports removals from `reconcileRenames`, not from a post-merge filter.** Reconciliation already drops entries for unscanned files, so the filter was dead code and orphans vanished from the report.
-
-## 14. Explicitly out of scope
-
-- `CACHE_SCHEMA_VERSION` / `PLAN_CACHE_VERSION` bumps — the baseline never enters a cache key
-- Changes to `@ngcompass/engine`, `@ngcompass/rules`, `@ngcompass/planner`, `@ngcompass/ast`
-- Fingerprint matching mode

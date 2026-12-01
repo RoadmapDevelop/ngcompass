@@ -2,7 +2,7 @@
  * @fileoverview Automated dependency-cycle, module-boundary, and deep-import CI gates
  * for ARC-03 / ARC-33 single-package modular monolith enforcement.
  *
- * Enforces the Allowed Dependency Matrix in docs/initiative/redesign/folder-structure.md §4.
+ * Enforces the Allowed Dependency Matrix in ./boundary-matrix.ts (per GUIDELINES.md §5).
  */
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';

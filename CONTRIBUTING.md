@@ -2,7 +2,7 @@
 
 Thanks for helping improve ngcompass. This is a public open-source project and
 a performance-sensitive Angular static analyzer, so contributions should be
-respectful, focused, well tested, and careful about package boundaries.
+respectful, focused, well tested, and careful about module boundaries.
 
 This guide covers the human workflow for opening issues and pull requests. For a
 deeper architecture reference, read [docs/architecture.md](docs/architecture.md).
@@ -37,7 +37,7 @@ load config -> discover files -> resolve rules -> build execution plan -> run an
 ```
 
 Please keep changes aligned with that flow. Avoid moving responsibilities between
-packages unless the change is intentionally architectural and has been discussed
+modules unless the change is intentionally architectural and has been discussed
 first.
 
 ## Getting Started
@@ -57,59 +57,74 @@ pnpm install
 Useful commands:
 
 ```bash
-pnpm build              # build all packages
+pnpm build              # build the package
 pnpm build:prod         # production build used before publish
 pnpm test               # run all tests
-pnpm typecheck          # type-check all packages
+pnpm typecheck          # type-check the codebase
+pnpm check:anatomy      # verify function anatomy rules
 pnpm prerelease:check   # smoke test and package validation
-pnpm validate:packages  # verify workspace package relationships
+pnpm validate:packages  # verify package manifest and exports
 ```
 
-Run a focused package test:
+Run a focused test:
 
 ```bash
-pnpm --filter @ngcompass/engine vitest run
-pnpm --filter @ngcompass/rules vitest run src/rules/reactivity/rxjs-no-subscribe-in-component.rule.test.ts
+pnpm vitest run tests/architecture
+pnpm vitest run tests/unit/rules/
 ```
 
 ## Repository Map
 
-| Package              | Responsibility                                                          |
-| -------------------- | ----------------------------------------------------------------------- |
-| `packages/cli`       | CLI binary, command parsing, orchestration, process exit policy         |
-| `packages/config`    | Config discovery, loading, validation, normalization, profiles          |
-| `packages/scanner`   | Git/glob file discovery and file-list caching                           |
-| `packages/rules`     | Built-in rules, presets, rule registry, rule resolution                 |
-| `packages/planner`   | Execution plans, task IDs, incremental task filtering                   |
-| `packages/engine`    | Analysis execution, AST stream handling, worker pool, type-aware chunks |
-| `packages/ast`       | TypeScript, Angular HTML, and CSS parsing helpers                       |
-| `packages/cache`     | Memory and disk cache layers                                            |
-| `packages/reporters` | Console, JSON, SARIF, HTML, and UI report rendering                     |
-| `packages/common`    | Shared domain types and utilities                                       |
-| `packages/site`      | Documentation site only                                                 |
+ngcompass is a single-package modular monolith (`ngcompass`). Production source
+code lives under `src/` in 11 modules:
+
+| Module                   | Responsibility                                                           |
+| ------------------------ | ------------------------------------------------------------------------ |
+| `src/core`               | Shared domain contracts, diagnostic types, ports, and rule primitives    |
+| `src/languages`          | TypeScript, Angular HTML template, and CSS/SCSS parsing                  |
+| `src/frameworks/angular` | Angular metadata extraction, project model, and framework adapter        |
+| `src/infrastructure`     | Filesystem, Git discovery, memory/disk cache, and runtime adapters       |
+| `src/analysis`           | Execution planning, incremental filtering, AST traversal, and scheduling |
+| `src/rules`              | Built-in Angular and shared rules, presets, catalog, and registry        |
+| `src/reporters`          | Console, JSON, SARIF, HTML, UI, and unit diagram rendering               |
+| `src/integrations`       | External tool and ecosystem integrations                                 |
+| `src/application`        | Composition root, configuration loading, use cases, and worker pool      |
+| `src/cli`                | CLI binary, command parsing, command handlers, and process exit policy   |
+| `src/testing`            | In-memory ports, fake framework adapter, and rule execution harness      |
+
+Tests are organized under `tests/`:
+
+| Directory            | Purpose                                                                  |
+| -------------------- | ------------------------------------------------------------------------ |
+| `tests/unit`         | Fast unit tests mirroring `src/` modules and rules                       |
+| `tests/integration`  | Real I/O tests for scanning, caching, planning, and analysis pipelines   |
+| `tests/contract`     | CLI, JSON, SARIF, config, and public export contract tests               |
+| `tests/regression`   | Golden snapshot and behavioral parity regression tests                   |
+| `tests/architecture` | Automated dependency, structure, and function-anatomy guardrails         |
+| `tests/performance`  | Benchmarks and performance baselines                                     |
+| `tests/fixtures`     | Shared Angular and TypeScript test fixtures                              |
 
 When in doubt, place the change where the responsibility already lives. Prefer
-small changes within one package over cross-package refactors.
+small changes within one module over cross-module refactors.
 
-### Internal Package Structure
+### Internal Module Structure
 
-Each package exposes a small public interface through `src/index.ts` and groups
+Each module exposes a small public interface through its `index.ts` and groups
 its implementation by capability. Use behavior-oriented folders such as
 `execution`, `loading`, `resource-discovery`, and `formatting`. Add a capability
 folder only when at least two files share that responsibility; otherwise keep
-the file at the package root. Avoid catch-all `utils`, `helpers`, `shared`, and
-`services` folders for new code.
+the file at the module root. Avoid catch-all `utils`, `helpers`, `common`, and
+`manager` folders for new code.
 
-Keep capability-private types next to their implementation. Use `src/models/`
-only for domain types shared across capabilities. Place tests under `tests/` in
-the same capability structure as the source they exercise.
+Keep capability-private types next to their implementation. Place tests under
+`tests/` matching the suite and capability structure of the source they exercise.
 
 ## Contribution Workflow
 
 1. Open an issue first for large features, public API changes, cache format
    changes, or architecture changes.
 2. Keep pull requests focused on one concern.
-3. Match existing code style and package patterns before adding new abstractions.
+3. Match existing code style and module patterns before adding new abstractions.
 4. Include tests for behavior changes and regression fixes.
 5. Run the smallest relevant test command while developing, then run broader
    checks before asking for review.
@@ -141,24 +156,39 @@ continues.
 
 ## Architecture Rules
 
-Dependencies must flow inward:
+ngcompass is a single-package modular monolith whose boundaries, file structure,
+and function anatomy are enforced automatically by `tests/architecture/`:
+
+- `tests/architecture/dependency-rules.spec.ts` — module dependency matrix,
+  circular-dependency checks, forbidden `fs`/`console`/`@angular/*` imports, and
+  deep-import bans.
+- `tests/architecture/structure-rules.spec.ts` — file-size limits (≤300 lines)
+  and naming/directory hygiene.
+- `tests/architecture/function-anatomy.spec.ts` — function length, nesting, and
+  complexity rules (also runnable via `pnpm check:anatomy`).
+
+Dependencies must flow inward toward domain contracts:
 
 ```text
-CLI -> config/scanner/planner/engine/reporters -> rules/cache/ast -> common
+cli -> application -> analysis / rules / infrastructure / reporters / integrations -> frameworks/angular -> languages -> core
 ```
 
 Important boundaries:
 
-- `common` must not import from any other ngcompass package.
-- `engine` must not import concrete built-in rules.
-- `rules` must not import from `planner` or `cli`.
-- Reporters transform analysis results; they should not own analysis behavior.
-- Only CLI command-layer code should call `process.exit`.
-- Cross-package imports must use package names, such as `@ngcompass/common`.
-- Do not import another package through `src/` or `dist/`.
-
-If you add a sibling workspace package import, add the matching
-`workspace:*` dependency to the importing package.
+- `core` must not import from any other internal module, filesystem APIs, or
+  `@angular/*`.
+- `languages`, `frameworks/angular`, `analysis`, `rules`, `reporters`, and
+  `integrations` must not touch filesystem APIs; `rules` also forbids `console`.
+- `analysis` must not import concrete built-in rules (`rules`), `frameworks/angular`,
+  or `infrastructure`.
+- `rules` may import only from `core`, `languages`, and `frameworks/angular`.
+- `reporters` and `integrations` may import only from `core`.
+- `application` is the composition root that wires adapters, rules, reporters,
+  and infrastructure together.
+- Only `cli` command-layer code should call `process.exit`.
+- Cross-module imports must go through a module's public `index.ts` (no deep
+  cross-module imports and no circular dependencies).
+- Legacy `@ngcompass/*` workspace specifiers are forbidden.
 
 ## Coding Standards
 
@@ -205,18 +235,23 @@ comments are not used in this repository.
 
 To add a built-in rule:
 
-1. Create `packages/rules/src/rules/<domain>/<rule-name>.rule.ts`.
-2. Use the narrowest matching factory from `@ngcompass/engine`, such as
-   `createComponentRule`, `createTemplateExpressionRule`, or
-   `createCallExpressionRule`.
-3. Declare `RuleMetadata` with the correct `dependencyType`: `syntax`,
-   `type-aware`, or `project-context`.
-4. Register the rule in `packages/rules/src/registry/register-all.ts`.
-5. Add the rule to the appropriate preset in `packages/rules/src/presets/`.
-6. Add tests that cover enabled behavior and important non-matches.
+1. Create a self-contained rule directory at
+   `src/rules/{angular,shared}/<category>/<rule-name>/` containing:
+   - `meta.ts` — rule metadata (`id`, `category`, `defaultSeverity`,
+     `description`, `recommendation`, `codeExample`, `presets`, etc.)
+   - `rule.ts` — rule implementation using `defineRule(...)` with typed
+     capabilities (`requires`)
+   - `index.ts` — barrel exporting the rule definition and metadata
+2. Export the rule from its category `index.ts` and register it in
+   `src/rules/catalog.ts`.
+3. Ensure its preset membership is configured in `src/rules/presets/` (built
+   from catalog metadata via preset builders).
+4. Add tests under `tests/` that cover enabled behavior and important
+   anti-heuristic non-matches (using `runRuleInMemory` from `ngcompass/testing`
+   where appropriate).
 
-Rules receive pre-filtered nodes in their visitor callbacks. They should be
-stateless, allocation-minimal, and O(1) per visited node whenever possible.
+Rules must be stateless, pure (no filesystem, `console`, or global mutable
+state), allocation-minimal, and deterministic.
 
 ## Cache and Compatibility
 
@@ -251,6 +286,7 @@ Before opening a PR, run the focused tests for your change and at least:
 ```bash
 pnpm typecheck
 pnpm test
+pnpm check:anatomy
 ```
 
 For release-sensitive changes, also run:
@@ -273,12 +309,14 @@ comments or TODO comments.
 
 ## Release and Versioning Notes
 
-The root package is private and is never published. Version bumps for published
-packages should be coordinated across the workspace. Do not manually publish from
-a feature branch.
+The root `ngcompass` package (`"private": false`) is the single published npm
+package. Releases and version bumps are managed with Changesets
+(`pnpm changeset`, `pnpm version-packages`, `pnpm release:beta`, and
+`pnpm release:stable`) and verified with `pnpm prerelease:check` and
+`pnpm validate:packages`. Do not manually publish from a feature branch.
 
-Use Changesets only when a contributor-facing package change needs to be released.
-When unsure, ask in the PR.
+Add a changeset only when a user-facing change to `ngcompass` needs to be
+released. When unsure, ask in the PR.
 
 ## License
 

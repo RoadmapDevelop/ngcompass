@@ -91,7 +91,7 @@ ngcompass init
 This generates `ngcompass.config.ts`:
 
 ```ts
-import { defineConfig } from '@ngcompass/config';
+import { defineConfig } from 'ngcompass';
 
 export default defineConfig({
   extends: 'ngcompass:recommended',
@@ -125,9 +125,10 @@ export default defineConfig({
 | `ngcompass:strict`      | Stronger enforcement for mature codebases   |
 | `ngcompass:performance` | Rendering and change-detection checks       |
 | `ngcompass:reactivity`  | Signals and RxJS correctness                |
-| `ngcompass:security`    | Security-focused Angular checks             |
-| `ngcompass:ssr`         | Server rendering and hydration safety       |
-| `ngcompass:all`         | Every built-in rule at its default severity |
+| `ngcompass:security`    | Security-focused Angular checks                     |
+| `ngcompass:ssr`         | Server rendering and hydration safety               |
+| `ngcompass:zoneless`    | Zoneless Angular, signals, and `NgZone` discipline  |
+| `ngcompass:all`         | Every built-in rule at its default severity         |
 
 Override individual rules in the same config:
 
@@ -143,20 +144,24 @@ export default defineConfig({
 
 ## Commands
 
-| Command                   | Description                  |
-| ------------------------- | ---------------------------- |
-| `ngcompass init`          | Create `ngcompass.config.ts` |
-| `ngcompass analyze`       | Run analysis                 |
-| `ngcompass rules`         | List available rules         |
-| `ngcompass rules <name>`  | Inspect one rule             |
-| `ngcompass config health` | Validate configuration       |
-| `ngcompass cache info`    | Show cache status            |
-| `ngcompass cache clear`   | Clear cached analysis data   |
-| `ngcompass cache path`    | Print the cache directory    |
-| `ngcompass baseline create` | Record existing violations as the baseline |
-| `ngcompass baseline update` | Refresh counts for the rules and files scanned |
-| `ngcompass baseline prune`  | Lower counts to reality and drop stale entries |
-| `ngcompass baseline show`   | List what the baseline is hiding |
+| Command                     | Description                                                                   |
+| --------------------------- | ----------------------------------------------------------------------------- |
+| `ngcompass init`            | Create `ngcompass.config.ts`                                                  |
+| `ngcompass analyze`         | Run analysis                                                                  |
+| `ngcompass rules`           | List available rules                                                          |
+| `ngcompass rules <name>`    | Inspect one rule                                                              |
+| `ngcompass config health`   | Validate configuration                                                        |
+| `ngcompass cache info`      | Show cache status                                                             |
+| `ngcompass cache clear`     | Clear cached analysis data                                                    |
+| `ngcompass cache path`      | Print the cache directory                                                     |
+| `ngcompass baseline create` | Record existing violations as the baseline                                    |
+| `ngcompass baseline update` | Refresh counts for the rules and files scanned                                |
+| `ngcompass baseline prune`  | Lower counts to reality and drop stale entries                                |
+| `ngcompass baseline show`   | List what the baseline is hiding                                              |
+| `ngcompass circular`        | Detect circular dependencies in the project import graph                      |
+| `ngcompass graph`           | Export the project dependency graph as JSON                                   |
+| `ngcompass complexity`      | Report cyclomatic and cognitive complexity per function, grouped by file      |
+| `ngcompass visualize <file>` | Visualize one file as a unit: its template, styles, spec, and dependencies   |
 
 ### Analyze Options
 
@@ -231,21 +236,35 @@ ngcompass cache clear
 ngcompass analyze --force
 ```
 
-## Monorepo
+## Package Architecture
 
-| Package                                      | Responsibility                                          |
-| -------------------------------------------- | ------------------------------------------------------- |
-| [`ngcompass`](packages/cli)                  | CLI entry point                                         |
-| [`@ngcompass/config`](packages/config)       | Config loading, validation, profiles, and health checks |
-| [`@ngcompass/scanner`](packages/scanner)     | File discovery and filtering                            |
-| [`@ngcompass/rules`](packages/rules)         | Built-in rules, presets, and rule registry              |
-| [`@ngcompass/planner`](packages/planner)     | Incremental execution planning                          |
-| [`@ngcompass/engine`](packages/engine)       | Rule execution and analysis orchestration               |
-| [`@ngcompass/ast`](packages/ast)             | TypeScript, template, and style parsing helpers         |
-| [`@ngcompass/cache`](packages/cache)         | Memory and disk cache services                          |
-| [`@ngcompass/reporters`](packages/reporters) | Console, JSON, SARIF, and HTML reporters                |
-| [`@ngcompass/common`](packages/common)       | Shared types and utilities                              |
-| [`@ngcompass/site`](packages/site)           | Documentation site                                      |
+ngcompass is published as a single unified `ngcompass` package structured as a modular monolith with explicit subpath exports and enforced internal module boundaries.
+
+### Public Subpath Exports
+
+| Export                | Responsibility                                                             |
+| --------------------- | -------------------------------------------------------------------------- |
+| `ngcompass`           | Main entry point (`defineConfig`, `createNgCompass`, `run`, core contracts) |
+| `ngcompass/node`      | Programmatic Node.js API (`createNgCompass`, `defineConfig`)               |
+| `ngcompass/rules`     | Built-in rules, presets, catalog, and rule registry                        |
+| `ngcompass/reporters` | Console, JSON, SARIF, HTML, and UI reporters                               |
+| `ngcompass/testing`   | In-memory ports, fake framework adapter, and rule test harness             |
+
+### Internal Modules (`src/`)
+
+| Module                   | Responsibility                                                           |
+| ------------------------ | ------------------------------------------------------------------------ |
+| `src/core`               | Shared domain contracts, diagnostic types, ports, and rule primitives    |
+| `src/languages`          | TypeScript, Angular HTML template, and CSS/SCSS parsing                  |
+| `src/frameworks/angular` | Angular metadata extraction, project model, and framework adapter        |
+| `src/infrastructure`     | Filesystem, Git discovery, memory/disk cache, and runtime adapters       |
+| `src/analysis`           | Execution planning, incremental filtering, AST traversal, and scheduling |
+| `src/rules`              | Built-in Angular and shared rules, presets, catalog, and registry        |
+| `src/reporters`          | Console, JSON, SARIF, HTML, UI, and unit diagram rendering               |
+| `src/integrations`       | External tool and ecosystem integrations                                 |
+| `src/application`        | Composition root, configuration loading, use cases, and worker pool      |
+| `src/cli`                | CLI binary, command definitions, argument parsing, and exit handling     |
+| `src/testing`            | In-memory test doubles and rule execution harness                        |
 
 ## Development
 
