@@ -28,6 +28,14 @@ interface ComplexityOptions {
   readonly sort?: string;
 }
 
+interface ComplexityRunState {
+  readonly reporter: Reporter;
+  activeCache: CacheContext | undefined;
+}
+
+type ComplexitySortMetric = NonNullable<ReturnType<typeof parseComplexitySort>>;
+type ComplexityReport = ReturnType<typeof buildComplexityReport>;
+
 export function registerComplexityCommand(
   program: Command,
   cache: CacheContext
@@ -52,84 +60,121 @@ export function registerComplexityCommand(
       `Output path for the JSON file (default: ${DEFAULT_COMPLEXITY_OUTPUT_PATH})`
     )
     .option('--stdout', 'Write JSON to stdout instead of a file')
-    .action(async (rawOptions: ComplexityOptions) => {
-      const reporter = getReporter(rawOptions.stdout ? 'json' : 'console', {});
-      let activeCache: CacheContext | undefined = cache;
-      let exitCode = 0;
+    .action((rawOptions: ComplexityOptions) =>
+      executeComplexityCommand(cache, rawOptions)
+    );
+}
 
-      try {
-        const min = parseComplexityMin(rawOptions.min);
-        if (min === undefined) {
-          reporter.error(new Error('--min must be a non-negative integer'));
-          exitCode = 1;
-          return;
-        }
+async function executeComplexityCommand(
+  cache: CacheContext,
+  rawOptions: ComplexityOptions
+): Promise<void> {
+  const reporter = getReporter(rawOptions.stdout ? 'json' : 'console', {});
+  const state: ComplexityRunState = { reporter, activeCache: cache };
+  let exitCode = 0;
 
-        const sort = parseComplexitySort(rawOptions.sort);
-        if (sort === undefined) {
-          reporter.error(
-            new Error('--sort must be "cyclomatic" or "cognitive"')
-          );
-          exitCode = 1;
-          return;
-        }
+  try {
+    exitCode = await runComplexityPipeline(cache, rawOptions, state);
+  } catch (error: unknown) {
+    reporter.error(error instanceof Error ? error : new Error(String(error)));
+    exitCode = 1;
+  } finally {
+    await finalizeComplexityRun(state.activeCache, cache, exitCode);
+  }
+}
 
-        const stepOptions = {
-          profile: rawOptions.profile,
-          force: rawOptions.force,
-        };
+function parseComplexityFilters(
+  rawOptions: ComplexityOptions,
+  reporter: Reporter
+): { readonly min: number; readonly sort: ComplexitySortMetric } | undefined {
+  const min = parseComplexityMin(rawOptions.min);
+  if (min === undefined) {
+    reporter.error(new Error('--min must be a non-negative integer'));
+    return undefined;
+  }
 
-        const configResult = await loadConfigurationStep({
-          options: stepOptions,
-          cache,
-          reporter,
-        });
-        if (!configResult) {
-          exitCode = 1;
-          return;
-        }
+  const sort = parseComplexitySort(rawOptions.sort);
+  if (sort === undefined) {
+    reporter.error(new Error('--sort must be "cyclomatic" or "cognitive"'));
+    return undefined;
+  }
 
-        activeCache = createRuntimeCache(configResult.config, process.cwd());
+  return { min, sort };
+}
 
-        const files = await discoverFilesStep({
-          config: configResult.config,
-          options: stepOptions,
-          cache: activeCache,
-          reporter,
-        });
-        if (!files) {
-          exitCode = 1;
-          return;
-        }
+async function loadComplexityFiles(
+  cache: CacheContext,
+  rawOptions: ComplexityOptions,
+  state: ComplexityRunState
+): Promise<readonly string[] | undefined> {
+  const stepOptions = {
+    profile: rawOptions.profile,
+    force: rawOptions.force,
+  };
+  const configResult = await loadConfigurationStep({
+    options: stepOptions,
+    cache,
+    reporter: state.reporter,
+  });
+  if (!configResult) return undefined;
 
-        const fileComplexities = await analyzeComplexity(files, reporter);
-        const report = buildComplexityReport(fileComplexities, sort, min);
+  state.activeCache = createRuntimeCache(configResult.config, process.cwd());
+  const files = await discoverFilesStep({
+    config: configResult.config,
+    options: stepOptions,
+    cache: state.activeCache,
+    reporter: state.reporter,
+  });
+  return files ?? undefined;
+}
 
-        if (rawOptions.stdout) {
-          process.stdout.write(toComplexityJson(report, process.cwd()));
-          return;
-        }
+async function emitComplexityOutput(
+  report: ComplexityReport,
+  rawOptions: ComplexityOptions,
+  reporter: Reporter
+): Promise<void> {
+  const json = toComplexityJson(report, process.cwd());
+  if (rawOptions.stdout) {
+    process.stdout.write(json);
+    return;
+  }
 
-        printComplexitySummary(report, reporter);
-        await writeComplexityJsonFile(
-          toComplexityJson(report, process.cwd()),
-          rawOptions.output,
-          reporter
-        );
-      } catch (error: unknown) {
-        reporter.error(
-          error instanceof Error ? error : new Error(String(error))
-        );
-        exitCode = 1;
-      } finally {
-        if (activeCache && activeCache !== cache) {
-          await activeCache.flush();
-        }
-        if (exitCode !== 0) {
-          exitWithError(exitCode);
-        }
-      }
-    });
+  printComplexitySummary(report, reporter);
+  await writeComplexityJsonFile(json, rawOptions.output, reporter);
+}
+
+async function runComplexityPipeline(
+  cache: CacheContext,
+  rawOptions: ComplexityOptions,
+  state: ComplexityRunState
+): Promise<number> {
+  const filters = parseComplexityFilters(rawOptions, state.reporter);
+  if (!filters) return 1;
+
+  const files = await loadComplexityFiles(cache, rawOptions, state);
+  if (!files) return 1;
+
+  const fileComplexities = await analyzeComplexity(files, state.reporter);
+  const report = buildComplexityReport(
+    fileComplexities,
+    filters.sort,
+    filters.min
+  );
+  await emitComplexityOutput(report, rawOptions, state.reporter);
+  return 0;
+}
+
+async function finalizeComplexityRun(
+  activeCache: CacheContext | undefined,
+  baseCache: CacheContext,
+  exitCode: number
+): Promise<void> {
+  if (activeCache && activeCache !== baseCache) {
+    await activeCache.flush();
+  }
+  if (exitCode !== 0) {
+    exitWithError(exitCode);
+  }
 }
 
 async function analyzeComplexity(

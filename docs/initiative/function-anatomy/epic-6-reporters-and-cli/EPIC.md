@@ -1,7 +1,7 @@
 # Epic 6 — Reporters & CLI (`reporters`, `cli`)
 
 - **Phase:** Phase 6
-- **Status:** Open
+- **Status:** Done
 - **Estimated Effort:** 2–3 dev-days
 - **Parent Initiative:** [NgCompass Function Anatomy Initiative](../README.md)
 - **Standards:** [docs/guides/anatomy-of-a-good-function.md](../../../guides/anatomy-of-a-good-function.md) · [GUIDELINES.md](../../../../GUIDELINES.md)
@@ -22,13 +22,13 @@ Zero legacy debt entries remain in `tests/architecture/function-anatomy-exceptio
 
 | Ticket | Title | Size | Priority | Dependencies | Status |
 | --- | --- | :---: | :---: | --- | :---: |
-| [`FNA-19`](./FNA-19-console-and-html-reporters.md) | Refactor `src/reporters/console/`, `formatting/`, and `html/` | `M` | P1 | `FNA-02` | Open |
-| [`FNA-20`](./FNA-20-json-sarif-and-diagram-reporters.md) | Refactor `src/reporters/reporters/` and `models/` | `S` | P1 | `FNA-02` | Open |
-| [`FNA-21`](./FNA-21-cli-commands-and-option-wiring.md) | Refactor `src/cli/` command registration and action handlers | `M` | P1 | `FNA-12`, `FNA-14` | Open |
+| [`FNA-19`](./FNA-19-console-and-html-reporters.md) | Refactor `src/reporters/console/`, `formatting/`, and `html/` | `M` | P1 | `FNA-02` | Done |
+| [`FNA-20`](./FNA-20-json-sarif-and-diagram-reporters.md) | Refactor `src/reporters/reporters/` and `models/` | `S` | P1 | `FNA-02` | Done |
+| [`FNA-21`](./FNA-21-cli-commands-and-option-wiring.md) | Refactor `src/cli/` command registration and action handlers | `M` | P1 | `FNA-12`, `FNA-14` | Done |
 
 ## Epic Verification Checklist
 
-- [ ] All 3 child tickets merged and passing `pnpm build`, `pnpm typecheck`, and `pnpm test`.
-- [ ] All `src/reporters/` and `src/cli/` entries removed from legacy manifest (or documented as permanent template exceptions).
-- [ ] All CLI, Console, JSON, SARIF, and HTML contract tests pass with zero diff.
-- [ ] Epic Exit Criterion verified.
+- [x] All 3 child tickets merged and passing `pnpm build`, `pnpm typecheck`, and `pnpm test`.
+- [x] All `src/reporters/` and `src/cli/` entries removed from legacy manifest (or documented as permanent template exceptions).
+- [x] All CLI, Console, JSON, SARIF, and HTML contract tests pass with zero diff.
+- [x] Epic Exit Criterion verified.

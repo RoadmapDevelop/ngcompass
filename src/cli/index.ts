@@ -81,11 +81,28 @@ const isBannerSuppressed = (
   return typeof format === 'string' && STDOUT_FORMATS.has(format);
 };
 
-export async function run(
-  compositionOptions: CreateNgCompassOptions = {}
-): Promise<void> {
-  maybeRespawnWithExposeGc();
+const handlePreAction = async (
+  thisCommand: Command,
+  actionCommand: Command
+): Promise<void> => {
+  const opts = thisCommand.opts();
+  if (opts.debug) {
+    enableDebug('debug', 'all');
+  }
 
+  const actionOpts = actionCommand.opts();
+  const parent = actionCommand.parent;
+  const commandName =
+    parent && parent.name() !== 'ngcompass'
+      ? parent.name()
+      : actionCommand.name();
+
+  if (!isBannerSuppressed(commandName, actionOpts.stdout, actionOpts.format)) {
+    await printRunBanner(commandName);
+  }
+};
+
+function createCliProgram(): Command {
   const program = new Command();
 
   program
@@ -99,29 +116,12 @@ export async function run(
       'after',
       '\nExamples:\n  $ ngcompass init\n  $ ngcompass analyze --profile strict\n  $ ngcompass cache info\n'
     )
-    .hook('preAction', async (thisCommand, actionCommand) => {
-      const opts = thisCommand.opts();
-      if (opts.debug) {
-        enableDebug('debug', 'all');
-      }
+    .hook('preAction', handlePreAction);
 
-      const actionOpts = actionCommand.opts();
-      const parent = actionCommand.parent;
-      const commandName =
-        parent && parent.name() !== 'ngcompass'
-          ? parent.name()
-          : actionCommand.name();
+  return program;
+}
 
-      if (
-        !isBannerSuppressed(commandName, actionOpts.stdout, actionOpts.format)
-      ) {
-        await printRunBanner(commandName);
-      }
-    });
-
-  const app = createNgCompass(compositionOptions);
-  const { cache } = app;
-
+function registerProcessSignalHandlers(cache: CacheContext): void {
   process.on('SIGINT', () => void gracefulShutdown(cache, SIGINT_EXIT_CODE));
   process.on('SIGTERM', () => void gracefulShutdown(cache, SIGTERM_EXIT_CODE));
 
@@ -132,10 +132,21 @@ export async function run(
   process.on('unhandledRejection', (reason: unknown) => {
     handleFatalAsyncFailure(cache, 'Unhandled promise rejection', reason);
   });
+}
+
+export async function run(
+  compositionOptions: CreateNgCompassOptions = {}
+): Promise<void> {
+  maybeRespawnWithExposeGc();
+
+  const program = createCliProgram();
+  const app = createNgCompass(compositionOptions);
+  const { cache } = app;
+
+  registerProcessSignalHandlers(cache);
 
   try {
     app.initializeRules();
-
     registerCommands(program, app);
 
     if (!process.argv.slice(2).length) {
@@ -144,9 +155,7 @@ export async function run(
     }
 
     await program.parseAsync(process.argv);
-
     await app.dispose();
-
     process.exit(0);
   } catch (err: unknown) {
     printError('[ngcompass] Fatal error', err);

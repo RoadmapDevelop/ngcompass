@@ -105,32 +105,68 @@ function renderHtmlCodeFrame(
   return rendered;
 }
 
+export interface CodeFrameTarget {
+  readonly line: number;
+  readonly column: number;
+  readonly filePath?: string;
+}
+
+function computeColumnSpan(lineContent: string): {
+  readonly startColumn: number;
+  readonly endColumn: number;
+} {
+  const trimmed = lineContent.trimEnd();
+  const firstNonSpace = lineContent.search(/\S/);
+  const startColumn = firstNonSpace === -1 ? 1 : firstNonSpace + 1;
+  return { startColumn, endColumn: Math.max(startColumn, trimmed.length + 1) };
+}
+
+function colorizeGutter(line: string): string {
+  return line.replace(/(\s*)(\d+)(\s*\|)/, (full) => {
+    const parts = /(\s*)(\d+)(\s*\|)/.exec(full);
+    if (!parts) return full;
+    return parts[1] + pc.blue(parts[2]) + pc.blue(parts[3]);
+  });
+}
+
+function formatCodeFrameLine(line: string): string {
+  const isActive = line.trimStart().startsWith('>');
+  const isCaretLine = line.includes('^');
+  let processed = colorizeGutter(line);
+
+  processed = isActive
+    ? processed.replace('>', pc.cyan('❯'))
+    : ' ' + processed;
+
+  if (isCaretLine) {
+    processed = processed.replace(/\^+/g, (match) => pc.red(match));
+  }
+
+  processed = processed.replace(/(\/\/.*|\/\*.*?\*\/)/g, (match) =>
+    pc.dim(pc.italic(pc.gray(match)))
+  );
+
+  return FRAME_PADDING + processed;
+}
+
 export function renderCodeFrame(
   lines: string[],
-  targetLine: number,
-  _targetColumn: number,
-  filePath?: string
+  target: CodeFrameTarget
 ): string[] {
   if (lines.length === 0) return [];
 
-  const isHtml = filePath?.toLowerCase().endsWith('.html');
-  if (isHtml) {
-    return renderHtmlCodeFrame(lines, targetLine, _targetColumn);
+  if (target.filePath?.toLowerCase().endsWith('.html')) {
+    return renderHtmlCodeFrame(lines, target.line, target.column);
   }
 
-  const rawSource = lines.join('\n');
-
-  const activeLineContent = lines[targetLine - 1] ?? '';
-  const trimmed = activeLineContent.trimEnd();
-  const firstNonSpace = activeLineContent.search(/\S/);
-  const startColumn = firstNonSpace === -1 ? 1 : firstNonSpace + 1;
-  const endColumn = Math.max(startColumn, trimmed.length + 1);
-
+  const { startColumn, endColumn } = computeColumnSpan(
+    lines[target.line - 1] ?? ''
+  );
   const frame = codeFrameColumns(
-    rawSource,
+    lines.join('\n'),
     {
-      start: { line: targetLine, column: startColumn },
-      end: { line: targetLine, column: endColumn },
+      start: { line: target.line, column: startColumn },
+      end: { line: target.line, column: endColumn },
     },
     {
       highlightCode: true,
@@ -139,30 +175,5 @@ export function renderCodeFrame(
     }
   );
 
-  return frame.split('\n').map((line) => {
-    let processed = line;
-
-    const isActive = line.trimStart().startsWith('>');
-    const isCaretLine = line.includes('^');
-
-    processed = processed.replace(/(\s*)(\d+)(\s*\|)/, (_, s1, num, s2) => {
-      return s1 + pc.blue(num) + pc.blue(s2);
-    });
-
-    if (isActive) {
-      processed = processed.replace('>', pc.cyan('❯'));
-    } else {
-      processed = ' ' + processed;
-    }
-
-    if (isCaretLine) {
-      processed = processed.replace(/\^+/g, (match) => pc.red(match));
-    }
-
-    processed = processed.replace(/(\/\/.*|\/\*.*?\*\/)/g, (match) => {
-      return pc.dim(pc.italic(pc.gray(match)));
-    });
-
-    return FRAME_PADDING + processed;
-  });
+  return frame.split('\n').map(formatCodeFrameLine);
 }

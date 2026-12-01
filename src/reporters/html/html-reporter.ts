@@ -25,9 +25,36 @@ export interface HtmlReporterIo {
   readonly fileExistsSync?: (filePath: string) => boolean;
 }
 
+export interface HtmlReporterOptions extends HtmlReporterIo {
+  readonly autoOpen?: boolean;
+}
+
+function resolveSourceReader(io?: HtmlReporterIo): SourceReader {
+  if (io?.sourceReader) return io.sourceReader;
+  if (io?.fileSystem) return createFileSystemSourceReader(io.fileSystem);
+  return defaultSourceReader;
+}
+
+function resolveWriteReportSync(
+  io?: HtmlReporterIo
+): ((filePath: string, content: string) => void) | undefined {
+  if (io?.writeFileSync) return io.writeFileSync;
+  const fsWrite = io?.fileSystem?.writeFileSync;
+  return fsWrite ? (p, c) => fsWrite(p, c) : undefined;
+}
+
+function resolveFileExistsSync(
+  io?: HtmlReporterIo
+): ((filePath: string) => boolean) | undefined {
+  if (io?.fileExistsSync) return io.fileExistsSync;
+  const fsExists = io?.fileSystem?.existsSync;
+  return fsExists ? (p) => fsExists(p) : undefined;
+}
+
 export class HtmlReporter implements Reporter {
   private readonly accumulatedResults: RuleResult[] = [];
   private readonly accumulatedParseErrors: ParseError[] = [];
+  private readonly autoOpen: boolean;
   private readonly sourceReader: SourceReader;
   private readonly writeReportSync?: (filePath: string, content: string) => void;
   private readonly fileExistsSync?: (filePath: string) => boolean;
@@ -35,24 +62,14 @@ export class HtmlReporter implements Reporter {
   constructor(
     private readonly outputPath: string = DEFAULT_OUTPUT_PATH,
     private readonly out: ReporterOutput = processOutput,
-    private readonly autoOpen: boolean = false,
-    io?: HtmlReporterIo
+    options?: boolean | HtmlReporterOptions
   ) {
-    this.sourceReader =
-      io?.sourceReader ??
-      (io?.fileSystem
-        ? createFileSystemSourceReader(io.fileSystem)
-        : defaultSourceReader);
-    this.writeReportSync =
-      io?.writeFileSync ??
-      (io?.fileSystem?.writeFileSync
-        ? (p, c) => io.fileSystem!.writeFileSync!(p, c)
-        : undefined);
-    this.fileExistsSync =
-      io?.fileExistsSync ??
-      (io?.fileSystem?.existsSync
-        ? (p) => io.fileSystem!.existsSync!(p)
-        : undefined);
+    const resolved =
+      typeof options === 'boolean' ? { autoOpen: options } : options;
+    this.autoOpen = resolved?.autoOpen ?? false;
+    this.sourceReader = resolveSourceReader(resolved);
+    this.writeReportSync = resolveWriteReportSync(resolved);
+    this.fileExistsSync = resolveFileExistsSync(resolved);
   }
 
   report(results: ReadonlyArray<RuleResult>): void {
@@ -68,13 +85,13 @@ export class HtmlReporter implements Reporter {
   }
 
   summary(stats: ResultSummary): void {
-    const html = buildHtml(
-      this.accumulatedResults,
-      this.accumulatedParseErrors,
-      stats,
-      new Date(),
-      this.sourceReader
-    );
+    const html = buildHtml({
+      results: this.accumulatedResults,
+      parseErrors: this.accumulatedParseErrors,
+      summary: stats,
+      generatedAt: new Date(),
+      sourceReader: this.sourceReader,
+    });
     const absPath = path.resolve(process.cwd(), this.outputPath);
 
     try {

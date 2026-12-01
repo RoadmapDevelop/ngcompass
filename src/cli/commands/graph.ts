@@ -32,6 +32,11 @@ interface GraphOptions {
   readonly stdout?: boolean;
 }
 
+interface GraphRunState {
+  readonly reporter: Reporter;
+  activeCache: CacheContext | undefined;
+}
+
 export function registerGraphCommand(
   program: Command,
   cache: CacheContext
@@ -51,95 +56,137 @@ export function registerGraphCommand(
       `Output path for the JSON file (default: ${DEFAULT_OUTPUT_PATH})`
     )
     .option('--stdout', 'Write JSON to stdout instead of a file')
-    .action(async (rawOptions: GraphOptions) => {
-      const reporter = getReporter(rawOptions.stdout ? 'json' : 'console', {});
-      let activeCache: CacheContext | undefined = cache;
-      let exitCode = 0;
+    .action((rawOptions: GraphOptions) =>
+      executeGraphCommand(cache, rawOptions)
+    );
+}
 
-      try {
-        const depth = parseDepth(rawOptions.depth);
-        if (depth === undefined) {
-          reporter.error(new Error('--depth must be a non-negative integer'));
-          exitCode = 1;
-          return;
-        }
+async function executeGraphCommand(
+  cache: CacheContext,
+  rawOptions: GraphOptions
+): Promise<void> {
+  const reporter = getReporter(rawOptions.stdout ? 'json' : 'console', {});
+  const state: GraphRunState = { reporter, activeCache: cache };
+  let exitCode = 0;
 
-        const stepOptions = {
-          profile: rawOptions.profile,
-          force: rawOptions.force,
-        };
+  try {
+    exitCode = await runGraphPipeline(cache, rawOptions, state);
+  } catch (error: unknown) {
+    reporter.error(error instanceof Error ? error : new Error(String(error)));
+    exitCode = 1;
+  } finally {
+    await finalizeGraphRun(state.activeCache, cache, exitCode);
+  }
+}
 
-        const configResult = await loadConfigurationStep({
-          options: stepOptions,
-          cache,
-          reporter,
-        });
-        if (!configResult) {
-          exitCode = 1;
-          return;
-        }
+async function loadGraphInputs(
+  cache: CacheContext,
+  rawOptions: GraphOptions,
+  state: GraphRunState
+): Promise<
+  | { readonly files: readonly string[]; readonly parserOptions: ParserOptions | undefined }
+  | undefined
+> {
+  const stepOptions = {
+    profile: rawOptions.profile,
+    force: rawOptions.force,
+  };
+  const configResult = await loadConfigurationStep({
+    options: stepOptions,
+    cache,
+    reporter: state.reporter,
+  });
+  if (!configResult) return undefined;
 
-        const { config } = configResult;
-        activeCache = createRuntimeCache(config, process.cwd());
+  const { config } = configResult;
+  state.activeCache = createRuntimeCache(config, process.cwd());
 
-        const files = await discoverFilesStep({
-          config,
-          options: stepOptions,
-          cache: activeCache,
-          reporter,
-        });
-        if (!files) {
-          exitCode = 1;
-          return;
-        }
+  const files = await discoverFilesStep({
+    config,
+    options: stepOptions,
+    cache: state.activeCache,
+    reporter: state.reporter,
+  });
+  return files ? { files, parserOptions: config.parserOptions } : undefined;
+}
 
-        const fullGraph = await buildGraph(
-          files,
-          config.parserOptions,
-          reporter
-        );
+interface GraphOutputInput {
+  readonly graph: ImportGraph;
+  readonly focusFile: string | undefined;
+  readonly depth: number;
+  readonly fileCount: number;
+  readonly rawOptions: GraphOptions;
+  readonly reporter: Reporter;
+}
 
-        const focusFile = resolveFocus(fullGraph, rawOptions.focus, reporter);
-        if (rawOptions.focus && !focusFile) {
-          exitCode = 1;
-          return;
-        }
+async function emitGraphOutput(input: GraphOutputInput): Promise<void> {
+  const json = toJsonGraph({
+    graph: input.graph,
+    rootDir: process.cwd(),
+    focus: input.focusFile ? toRelative(input.focusFile) : undefined,
+    depth: input.depth,
+    fileCount: input.fileCount,
+    generatedAt: new Date(),
+  });
 
-        const graph = focusFile
-          ? scopeGraphToNodes(
-              fullGraph,
-              collectNeighborhood(fullGraph, focusFile, depth)
-            )
-          : fullGraph;
+  if (input.rawOptions.stdout) {
+    process.stdout.write(json);
+    return;
+  }
+  await writeJsonFile(json, input.rawOptions.output, input.reporter);
+}
 
-        const json = toJsonGraph({
-          graph,
-          rootDir: process.cwd(),
-          focus: focusFile ? toRelative(focusFile) : undefined,
-          depth,
-          fileCount: files.length,
-          generatedAt: new Date(),
-        });
+async function runGraphPipeline(
+  cache: CacheContext,
+  rawOptions: GraphOptions,
+  state: GraphRunState
+): Promise<number> {
+  const depth = parseDepth(rawOptions.depth);
+  if (depth === undefined) {
+    state.reporter.error(new Error('--depth must be a non-negative integer'));
+    return 1;
+  }
 
-        if (rawOptions.stdout) {
-          process.stdout.write(json);
-        } else {
-          await writeJsonFile(json, rawOptions.output, reporter);
-        }
-      } catch (error: unknown) {
-        reporter.error(
-          error instanceof Error ? error : new Error(String(error))
-        );
-        exitCode = 1;
-      } finally {
-        if (activeCache && activeCache !== cache) {
-          await activeCache.flush();
-        }
-        if (exitCode !== 0) {
-          exitWithError(exitCode);
-        }
-      }
-    });
+  const loaded = await loadGraphInputs(cache, rawOptions, state);
+  if (!loaded) return 1;
+
+  const fullGraph = await buildGraph(
+    loaded.files,
+    loaded.parserOptions,
+    state.reporter
+  );
+  const focusFile = resolveFocus(fullGraph, rawOptions.focus, state.reporter);
+  if (rawOptions.focus && !focusFile) return 1;
+
+  const graph = focusFile
+    ? scopeGraphToNodes(
+        fullGraph,
+        collectNeighborhood(fullGraph, focusFile, depth)
+      )
+    : fullGraph;
+
+  await emitGraphOutput({
+    graph,
+    focusFile,
+    depth,
+    fileCount: loaded.files.length,
+    rawOptions,
+    reporter: state.reporter,
+  });
+  return 0;
+}
+
+async function finalizeGraphRun(
+  activeCache: CacheContext | undefined,
+  baseCache: CacheContext,
+  exitCode: number
+): Promise<void> {
+  if (activeCache && activeCache !== baseCache) {
+    await activeCache.flush();
+  }
+  if (exitCode !== 0) {
+    exitWithError(exitCode);
+  }
 }
 
 function parseDepth(raw: string | undefined): number | undefined {

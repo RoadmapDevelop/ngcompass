@@ -91,7 +91,7 @@ function renderSummary(graph: FileUnitGraph): string {
   );
 }
 
-function buildStyles(): string {
+function buildThemeAndLayoutStyles(): string {
   return `
 :root { color-scheme: light dark; --bg:#f7f8fa; --fg:#14161a; --line:#d7dae0;
   --card:#fff; --muted:#6b7280; --ts:#2f9e5e; --template:#3b82f6; --styles:#0d9488;
@@ -114,8 +114,11 @@ h1 { font-size:18px; margin:0 0 4px; }
   border-radius:14px; padding:12px; }
 .lane-ts { border-color:var(--ts); } .lane-template { border-color:var(--template); }
 .lane-styles { border-color:var(--styles); } .lane-spec { border-color:var(--spec); }
-.lane-dependency { border-color:var(--dependency); }
-.lane header { margin-bottom:10px; }
+.lane-dependency { border-color:var(--dependency); }`;
+}
+
+function buildBoxAndWireStyles(): string {
+  return `.lane header { margin-bottom:10px; }
 .lane-kind { font-size:11px; text-transform:uppercase; letter-spacing:.06em;
   color:var(--muted); }
 .lane h2 { font-size:13px; margin:2px 0 0; word-break:break-all; }
@@ -144,7 +147,11 @@ h1 { font-size:18px; margin:0 0 4px; }
 `;
 }
 
-function buildScript(): string {
+function buildStyles(): string {
+  return [buildThemeAndLayoutStyles(), buildBoxAndWireStyles()].join('\n');
+}
+
+function buildScriptSetup(): string {
   return `
 const graph = window.__unitGraph;
 const stage = document.querySelector('.stage');
@@ -160,8 +167,11 @@ function centreRight(rect, base) {
 function centreLeft(rect, base) {
   return { x: rect.left - base.left, y: rect.top + rect.height / 2 - base.top };
 }
+`;
+}
 
-function draw() {
+function buildDrawScript(): string {
+  return `function draw() {
   const base = stage.getBoundingClientRect();
   svg.setAttribute('viewBox', '0 0 ' + base.width + ' ' + base.height);
   svg.style.width = base.width + 'px';
@@ -191,8 +201,11 @@ function draw() {
     svg.appendChild(path);
   }
 }
+`;
+}
 
-function focus(boxId) {
+function buildInteractionScript(): string {
+  return `function focus(boxId) {
   const related = new Set([boxId]);
   for (const edge of graph.edges) {
     if (edge.from === boxId) related.add(edge.to);
@@ -221,6 +234,14 @@ draw();
 window.addEventListener('resize', draw);
 document.querySelector('.lanes').addEventListener('scroll', draw, { passive: true });
 `;
+}
+
+function buildScript(): string {
+  return [
+    buildScriptSetup(),
+    buildDrawScript(),
+    buildInteractionScript(),
+  ].join('\n');
 }
 
 export function renderUnitDiagram(graph: FileUnitGraph): string {

@@ -59,7 +59,8 @@ describe('HtmlReporter', () => {
   ): Promise<{ html: string; out: ReturnType<typeof createTestOutput> }> {
     const outputPath = join(tempDir, 'report.html');
     const out = createTestOutput();
-    const reporter = new HtmlReporter(outputPath, out.output, false, {
+    const reporter = new HtmlReporter(outputPath, out.output, {
+      autoOpen: false,
       sourceReader: createCachedSourceReader((filePath) =>
         fs.existsSync(filePath) ? fs.readFileSync(filePath, 'utf8') : undefined
       ),
@@ -249,7 +250,8 @@ describe('HtmlReporter', () => {
       [virtualFile]: 'export class AppComponent {\n  run() {}\n}',
     });
     const out = createTestOutput();
-    const reporter = new HtmlReporter(virtualReport, out.output, false, {
+    const reporter = new HtmlReporter(virtualReport, out.output, {
+      autoOpen: false,
       fileSystem: memoryFs,
     });
     reporter.report([

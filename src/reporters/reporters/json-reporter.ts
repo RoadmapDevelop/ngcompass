@@ -1,4 +1,4 @@
-import type { RuleResult, RuleSeverity } from '../../core/index.js';
+import type { RuleFailure, RuleResult, RuleSeverity } from '../../core/index.js';
 import { getAnalysisStatus } from '../formatting/analysis-status.js';
 import { processOutput } from '../formatting/output.js';
 import type {
@@ -20,26 +20,36 @@ function toJsonSeverity(severity: RuleSeverity): 1 | 2 {
     : JSON_SEVERITY_WARNING;
 }
 
+function toDiagnosticMessage(failure: RuleFailure): DiagnosticMessage {
+  return {
+    ruleId: failure.ruleName,
+    severity: toJsonSeverity(failure.severity),
+    message: failure.message,
+    line: failure.line,
+    column: failure.column,
+  };
+}
+
+function appendFileMessages(
+  byFile: Map<string, DiagnosticMessage[]>,
+  failures: readonly RuleFailure[]
+): void {
+  for (const failure of failures) {
+    const message = toDiagnosticMessage(failure);
+    const existing = byFile.get(failure.filePath);
+    if (existing) existing.push(message);
+    else byFile.set(failure.filePath, [message]);
+  }
+}
+
 function groupMessagesByFile(
   results: readonly RuleResult[]
 ): Map<string, DiagnosticMessage[]> {
-  const map = new Map<string, DiagnosticMessage[]>();
-
+  const byFile = new Map<string, DiagnosticMessage[]>();
   for (const result of results) {
-    for (const failure of result.failures) {
-      const message: DiagnosticMessage = {
-        ruleId: failure.ruleName,
-        severity: toJsonSeverity(failure.severity),
-        message: failure.message,
-        line: failure.line,
-        column: failure.column,
-      };
-      const existing = map.get(failure.filePath);
-      if (existing) existing.push(message);
-      else map.set(failure.filePath, [message]);
-    }
+    appendFileMessages(byFile, result.failures);
   }
-  return map;
+  return byFile;
 }
 
 function toFileDiagnosticResult(

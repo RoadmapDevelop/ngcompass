@@ -33,14 +33,65 @@ function parseCacheClearType(value: string): CacheClearType {
   return exitWithError();
 }
 
-export function registerCacheCommand(
-  program: Command,
+async function executeCacheClear(
+  cache: CacheContext,
+  options: { type: string; profile?: string }
+): Promise<void> {
+  const type = parseCacheClearType(options.type);
+  const reporter = getCacheReporter();
+  process.stdout.write(pc.dim('  › Clearing cache...\n'));
+
+  try {
+    const activeCache = await resolveRuntimeCache(cache, {
+      profile: options.profile,
+      allowDisabled: true,
+    });
+
+    if (type === 'all') {
+      await activeCache.clear();
+    } else {
+      await activeCache.clearType(type);
+    }
+    reporter.renderClearResult(type);
+  } catch (err) {
+    printError('Error clearing cache', err);
+    exitWithError();
+  }
+}
+
+async function executeCacheInfo(
+  cache: CacheContext,
+  options: { profile?: string }
+): Promise<void> {
+  const reporter = getCacheReporter();
+  try {
+    const activeCache = await resolveRuntimeCache(cache, {
+      profile: options.profile,
+      allowDisabled: true,
+    });
+    const info = await activeCache.getInfo();
+    reporter.renderCacheInfo(info);
+  } catch (err) {
+    printError('Error getting cache info', err);
+    exitWithError();
+  }
+}
+
+async function executeCachePath(
+  cache: CacheContext,
+  options: { profile?: string }
+): Promise<void> {
+  const activeCache = await resolveRuntimeCache(cache, {
+    profile: options.profile,
+    allowDisabled: true,
+  });
+  process.stdout.write(`${activeCache.getCachePath()}\n`);
+}
+
+function registerCacheClearSubcommand(
+  cacheCmd: Command,
   cache: CacheContext
 ): void {
-  const cacheCmd = program
-    .command('cache')
-    .description('Inspect and manage analysis cache data');
-
   cacheCmd
     .command('clear')
     .description('Clear cached data for one cache type or all cache types')
@@ -53,30 +104,15 @@ export function registerCacheCommand(
       'Cache type to clear: ast | config | results | all',
       'all'
     )
-    .action(async (options: { type: string; profile?: string }) => {
-      const type = parseCacheClearType(options.type);
+    .action((options: { type: string; profile?: string }) =>
+      executeCacheClear(cache, options)
+    );
+}
 
-      const reporter = getCacheReporter();
-      process.stdout.write(pc.dim('  › Clearing cache...\n'));
-
-      try {
-        const activeCache = await resolveRuntimeCache(cache, {
-          profile: options.profile,
-          allowDisabled: true,
-        });
-
-        if (type === 'all') {
-          await activeCache.clear();
-        } else {
-          await activeCache.clearType(type);
-        }
-        reporter.renderClearResult(type);
-      } catch (err) {
-        printError('Error clearing cache', err);
-        exitWithError();
-      }
-    });
-
+function registerCacheInfoSubcommand(
+  cacheCmd: Command,
+  cache: CacheContext
+): void {
   cacheCmd
     .command('info')
     .description('Show cache status, size, and usage details')
@@ -84,21 +120,13 @@ export function registerCacheCommand(
       '-p, --profile <name>',
       'Configuration profile used to resolve cache settings'
     )
-    .action(async (options: { profile?: string }) => {
-      const reporter = getCacheReporter();
-      try {
-        const activeCache = await resolveRuntimeCache(cache, {
-          profile: options.profile,
-          allowDisabled: true,
-        });
-        const info = await activeCache.getInfo();
-        reporter.renderCacheInfo(info);
-      } catch (err) {
-        printError('Error getting cache info', err);
-        exitWithError();
-      }
-    });
+    .action((options: { profile?: string }) => executeCacheInfo(cache, options));
+}
 
+function registerCachePathSubcommand(
+  cacheCmd: Command,
+  cache: CacheContext
+): void {
   cacheCmd
     .command('path')
     .description('Print the resolved cache directory path')
@@ -106,13 +134,20 @@ export function registerCacheCommand(
       '-p, --profile <name>',
       'Configuration profile used to resolve cache settings'
     )
-    .action(async (options: { profile?: string }) => {
-      const activeCache = await resolveRuntimeCache(cache, {
-        profile: options.profile,
-        allowDisabled: true,
-      });
-      process.stdout.write(`${activeCache.getCachePath()}\n`);
-    });
+    .action((options: { profile?: string }) => executeCachePath(cache, options));
+}
+
+export function registerCacheCommand(
+  program: Command,
+  cache: CacheContext
+): void {
+  const cacheCmd = program
+    .command('cache')
+    .description('Inspect and manage analysis cache data');
+
+  registerCacheClearSubcommand(cacheCmd, cache);
+  registerCacheInfoSubcommand(cacheCmd, cache);
+  registerCachePathSubcommand(cacheCmd, cache);
 }
 
 async function resolveRuntimeCache(

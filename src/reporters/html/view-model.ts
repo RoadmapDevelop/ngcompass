@@ -82,50 +82,35 @@ export function humanSeverity(severity: string): string {
   return severity.charAt(0).toUpperCase() + severity.slice(1);
 }
 
+const EXACT_RULE_CATEGORIES: Readonly<Record<string, string>> = {
+  'no-bypass-sanitization': 'Security',
+  'template-no-unsafe-bindings': 'Security',
+  'template-prefer-control-flow': 'Template',
+  'template-no-async-pipe-duplication': 'Template',
+  'prefer-on-push-component-change-detection': 'Performance',
+  'prefer-inject-over-constructor-di': 'Modern API',
+  'no-document-access': 'SSR',
+  'prefer-after-render-over-after-view-init': 'SSR',
+};
+
+const PREFIX_RULE_CATEGORIES: ReadonlyArray<readonly [string, string]> = [
+  ['template-no-', 'Performance'],
+  ['template-track', 'Performance'],
+  ['rxjs-', 'Reactivity'],
+  ['toSignal-', 'Reactivity'],
+  ['signal-avoid', 'Reactivity'],
+  ['signal-prefer-computed', 'Reactivity'],
+  ['signal-prefer-', 'Modern API'],
+  ['spec-', 'Testing'],
+];
+
 export function categoryForRule(ruleName: string): string {
-  if (
-    ruleName === 'no-bypass-sanitization' ||
-    ruleName === 'template-no-unsafe-bindings'
-  ) {
-    return 'Security';
-  }
-  if (
-    ruleName === 'template-prefer-control-flow' ||
-    ruleName === 'template-no-async-pipe-duplication'
-  ) {
-    return 'Template';
-  }
-  if (
-    ruleName.startsWith('template-no-') ||
-    ruleName.startsWith('template-track') ||
-    ruleName === 'prefer-on-push-component-change-detection'
-  ) {
-    return 'Performance';
-  }
-  if (
-    ruleName.startsWith('rxjs-') ||
-    ruleName.startsWith('toSignal-') ||
-    ruleName.startsWith('signal-avoid') ||
-    ruleName.startsWith('signal-prefer-computed')
-  ) {
-    return 'Reactivity';
-  }
-  if (
-    ruleName.startsWith('signal-prefer-') ||
-    ruleName === 'prefer-inject-over-constructor-di'
-  ) {
-    return 'Modern API';
-  }
-  if (
-    ruleName === 'no-document-access' ||
-    ruleName === 'prefer-after-render-over-after-view-init'
-  ) {
-    return 'SSR';
-  }
-  if (ruleName.startsWith('spec-')) {
-    return 'Testing';
-  }
-  return 'Correctness';
+  const exact = EXACT_RULE_CATEGORIES[ruleName];
+  if (exact) return exact;
+  const prefixMatch = PREFIX_RULE_CATEGORIES.find(([prefix]) =>
+    ruleName.startsWith(prefix)
+  );
+  return prefixMatch ? prefixMatch[1] : 'Correctness';
 }
 
 export function categoryColorClass(category: string): string {
@@ -155,54 +140,63 @@ export function collectFailures(
   return results.flatMap((result) => result.failures);
 }
 
+function groupFailuresByPath(
+  results: ReadonlyArray<RuleResult>
+): Map<string, RuleFailure[]> {
+  const grouped = new Map<string, RuleFailure[]>();
+  for (const failure of collectFailures(results)) {
+    const list = grouped.get(failure.filePath);
+    if (list) {
+      list.push(failure);
+    } else {
+      grouped.set(failure.filePath, [failure]);
+    }
+  }
+  return grouped;
+}
+
+function compareFailures(a: RuleFailure, b: RuleFailure): number {
+  const severityDiff = severityRank(a.severity) - severityRank(b.severity);
+  if (severityDiff !== 0) return severityDiff;
+  const ruleDiff = a.ruleName.localeCompare(b.ruleName);
+  if (ruleDiff !== 0) return ruleDiff;
+  return compareByPosition(a, b);
+}
+
+function toFileBucket(
+  filePath: string,
+  failures: readonly RuleFailure[]
+): FileBucket {
+  const sortedFailures = [...failures].sort(compareFailures);
+  const errorCount = sortedFailures.filter((failure) =>
+    isErrorSeverity(failure.severity)
+  ).length;
+
+  return {
+    filePath,
+    relativePath: relativeToRoot(filePath),
+    failures: sortedFailures,
+    errorCount,
+    warningCount: sortedFailures.length - errorCount,
+    dominantSeverity: sortedFailures[0]?.severity ?? 'info',
+  };
+}
+
+function compareFileBuckets(a: FileBucket, b: FileBucket): number {
+  if (b.errorCount !== a.errorCount) return b.errorCount - a.errorCount;
+  if (b.failures.length !== a.failures.length) {
+    return b.failures.length - a.failures.length;
+  }
+  return a.relativePath.localeCompare(b.relativePath);
+}
+
 export function bucketFiles(
   results: ReadonlyArray<RuleResult>
 ): FileBucket[] {
-  const grouped = new Map<string, RuleFailure[]>();
-
-  for (const result of results) {
-    for (const failure of result.failures) {
-      const list = grouped.get(failure.filePath);
-      if (list) {
-        list.push(failure);
-      } else {
-        grouped.set(failure.filePath, [failure]);
-      }
-    }
-  }
-
+  const grouped = groupFailuresByPath(results);
   return [...grouped.entries()]
-    .map(([filePath, failures]) => {
-      const sortedFailures = [...failures].sort((a, b) => {
-        const severityDiff = severityRank(a.severity) - severityRank(b.severity);
-        if (severityDiff !== 0) return severityDiff;
-        const ruleDiff = a.ruleName.localeCompare(b.ruleName);
-        if (ruleDiff !== 0) return ruleDiff;
-        return compareByPosition(a, b);
-      });
-
-      const errorCount = sortedFailures.filter((failure) =>
-        isErrorSeverity(failure.severity)
-      ).length;
-      const warningCount = sortedFailures.length - errorCount;
-      const dominantSeverity = sortedFailures[0]?.severity ?? 'info';
-
-      return {
-        filePath,
-        relativePath: relativeToRoot(filePath),
-        failures: sortedFailures,
-        errorCount,
-        warningCount,
-        dominantSeverity,
-      } satisfies FileBucket;
-    })
-    .sort((a, b) => {
-      if (b.errorCount !== a.errorCount) return b.errorCount - a.errorCount;
-      if (b.failures.length !== a.failures.length) {
-        return b.failures.length - a.failures.length;
-      }
-      return a.relativePath.localeCompare(b.relativePath);
-    });
+    .map(([filePath, failures]) => toFileBucket(filePath, failures))
+    .sort(compareFileBuckets);
 }
 
 export function summarizeSeverities(

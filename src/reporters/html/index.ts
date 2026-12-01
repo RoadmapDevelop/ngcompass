@@ -2,5 +2,9 @@ export {
   resolveBrowserLaunch,
   type BrowserLaunch,
 } from './browser-launch.js';
-export { HtmlReporter, type HtmlReporterIo } from './html-reporter.js';
-export { buildHtml } from './template.js';
+export {
+  HtmlReporter,
+  type HtmlReporterIo,
+  type HtmlReporterOptions,
+} from './html-reporter.js';
+export { buildHtml, type HtmlReportInput } from './template.js';

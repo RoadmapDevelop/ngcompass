@@ -26,6 +26,12 @@ export interface DiagnosticRenderContext {
   readonly noRecommendation: boolean;
 }
 
+export interface RichBlocksInput {
+  readonly byFile: ReadonlyMap<string, RuleFailure[]>;
+  readonly sortedFilePaths: readonly string[];
+  readonly total: number;
+}
+
 function buildCompactFailureLine(
   failure: RuleFailure,
   locationWidth: number,
@@ -75,6 +81,35 @@ function buildCardLocationLine(failure: RuleFailure, filePath: string): string {
   return `${pc.cyan('❯')} ${loc}`;
 }
 
+function renderCompactFileBlock(
+  filePath: string,
+  failures: readonly RuleFailure[],
+  ctx: DiagnosticRenderContext
+): void {
+  const sorted = sortedByPosition(failures);
+  const locationWidth = computeLocationWidth(sorted);
+
+  ctx.out.write(pc.underline(filePath));
+
+  for (const failure of sorted) {
+    ctx.out.write(
+      buildCompactFailureLine(failure, locationWidth, TYPE_WIDTH_COMPACT)
+    );
+
+    if (failure.fix && !ctx.noRecommendation) {
+      ctx.out.write(
+        buildCompactRecommendationLine(
+          failure.fix,
+          locationWidth,
+          TYPE_WIDTH_COMPACT
+        )
+      );
+    }
+  }
+
+  ctx.out.write('');
+}
+
 export function renderCompactBlocks(
   byFile: ReadonlyMap<string, RuleFailure[]>,
   sortedFilePaths: readonly string[],
@@ -83,28 +118,7 @@ export function renderCompactBlocks(
   for (const filePath of sortedFilePaths) {
     const failures = byFile.get(filePath);
     if (!failures) continue;
-    const sorted = sortedByPosition(failures);
-    const locationWidth = computeLocationWidth(sorted);
-
-    ctx.out.write(pc.underline(filePath));
-
-    for (const failure of sorted) {
-      ctx.out.write(
-        buildCompactFailureLine(failure, locationWidth, TYPE_WIDTH_COMPACT)
-      );
-
-      if (failure.fix && !ctx.noRecommendation) {
-        ctx.out.write(
-          buildCompactRecommendationLine(
-            failure.fix,
-            locationWidth,
-            TYPE_WIDTH_COMPACT
-          )
-        );
-      }
-    }
-
-    ctx.out.write('');
+    renderCompactFileBlock(filePath, failures, ctx);
   }
 }
 
@@ -114,12 +128,11 @@ function renderCardCodeFrame(
 ): void {
   if (card.sourceLines.length === 0) return;
 
-  const frameLines = renderCodeFrame(
-    card.sourceLines,
-    card.failure.line,
-    card.failure.column,
-    card.failure.filePath
-  );
+  const frameLines = renderCodeFrame(card.sourceLines, {
+    line: card.failure.line,
+    column: card.failure.column,
+    filePath: card.failure.filePath,
+  });
   for (const line of frameLines) {
     out.write(line);
   }
@@ -145,15 +158,13 @@ function renderRichCard(
 }
 
 export function renderRichBlocks(
-  byFile: ReadonlyMap<string, RuleFailure[]>,
-  sortedFilePaths: readonly string[],
-  total: number,
+  input: RichBlocksInput,
   ctx: DiagnosticRenderContext
 ): void {
   let globalIndex = 0;
 
-  for (const filePath of sortedFilePaths) {
-    const failures = byFile.get(filePath);
+  for (const filePath of input.sortedFilePaths) {
+    const failures = input.byFile.get(filePath);
     if (!failures) continue;
     const sorted = sortedByPosition(failures);
     const sourceLines = ctx.sourceReader.readLines(sorted[0]?.filePath ?? '');
@@ -163,7 +174,7 @@ export function renderRichBlocks(
         {
           failure: sorted[offset],
           index: globalIndex + offset + 1,
-          total,
+          total: input.total,
           relFilePath: filePath,
           sourceLines,
         },

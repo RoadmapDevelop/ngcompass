@@ -7,27 +7,19 @@ import {
   type SeverityCount,
 } from './view-model.js';
 
-export function buildSeverityChart(
-  severityCounts: SeverityCount,
-  total: number
-): string {
-  const R = 54;
-  const CX = 76;
-  const CY = 76;
-  const SW = 20;
-  const circumference = 2 * Math.PI * R;
+const DONUT_RADIUS = 54;
+const DONUT_CX = 76;
+const DONUT_CY = 76;
+const DONUT_STROKE_WIDTH = 20;
+const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
 
-  const activeSeverities = SEVERITY_ORDER.filter(
-    (s) => (severityCounts[s] ?? 0) > 0
-  );
-
-  if (total === 0 || activeSeverities.length === 0) {
-    return `
+function buildEmptySeverityChart(): string {
+  return `
 <div class="chart-wrap">
   <svg viewBox="0 0 152 152" class="donut-svg" aria-label="No issues">
-    <circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="hsl(var(--muted))" stroke-width="${SW}"/>
-    <text x="${CX}" y="${CY - 6}" class="donut-center-val" text-anchor="middle">0</text>
-    <text x="${CX}" y="${CY + 12}" class="donut-center-label" text-anchor="middle">issues</text>
+    <circle cx="${DONUT_CX}" cy="${DONUT_CY}" r="${DONUT_RADIUS}" fill="none" stroke="hsl(var(--muted))" stroke-width="${DONUT_STROKE_WIDTH}"/>
+    <text x="${DONUT_CX}" y="${DONUT_CY - 6}" class="donut-center-val" text-anchor="middle">0</text>
+    <text x="${DONUT_CX}" y="${DONUT_CY + 12}" class="donut-center-label" text-anchor="middle">issues</text>
   </svg>
   <div class="chart-legend">
     <div class="chart-legend-item">
@@ -37,23 +29,36 @@ export function buildSeverityChart(
     </div>
   </div>
 </div>`;
-  }
+}
 
+function buildDonutSegments(
+  activeSeverities: readonly string[],
+  severityCounts: SeverityCount,
+  total: number
+): string {
   let accumulated = 0;
-  const segments = activeSeverities.map((severity) => {
-    const count = severityCounts[severity] ?? 0;
-    const segLen = (count / total) * circumference;
-    const dashOffset = circumference - accumulated;
-    const el = `<circle cx="${CX}" cy="${CY}" r="${R}" fill="none"
-      class="${severityColorClass(severity)}" stroke="currentColor" stroke-width="${SW}"
-      stroke-dasharray="${segLen.toFixed(3)} ${(circumference - segLen).toFixed(3)}"
+  return activeSeverities
+    .map((severity) => {
+      const count = severityCounts[severity] ?? 0;
+      const segLen = (count / total) * DONUT_CIRCUMFERENCE;
+      const dashOffset = DONUT_CIRCUMFERENCE - accumulated;
+      const el = `<circle cx="${DONUT_CX}" cy="${DONUT_CY}" r="${DONUT_RADIUS}" fill="none"
+      class="${severityColorClass(severity)}" stroke="currentColor" stroke-width="${DONUT_STROKE_WIDTH}"
+      stroke-dasharray="${segLen.toFixed(3)} ${(DONUT_CIRCUMFERENCE - segLen).toFixed(3)}"
       stroke-dashoffset="${dashOffset.toFixed(3)}"
-      transform="rotate(-90 ${CX} ${CY})"/>`;
-    accumulated += segLen;
-    return el;
-  });
+      transform="rotate(-90 ${DONUT_CX} ${DONUT_CY})"/>`;
+      accumulated += segLen;
+      return el;
+    })
+    .join('\n    ');
+}
 
-  const legend = activeSeverities
+function buildSeverityLegend(
+  activeSeverities: readonly string[],
+  severityCounts: SeverityCount,
+  total: number
+): string {
+  return activeSeverities
     .map((severity) => {
       const count = severityCounts[severity] ?? 0;
       const pct = Math.round((count / total) * 100);
@@ -64,14 +69,30 @@ export function buildSeverityChart(
 </div>`;
     })
     .join('');
+}
+
+export function buildSeverityChart(
+  severityCounts: SeverityCount,
+  total: number
+): string {
+  const activeSeverities = SEVERITY_ORDER.filter(
+    (s) => (severityCounts[s] ?? 0) > 0
+  );
+
+  if (total === 0 || activeSeverities.length === 0) {
+    return buildEmptySeverityChart();
+  }
+
+  const segments = buildDonutSegments(activeSeverities, severityCounts, total);
+  const legend = buildSeverityLegend(activeSeverities, severityCounts, total);
 
   return `
 <div class="chart-wrap">
   <svg viewBox="0 0 152 152" class="donut-svg" role="img" aria-label="Severity distribution donut chart">
-    <circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="hsl(var(--muted))" stroke-width="${SW}"/>
-    ${segments.join('\n    ')}
-    <text x="${CX}" y="${CY - 7}" class="donut-center-val" text-anchor="middle">${total.toLocaleString()}</text>
-    <text x="${CX}" y="${CY + 12}" class="donut-center-label" text-anchor="middle">issues</text>
+    <circle cx="${DONUT_CX}" cy="${DONUT_CY}" r="${DONUT_RADIUS}" fill="none" stroke="hsl(var(--muted))" stroke-width="${DONUT_STROKE_WIDTH}"/>
+    ${segments}
+    <text x="${DONUT_CX}" y="${DONUT_CY - 7}" class="donut-center-val" text-anchor="middle">${total.toLocaleString()}</text>
+    <text x="${DONUT_CX}" y="${DONUT_CY + 12}" class="donut-center-label" text-anchor="middle">issues</text>
   </svg>
   <div class="chart-legend">
     ${legend}

@@ -23,6 +23,18 @@ const WINDOWS_BROWSER_SPAWN_OPTIONS = {
   windowsHide: true,
 } as const;
 
+function findBrowserInRoots(
+  relative: string,
+  roots: ReadonlyArray<string>,
+  fileExists: (filePath: string) => boolean
+): string | null {
+  for (const root of roots) {
+    const candidate = path.join(root, relative);
+    if (fileExists(candidate)) return candidate;
+  }
+  return null;
+}
+
 function findWindowsBrowser(
   fileExists?: (filePath: string) => boolean
 ): string | null {
@@ -31,13 +43,11 @@ function findWindowsBrowser(
     process.env.LOCALAPPDATA,
     process.env.PROGRAMFILES,
     process.env['PROGRAMFILES(X86)'],
-  ];
+  ].filter((root): root is string => Boolean(root));
+
   for (const relative of WINDOWS_BROWSER_RELATIVE_PATHS) {
-    for (const root of roots) {
-      if (!root) continue;
-      const candidate = path.join(root, relative);
-      if (fileExists(candidate)) return candidate;
-    }
+    const match = findBrowserInRoots(relative, roots, fileExists);
+    if (match) return match;
   }
   return null;
 }

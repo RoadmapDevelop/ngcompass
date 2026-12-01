@@ -24,14 +24,40 @@ export class TextCacheReporter implements CacheReporter {
       type === 'all'
         ? (['ast', 'config', 'results'] as const)
         : ([type] as const);
-
     const headerLabel =
       type === 'all' ? 'All caches cleared' : `${type} cache cleared`;
 
     this.out.write('');
     this.out.write(`  ${pc.green('◆')}  ${pc.bold(pc.green(headerLabel))}`);
     this.out.write('');
+    this.renderClearedItems(cleared);
+    this.out.write('');
+    this.renderClearFooter(type);
+    this.out.write('');
+  }
 
+  renderCacheInfo(info: CacheInfo): void {
+    const divider = buildInfoDivider();
+
+    this.out.write('');
+    this.out.write(
+      `  ${pc.bold('Cache')}  ${pc.dim('·')}  ${pc.cyan(`v${info.version}`)}  ${pc.dim('·')}  ${pc.dim(info.location)}`
+    );
+    this.out.write('');
+    this.renderInfoTableHeader(divider);
+    this.renderInfoRows(info);
+    this.out.write(divider);
+    this.renderInfoTotal(info);
+    this.out.write('');
+    this.out.write(
+      `  ${pc.dim('›')}  ${pc.dim('Run')} ${pc.dim(pc.bold('ngcompass cache clear'))} ${pc.dim('to wipe all cached data.')}`
+    );
+    this.out.write('');
+  }
+
+  private renderClearedItems(
+    cleared: ReadonlyArray<'ast' | 'config' | 'results'>
+  ): void {
     const maxLen = Math.max(...cleared.map((t) => CACHE_META[t].label.length));
     for (const t of cleared) {
       const { label, desc } = CACHE_META[t];
@@ -39,8 +65,9 @@ export class TextCacheReporter implements CacheReporter {
         `     ${pc.dim('○')}  ${pc.cyan(label.padEnd(maxLen))}  ${pc.dim('—')}  ${pc.dim(desc)}`
       );
     }
-    this.out.write('');
+  }
 
+  private renderClearFooter(type: 'ast' | 'config' | 'results' | 'all'): void {
     if (type === 'all') {
       this.out.write(
         `  ${pc.dim('›')}  ${pc.dim('The next analysis will cold-start and rebuild all cache data.')}`
@@ -59,23 +86,9 @@ export class TextCacheReporter implements CacheReporter {
     this.out.write(
       `  ${pc.dim('›')}  ${pc.dim('Tip: use')} ${pc.dim(pc.bold('--force'))} ${pc.dim('on a single run to bypass cache without wiping it.')}`
     );
-    this.out.write('');
   }
 
-  renderCacheInfo(info: CacheInfo): void {
-    this.out.write('');
-    this.out.write(
-      `  ${pc.bold('Cache')}  ${pc.dim('·')}  ${pc.cyan(`v${info.version}`)}  ${pc.dim('·')}  ${pc.dim(info.location)}`
-    );
-    this.out.write('');
-
-    const divider = pc.dim(
-      '  ' +
-        '─'.repeat(
-          INFO_COLUMNS.type + INFO_COLUMNS.entries + INFO_COLUMNS.size - 2
-        )
-    );
-
+  private renderInfoTableHeader(divider: string): void {
     this.out.write(
       '  ' +
         pc.dim('Type'.padEnd(INFO_COLUMNS.type)) +
@@ -83,7 +96,9 @@ export class TextCacheReporter implements CacheReporter {
         pc.dim('Size')
     );
     this.out.write(divider);
+  }
 
+  private renderInfoRows(info: CacheInfo): void {
     this.printInfoRow(
       'AST  (L1 in-memory)',
       `${info.ast.l1.entries} / ${info.ast.l1.maxEntries}`,
@@ -100,9 +115,9 @@ export class TextCacheReporter implements CacheReporter {
       String(info.results.entries),
       info.results.size
     );
+  }
 
-    this.out.write(divider);
-
+  private renderInfoTotal(info: CacheInfo): void {
     const totalEntries =
       info.ast.l1.entries +
       info.ast.l2.entries +
@@ -114,12 +129,6 @@ export class TextCacheReporter implements CacheReporter {
         pc.bold(String(totalEntries).padEnd(INFO_COLUMNS.entries)) +
         pc.bold(formatSize(info.totalSize))
     );
-
-    this.out.write('');
-    this.out.write(
-      `  ${pc.dim('›')}  ${pc.dim('Run')} ${pc.dim(pc.bold('ngcompass cache clear'))} ${pc.dim('to wipe all cached data.')}`
-    );
-    this.out.write('');
   }
 
   private printInfoRow(type: string, entries: string, sizeBytes: number): void {
@@ -132,6 +141,15 @@ export class TextCacheReporter implements CacheReporter {
         colorFn(formatSize(sizeBytes))
     );
   }
+}
+
+function buildInfoDivider(): string {
+  return pc.dim(
+    '  ' +
+      '─'.repeat(
+        INFO_COLUMNS.type + INFO_COLUMNS.entries + INFO_COLUMNS.size - 2
+      )
+  );
 }
 
 function rebuildHint(type: 'ast' | 'config' | 'results'): string {

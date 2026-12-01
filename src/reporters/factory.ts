@@ -8,10 +8,7 @@ import { TextConfigReporter } from './reporters/config.js';
 import { ConsoleReporter } from './console/index.js';
 import { HtmlReporter } from './html/index.js';
 import { JsonReporter } from './reporters/json-reporter.js';
-import {
-  RulesReporter,
-  
-} from './reporters/rules-reporter.js';
+import { RulesReporter } from './reporters/rules-reporter.js';
 import type {
   RulesReporterOptions,
   BaselineReporter,
@@ -62,49 +59,12 @@ class CompoundReporter implements Reporter {
     this.progress.summary(stats);
     this.inner.summary(stats);
 
-    if (this.pendingResults) {
-      const scannedFiles = stats.discoveredFiles ?? stats.scannedFiles ?? 0;
-      if (scannedFiles > 0) {
-        const filesWithViolations = new Set(
-          this.pendingResults.flatMap((r) => r.failures.map((f) => f.filePath))
-        ).size;
-        const cleanFiles = scannedFiles - filesWithViolations;
-        const violationPart =
-          filesWithViolations > 0
-            ? `  ${pc.red('✗')} ${pc.red(`${filesWithViolations.toLocaleString()} files with violations`)}`
-            : '';
-        process.stderr.write(
-          `${pc.green('❯')} ${pc.bold(cleanFiles.toLocaleString() + ' files')}  ${pc.dim('no issues')}${violationPart}\n`
-        );
-      }
+    if (!this.pendingResults) return;
 
-      const { totalErrors, totalWarnings } = stats;
-      const total = totalErrors + totalWarnings;
-
-      if (total > 0) {
-        const { status, label } = getAnalysisStatus(stats);
-        const failed = status === 'failed';
-        const errorText = pc.red(
-          `${totalErrors} error${totalErrors !== 1 ? 's' : ''}`
-        );
-        const warningText = pc.yellow(
-          `${totalWarnings} warning${totalWarnings !== 1 ? 's' : ''}`
-        );
-        const icon = failed ? pc.red('×') : pc.yellow('!');
-        const statusLabel = failed
-          ? pc.bold(pc.red(label))
-          : pc.bold(pc.yellow(label));
-        process.stderr.write(
-          `${icon} ${total} violation${total !== 1 ? 's' : ''} (${errorText}, ${warningText})  ${statusLabel}\n`
-        );
-      } else {
-        process.stderr.write(
-          `${pc.green('❯')} ${pc.green('No violations found')}\n`
-        );
-      }
-
-      this.pendingResults = undefined;
-    }
+    const fileCountsLine = formatFileCountsLine(stats, this.pendingResults);
+    if (fileCountsLine) process.stderr.write(fileCountsLine);
+    process.stderr.write(formatViolationSummaryLine(stats));
+    this.pendingResults = undefined;
   }
 
   step(message: string): void {
@@ -121,6 +81,46 @@ class CompoundReporter implements Reporter {
   }
 }
 
+function formatFileCountsLine(
+  stats: ResultSummary,
+  results: ReadonlyArray<RuleResult>
+): string | undefined {
+  const scannedFiles = stats.discoveredFiles ?? stats.scannedFiles ?? 0;
+  if (scannedFiles <= 0) return undefined;
+
+  const filesWithViolations = new Set(
+    results.flatMap((r) => r.failures.map((f) => f.filePath))
+  ).size;
+  const cleanFiles = scannedFiles - filesWithViolations;
+  const violationPart =
+    filesWithViolations > 0
+      ? `  ${pc.red('✗')} ${pc.red(`${filesWithViolations.toLocaleString()} files with violations`)}`
+      : '';
+  return `${pc.green('❯')} ${pc.bold(cleanFiles.toLocaleString() + ' files')}  ${pc.dim('no issues')}${violationPart}\n`;
+}
+
+function formatViolationSummaryLine(stats: ResultSummary): string {
+  const { totalErrors, totalWarnings } = stats;
+  const total = totalErrors + totalWarnings;
+  if (total <= 0) {
+    return `${pc.green('❯')} ${pc.green('No violations found')}\n`;
+  }
+
+  const { status, label } = getAnalysisStatus(stats);
+  const failed = status === 'failed';
+  const errorText = pc.red(
+    `${totalErrors} error${totalErrors !== 1 ? 's' : ''}`
+  );
+  const warningText = pc.yellow(
+    `${totalWarnings} warning${totalWarnings !== 1 ? 's' : ''}`
+  );
+  const icon = failed ? pc.red('×') : pc.yellow('!');
+  const statusLabel = failed
+    ? pc.bold(pc.red(label))
+    : pc.bold(pc.yellow(label));
+  return `${icon} ${total} violation${total !== 1 ? 's' : ''} (${errorText}, ${warningText})  ${statusLabel}\n`;
+}
+
 export function getReporter(
   format: ReporterFormat = 'console',
   options?: ConsoleReporterOptions
@@ -135,7 +135,8 @@ export function getReporter(
     case 'html':
     case 'ui':
       return new CompoundReporter(
-        new HtmlReporter(options?.outputPath, undefined, true, {
+        new HtmlReporter(options?.outputPath, undefined, {
+          autoOpen: true,
           sourceReader: options?.sourceReader,
           fileSystem: options?.fileSystem,
         }),

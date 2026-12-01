@@ -173,22 +173,42 @@ function toParseErrorNotification(error: ParseError): SarifNotification {
   };
 }
 
+function buildInvocations(
+  parseErrors: ReadonlyArray<ParseError>
+): readonly SarifInvocation[] | undefined {
+  if (parseErrors.length === 0) return undefined;
+  return [
+    {
+      executionSuccessful: true,
+      toolExecutionNotifications: parseErrors.map(toParseErrorNotification),
+    },
+  ];
+}
+
+function buildNgCompassProperties(
+  results: ReadonlyArray<RuleResult>,
+  summary: ResultSummary
+): NonNullable<SarifRun['properties']>['ngcompass'] {
+  const status = getAnalysisStatus(summary);
+  return {
+    status: status.status,
+    statusLabel: status.label,
+    totalViolations: countViolations(results),
+    totalErrors: summary.totalErrors,
+    totalWarnings: summary.totalWarnings,
+    failOnSeverity: summary.failOnSeverity,
+    maxWarnings: summary.maxWarnings,
+    skippedFiles: summary.skippedFiles ?? 0,
+    skippedFilePaths: summary.skippedFilePaths ?? [],
+  };
+}
+
 function buildSarifReport(
   results: ReadonlyArray<RuleResult>,
   parseErrors: ReadonlyArray<ParseError>,
   summary: ResultSummary
 ): SarifReport {
-  const notifications = parseErrors.map(toParseErrorNotification);
-  const invocation =
-    notifications.length > 0
-      ? [
-          {
-            executionSuccessful: true,
-            toolExecutionNotifications: notifications,
-          },
-        ]
-      : undefined;
-  const status = getAnalysisStatus(summary);
+  const invocations = buildInvocations(parseErrors);
 
   return {
     version: SARIF_VERSION,
@@ -204,19 +224,9 @@ function buildSarifReport(
         },
         results: collectResults(results),
         properties: {
-          ngcompass: {
-            status: status.status,
-            statusLabel: status.label,
-            totalViolations: countViolations(results),
-            totalErrors: summary.totalErrors,
-            totalWarnings: summary.totalWarnings,
-            failOnSeverity: summary.failOnSeverity,
-            maxWarnings: summary.maxWarnings,
-            skippedFiles: summary.skippedFiles ?? 0,
-            skippedFilePaths: summary.skippedFilePaths ?? [],
-          },
+          ngcompass: buildNgCompassProperties(results, summary),
         },
-        ...(invocation ? { invocations: invocation } : {}),
+        ...(invocations ? { invocations } : {}),
       },
     ],
   };

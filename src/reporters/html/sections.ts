@@ -55,39 +55,49 @@ function buildRecommendation(failure: RuleFailure): string {
 </div>`;
 }
 
+function formatIssueLocation(failure: RuleFailure): string {
+  if (typeof failure.line !== 'number') return 'β€”';
+  const colSuffix = typeof failure.column === 'number' ? `:${failure.column}` : '';
+  return `L${failure.line}${colSuffix}`;
+}
+
+function buildIssueSearchText(failure: RuleFailure, category: string): string {
+  return [
+    failure.ruleName,
+    failure.message,
+    failure.fix ?? '',
+    failure.filePath,
+    failure.severity,
+    category,
+  ]
+    .join(' ')
+    .toLowerCase();
+}
+
+function buildSourceBlock(
+  failure: RuleFailure,
+  sourceReader: SourceReader
+): string {
+  const sourceContext = buildSourceContext(failure, sourceReader);
+  const recommendation = buildRecommendation(failure);
+  if (!sourceContext && !recommendation) return '';
+  return `<div class="source-block">${sourceContext}${recommendation}</div>`;
+}
+
 export function buildIssueRow(
   failure: RuleFailure,
   sourceReader: SourceReader
 ): string {
-  const severityClass = isErrorSeverity(failure.severity)
-    ? 'is-error'
-    : 'is-warning';
-  const icon = isErrorSeverity(failure.severity) ? iconAlert() : iconWarning();
+  const isError = isErrorSeverity(failure.severity);
+  const severityClass = isError ? 'is-error' : 'is-warning';
+  const icon = isError ? iconAlert() : iconWarning();
   const category = categoryForRule(failure.ruleName);
-  const location =
-    typeof failure.line === 'number'
-      ? `L${failure.line}${typeof failure.column === 'number' ? `:${failure.column}` : ''}`
-      : 'β€”';
-  const sourceContext = buildSourceContext(failure, sourceReader);
-  const recommendation = buildRecommendation(failure);
-  const sourceBlock =
-    sourceContext || recommendation
-      ? `<div class="source-block">${sourceContext}${recommendation}</div>`
-      : '';
+  const location = formatIssueLocation(failure);
+  const searchText = buildIssueSearchText(failure, category);
+  const sourceBlock = buildSourceBlock(failure, sourceReader);
 
   return `
-<div class="issue ${severityClass}" data-severity="${escapeHtml(failure.severity)}" data-category="${escapeHtml(category)}" data-rule="${escapeHtml(failure.ruleName)}" data-search="${escapeHtml(
-    [
-      failure.ruleName,
-      failure.message,
-      failure.fix ?? '',
-      failure.filePath,
-      failure.severity,
-      category,
-    ]
-      .join(' ')
-      .toLowerCase()
-  )}">
+<div class="issue ${severityClass}" data-severity="${escapeHtml(failure.severity)}" data-category="${escapeHtml(category)}" data-rule="${escapeHtml(failure.ruleName)}" data-search="${escapeHtml(searchText)}">
   <div class="issue-left">${icon}</div>
   <div class="issue-body">
     <div class="issue-message">${escapeHtml(failure.message)}</div>

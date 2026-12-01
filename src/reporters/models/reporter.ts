@@ -26,6 +26,8 @@ export interface ConsoleReporterOptions {
   readonly sourceReader?: SourceReader;
 
   readonly fileSystem?: FileSystemPort;
+
+  readonly cwd?: string;
 }
 
 export interface AnalysisReporter {

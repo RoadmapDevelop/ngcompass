@@ -5,7 +5,7 @@
 | **Epic** | [Epic 6 — Reporters & CLI](./EPIC.md) |
 | **Size** | `M` |
 | **Priority** | P1 |
-| **Status** | Open |
+| **Status** | Done |
 | **Dependencies** | `FNA-12`, `FNA-14` |
 
 ## Context & Goal

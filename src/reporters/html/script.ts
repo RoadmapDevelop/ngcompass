@@ -1,7 +1,5 @@
-export function buildScript(): string {
-    return `
-(() => {
-  const root = document.documentElement;
+function buildDomBindingsScript(): string {
+  return `  const root = document.documentElement;
   const themeToggle = document.getElementById('themeToggle');
   const searchInput = document.getElementById('searchInput');
   const categorySelect = document.getElementById('categoryFilter');
@@ -12,9 +10,11 @@ export function buildScript(): string {
   const fileCards = Array.from(document.querySelectorAll('[data-file-card]'));
   const noResults = document.getElementById('noResults');
 
-  let severityFilter = 'all';
+  let severityFilter = 'all';`;
+}
 
-  function applyTheme(theme) {
+function buildThemeToggleScript(): string {
+  return `  function applyTheme(theme) {
     const nextTheme = theme === 'dark' ? 'dark' : 'light';
     root.dataset.theme = nextTheme;
     if (themeToggle) {
@@ -37,9 +37,11 @@ export function buildScript(): string {
     themeToggle.addEventListener('click', () => {
       applyTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
     });
-  }
+  }`;
+}
 
-  function setOpen(card, open) {
+function buildAccordionScript(): string {
+  return `  function setOpen(card, open) {
     card.classList.toggle('is-open', open);
   }
 
@@ -61,9 +63,11 @@ export function buildScript(): string {
     collapseAll.addEventListener('click', () => {
       for (const card of fileCards) setOpen(card, false);
     });
-  }
+  }`;
+}
 
-  function applyFilters() {
+function buildFilterFunctionScript(): string {
+  return `  function applyFilters() {
     const query = (searchInput && 'value' in searchInput ? searchInput.value : '').trim().toLowerCase();
     const categoryFilter = categorySelect && 'value' in categorySelect ? categorySelect.value : 'all';
     const ruleFilter = ruleSelect && 'value' in ruleSelect ? ruleSelect.value : 'all';
@@ -93,9 +97,11 @@ export function buildScript(): string {
     if (noResults) {
       noResults.classList.toggle('hidden', visibleCount !== 0);
     }
-  }
+  }`;
+}
 
-  for (const button of filterButtons) {
+function buildFilterListenersScript(): string {
+  return `  for (const button of filterButtons) {
     button.addEventListener('click', () => {
       const next = button.getAttribute('data-filter') || 'all';
       severityFilter = severityFilter === next ? 'all' : next;
@@ -116,6 +122,22 @@ export function buildScript(): string {
     ruleSelect.addEventListener('change', applyFilters);
   }
 
-  applyFilters();
-})();`;
+  applyFilters();`;
+}
+
+export function buildScript(): string {
+  return [
+    '',
+    '(() => {',
+    buildDomBindingsScript(),
+    '',
+    buildThemeToggleScript(),
+    '',
+    buildAccordionScript(),
+    '',
+    buildFilterFunctionScript(),
+    '',
+    buildFilterListenersScript(),
+    '})();',
+  ].join('\n');
 }

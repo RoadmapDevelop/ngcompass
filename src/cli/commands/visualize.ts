@@ -5,7 +5,11 @@ import { Command } from 'commander';
 import pc from 'picocolors';
 import type { FileUnitGraph, UnitLane } from '../../core/index.js';
 import { computeFileUnit, exitWithError } from '../../application/index.js';
-import { getReporter, renderUnitDiagram, type Reporter } from '../../reporters/index.js';
+import {
+  getReporter,
+  renderUnitDiagram,
+  type Reporter,
+} from '../../reporters/index.js';
 
 const DEFAULT_BASE_NAME = 'ngcompass-visualize';
 const CONSOLE_BOX_LIMIT = 12;
@@ -23,6 +27,27 @@ interface VisualizeOptions {
   readonly stdout?: boolean;
 }
 
+interface VisualizeRunRequest {
+  readonly file: string;
+  readonly format: string;
+  readonly options: VisualizeOptions;
+  readonly reporter: Reporter;
+}
+
+interface VisualizeEmitInput {
+  readonly graph: FileUnitGraph;
+  readonly format: string;
+  readonly options: VisualizeOptions;
+  readonly reporter: Reporter;
+}
+
+interface VisualizeWriteInput {
+  readonly body: string;
+  readonly outputPath: string | undefined;
+  readonly extension: string;
+  readonly reporter: Reporter;
+}
+
 export function registerVisualizeCommand(program: Command): void {
   program
     .command('visualize')
@@ -31,49 +56,61 @@ export function registerVisualizeCommand(program: Command): void {
     )
     .argument('<file>', 'Source file to visualize')
     .option('--format <fmt>', 'Reporter format: html | json | console', 'html')
-    .option('--output <path>', `Output path (default: ${DEFAULT_BASE_NAME}.{html,json})`)
+    .option(
+      '--output <path>',
+      `Output path (default: ${DEFAULT_BASE_NAME}.{html,json})`
+    )
     .option('--stdout', 'Write JSON to stdout instead of a file')
-    .action(async (file: string, rawOptions: VisualizeOptions) => {
-      const format = rawOptions.stdout ? 'json' : (rawOptions.format ?? 'html');
-      const reporter = getReporter(rawOptions.stdout ? 'json' : 'console', {});
-      let exitCode = 0;
-
-      try {
-        if (!FORMATS.has(format)) {
-          reporter.error(new Error(`visualize: unknown format "${format}"`));
-          exitCode = 1;
-          return;
-        }
-
-        const result = await computeFileUnit(path.resolve(process.cwd(), file));
-        if (!result.ok) {
-          reporter.error(
-            new Error(`visualize: ${result.error.kind} for "${file}"`)
-          );
-          exitCode = 1;
-          return;
-        }
-
-        exitCode = await emit(result.data, format, rawOptions, reporter);
-      } catch (error: unknown) {
-        reporter.error(
-          error instanceof Error ? error : new Error(String(error))
-        );
-        exitCode = 1;
-      } finally {
-        if (exitCode !== 0) {
-          exitWithError(exitCode);
-        }
-      }
-    });
+    .action((file: string, rawOptions: VisualizeOptions) =>
+      executeVisualizeCommand(file, rawOptions)
+    );
 }
 
-async function emit(
-  graph: FileUnitGraph,
-  format: string,
-  options: VisualizeOptions,
-  reporter: Reporter
+async function executeVisualizeCommand(
+  file: string,
+  rawOptions: VisualizeOptions
+): Promise<void> {
+  const format = rawOptions.stdout ? 'json' : (rawOptions.format ?? 'html');
+  const reporter = getReporter(rawOptions.stdout ? 'json' : 'console', {});
+  let exitCode = 0;
+
+  try {
+    exitCode = await runVisualizePipeline({
+      file,
+      format,
+      options: rawOptions,
+      reporter,
+    });
+  } catch (error: unknown) {
+    reporter.error(error instanceof Error ? error : new Error(String(error)));
+    exitCode = 1;
+  } finally {
+    if (exitCode !== 0) {
+      exitWithError(exitCode);
+    }
+  }
+}
+
+async function runVisualizePipeline(
+  request: VisualizeRunRequest
 ): Promise<number> {
+  const { file, format, options, reporter } = request;
+  if (!FORMATS.has(format)) {
+    reporter.error(new Error(`visualize: unknown format "${format}"`));
+    return 1;
+  }
+
+  const result = await computeFileUnit(path.resolve(process.cwd(), file));
+  if (!result.ok) {
+    reporter.error(new Error(`visualize: ${result.error.kind} for "${file}"`));
+    return 1;
+  }
+
+  return emit({ graph: result.data, format, options, reporter });
+}
+
+async function emit(input: VisualizeEmitInput): Promise<number> {
+  const { graph, format, options, reporter } = input;
   const json = toUnitJson(graph);
 
   if (options.stdout) {
@@ -86,9 +123,12 @@ async function emit(
   if (format === 'console') return 0;
 
   const isHtml = format === 'html';
-  const body = isHtml ? renderUnitDiagram(graph) : json;
-  const extension = isHtml ? '.html' : '.json';
-  await writeOutput(body, options.output, extension, reporter);
+  await writeOutput({
+    body: isHtml ? renderUnitDiagram(graph) : json,
+    outputPath: options.output,
+    extension: isHtml ? '.html' : '.json',
+    reporter,
+  });
   return 0;
 }
 
@@ -110,12 +150,8 @@ function toUnitJson(graph: FileUnitGraph): string {
   return JSON.stringify(payload, null, 2) + '\n';
 }
 
-async function writeOutput(
-  body: string,
-  outputPath: string | undefined,
-  extension: string,
-  reporter: Reporter
-): Promise<void> {
+async function writeOutput(input: VisualizeWriteInput): Promise<void> {
+  const { body, outputPath, extension, reporter } = input;
   reporter.step('❯ Writing unit diagram...');
   const finalPath = path.resolve(
     process.cwd(),

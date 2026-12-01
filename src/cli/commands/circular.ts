@@ -32,6 +32,30 @@ interface CircularOptions {
   readonly depth?: string;
 }
 
+interface CircularRunState {
+  activeCache: CacheContext | undefined;
+}
+
+interface CircularPipelineInput {
+  readonly cache: CacheContext;
+  readonly rawOptions: CircularOptions;
+  readonly isJsonOutput: boolean;
+  readonly reporter: Reporter;
+  readonly state: CircularRunState;
+}
+
+interface CircularOutputPayload {
+  readonly importGraph: ImportGraph;
+  readonly neighborhood: ReadonlySet<string> | undefined;
+  readonly cycles: string[][];
+  readonly focusFile: string | undefined;
+  readonly depth: number;
+  readonly fileCount: number;
+  readonly isJsonOutput: boolean;
+  readonly outputPath: string | undefined;
+  readonly reporter: Reporter;
+}
+
 export function registerCircularCommand(
   program: Command,
   cache: CacheContext
@@ -51,111 +75,160 @@ export function registerCircularCommand(
       '--output <path>',
       'Write the report/export to a file instead of stdout'
     )
-    .action(async (rawOptions: CircularOptions) => {
-      const format = normalizeCircularFormat(rawOptions.format);
-      const isJsonOutput = format === 'json';
-      const reporter = getReporter(isJsonOutput ? 'json' : 'console', {});
-      let activeCache: CacheContext | undefined = cache;
-      let exitCode = 0;
+    .action((rawOptions: CircularOptions) =>
+      executeCircularCommand(cache, rawOptions)
+    );
+}
 
-      try {
-        const depth = parseCircularDepth(rawOptions.depth);
-        if (depth === undefined) {
-          reporter.error(new Error('--depth must be a non-negative integer'));
-          exitCode = 1;
-          return;
-        }
+async function executeCircularCommand(
+  cache: CacheContext,
+  rawOptions: CircularOptions
+): Promise<void> {
+  const format = normalizeCircularFormat(rawOptions.format);
+  const isJsonOutput = format === 'json';
+  const reporter = getReporter(isJsonOutput ? 'json' : 'console', {});
+  const state: CircularRunState = { activeCache: cache };
+  let exitCode = 0;
 
-        const stepOptions = {
-          profile: rawOptions.profile,
-          force: rawOptions.force,
-        };
-
-        const configResult = await loadConfigurationStep({
-          options: stepOptions,
-          cache,
-          reporter,
-        });
-        if (!configResult) {
-          exitCode = 1;
-          return;
-        }
-
-        const { config } = configResult;
-        activeCache = createRuntimeCache(config, process.cwd());
-
-        const files = await discoverFilesStep({
-          config,
-          options: stepOptions,
-          cache: activeCache,
-          reporter,
-        });
-        if (!files) {
-          exitCode = 1;
-          return;
-        }
-
-        const importGraph = await buildGraph(
-          files,
-          config.parserOptions,
-          reporter
-        );
-
-        const focusFile = resolveCircularFocus(
-          importGraph,
-          rawOptions.focus,
-          reporter
-        );
-        if (rawOptions.focus && !focusFile) {
-          exitCode = 1;
-          return;
-        }
-
-        const neighborhood = focusFile
-          ? collectNeighborhood(importGraph, focusFile, depth)
-          : undefined;
-
-        const allCycles = await detectCycles(importGraph);
-        const cycles = neighborhood
-          ? filterCyclesByNeighborhood(allCycles, neighborhood)
-          : allCycles;
-
-        if (isJsonOutput) {
-          await emitCircularJsonExport(
-            {
-              graph: neighborhood
-                ? scopeGraphToNodes(importGraph, neighborhood)
-                : importGraph,
-              cycles,
-              rootDir: process.cwd(),
-              focus: focusFile ? toRelativeCircularPath(focusFile) : undefined,
-              depth,
-              fileCount: files.length,
-              generatedAt: new Date(),
-            },
-            rawOptions.output
-          );
-        } else {
-          emitCircularConsoleReport(cycles, focusFile, reporter);
-        }
-
-        if (cycles.length > 0) {
-          exitCode = 1;
-        }
-      } catch (error: unknown) {
-        reporter.error(
-          error instanceof Error ? error : new Error(String(error))
-        );
-        exitCode = 1;
-      } finally {
-        if (activeCache && activeCache !== cache) {
-          await activeCache.flush();
-        }
-        if (exitCode !== 0) {
-          exitWithError(exitCode);
-        }
-      }
+  try {
+    exitCode = await runCircularPipeline({
+      cache,
+      rawOptions,
+      isJsonOutput,
+      reporter,
+      state,
     });
+  } catch (error: unknown) {
+    reporter.error(error instanceof Error ? error : new Error(String(error)));
+    exitCode = 1;
+  } finally {
+    await finalizeCircularRun(state.activeCache, cache, exitCode);
+  }
+}
+
+async function loadCircularInputs(
+  input: CircularPipelineInput
+): Promise<
+  | { readonly files: readonly string[]; readonly parserOptions: ParserOptions | undefined }
+  | undefined
+> {
+  const stepOptions = {
+    profile: input.rawOptions.profile,
+    force: input.rawOptions.force,
+  };
+  const configResult = await loadConfigurationStep({
+    options: stepOptions,
+    cache: input.cache,
+    reporter: input.reporter,
+  });
+  if (!configResult) return undefined;
+
+  const { config } = configResult;
+  const activeCache = createRuntimeCache(config, process.cwd());
+  input.state.activeCache = activeCache;
+
+  const files = await discoverFilesStep({
+    config,
+    options: stepOptions,
+    cache: activeCache,
+    reporter: input.reporter,
+  });
+  return files ? { files, parserOptions: config.parserOptions } : undefined;
+}
+
+async function emitCircularOutput(
+  payload: CircularOutputPayload
+): Promise<void> {
+  if (!payload.isJsonOutput) {
+    emitCircularConsoleReport(
+      payload.cycles,
+      payload.focusFile,
+      payload.reporter
+    );
+    return;
+  }
+
+  const graph = payload.neighborhood
+    ? scopeGraphToNodes(payload.importGraph, payload.neighborhood)
+    : payload.importGraph;
+
+  await emitCircularJsonExport(
+    {
+      graph,
+      cycles: payload.cycles,
+      rootDir: process.cwd(),
+      focus: payload.focusFile
+        ? toRelativeCircularPath(payload.focusFile)
+        : undefined,
+      depth: payload.depth,
+      fileCount: payload.fileCount,
+      generatedAt: new Date(),
+    },
+    payload.outputPath
+  );
+}
+
+async function computeScopedCycles(
+  importGraph: ImportGraph,
+  focusFile: string | undefined,
+  depth: number
+): Promise<{
+  readonly neighborhood: ReadonlySet<string> | undefined;
+  readonly cycles: string[][];
+}> {
+  const neighborhood = focusFile
+    ? collectNeighborhood(importGraph, focusFile, depth)
+    : undefined;
+  const allCycles = await detectCycles(importGraph);
+  const cycles = neighborhood
+    ? filterCyclesByNeighborhood(allCycles, neighborhood)
+    : allCycles;
+  return { neighborhood, cycles };
+}
+
+async function runCircularPipeline(
+  input: CircularPipelineInput
+): Promise<number> {
+  const depth = parseCircularDepth(input.rawOptions.depth);
+  if (depth === undefined) {
+    input.reporter.error(new Error('--depth must be a non-negative integer'));
+    return 1;
+  }
+
+  const loaded = await loadCircularInputs(input);
+  if (!loaded) return 1;
+
+  const importGraph = await buildGraph(loaded.files, loaded.parserOptions, input.reporter);
+  const focusFile = resolveCircularFocus(importGraph, input.rawOptions.focus, input.reporter);
+  if (input.rawOptions.focus && !focusFile) return 1;
+
+  const { neighborhood, cycles } = await computeScopedCycles(importGraph, focusFile, depth);
+  await emitCircularOutput({
+    importGraph,
+    neighborhood,
+    cycles,
+    focusFile,
+    depth,
+    fileCount: loaded.files.length,
+    isJsonOutput: input.isJsonOutput,
+    outputPath: input.rawOptions.output,
+    reporter: input.reporter,
+  });
+
+  return cycles.length > 0 ? 1 : 0;
+}
+
+async function finalizeCircularRun(
+  activeCache: CacheContext | undefined,
+  baseCache: CacheContext,
+  exitCode: number
+): Promise<void> {
+  if (activeCache && activeCache !== baseCache) {
+    await activeCache.flush();
+  }
+  if (exitCode !== 0) {
+    exitWithError(exitCode);
+  }
 }
 
 async function buildGraph(

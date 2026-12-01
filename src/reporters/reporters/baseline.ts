@@ -41,13 +41,12 @@ export class TextBaselineReporter implements BaselineReporter {
   }
 
   private renderRuleBlock(rule: BaselineRuleSummary, width: number): void {
+    const total = String(rule.total);
     this.out.write('');
     this.out.write(
       alignEnds(
-        pc.bold(rule.ruleName),
-        rule.ruleName,
-        pc.cyan(pc.bold(String(rule.total))),
-        String(rule.total),
+        { styled: pc.bold(rule.ruleName), plain: rule.ruleName },
+        { styled: pc.cyan(pc.bold(total)), plain: total },
         width
       )
     );
@@ -56,7 +55,13 @@ export class TextBaselineReporter implements BaselineReporter {
     const share = formatShare(rule.share).padStart(SHARE_WIDTH);
 
     this.out.write('');
-    this.out.write(alignEnds(pc.cyan(bar), bar, pc.dim(share), share, width));
+    this.out.write(
+      alignEnds(
+        { styled: pc.cyan(bar), plain: bar },
+        { styled: pc.dim(share), plain: share },
+        width
+      )
+    );
     this.out.write('');
 
     this.renderFiles(rule, width);
@@ -75,7 +80,11 @@ export class TextBaselineReporter implements BaselineReporter {
 
       const count = String(file.count);
       this.out.write(
-        alignEnds(pc.dim(shortened), shortened, pc.cyan(count), count, width)
+        alignEnds(
+          { styled: pc.dim(shortened), plain: shortened },
+          { styled: pc.cyan(count), plain: count },
+          width
+        )
       );
     }
 
@@ -89,15 +98,18 @@ export class TextBaselineReporter implements BaselineReporter {
   }
 }
 
+interface AlignedColumn {
+  readonly styled: string;
+  readonly plain: string;
+}
+
 function alignEnds(
-  left: string,
-  leftPlain: string,
-  right: string,
-  rightPlain: string,
+  left: AlignedColumn,
+  right: AlignedColumn,
   width: number
 ): string {
-  const gap = Math.max(1, width - leftPlain.length - rightPlain.length);
-  return `${left}${' '.repeat(gap)}${right}`;
+  const gap = Math.max(1, width - left.plain.length - right.plain.length);
+  return `${left.styled}${' '.repeat(gap)}${right.styled}`;
 }
 
 function widestCount(rule: BaselineRuleSummary): number {
