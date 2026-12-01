@@ -1,8 +1,8 @@
 /**
- * @fileoverview Automated Function Anatomy CI gates for FNA-02:
- *  - Blocks new functions exceeding length/params/nesting/complexity/return-type thresholds
- *  - Prevents legacy debt entries from regressing beyond their recorded baseline ceilings
- *  - Enforces a strictly shrinking legacy manifest (fails on stale entries)
+ * @fileoverview Strict Function Anatomy CI gates (FNA-22 Zero-Debt Lock-In):
+ *  - Blocks any production function exceeding length/params/nesting/complexity/return-type thresholds
+ *  - Prohibits re-introducing legacy debt entries in function-anatomy-exceptions.json
+ *  - Enforces non-empty rationales and non-stale ceilings on any permanent exceptions
  *  - Verifies AST scanner semantics (else-if chains, nested scope resets, exported return types)
  */
 import { readFileSync } from 'node:fs';
@@ -20,17 +20,6 @@ import {
 const ARCH_DIR = path.dirname(fileURLToPath(import.meta.url));
 const MANIFEST_PATH = path.join(ARCH_DIR, 'function-anatomy-exceptions.json');
 
-interface LegacyDebtEntry {
-  readonly file: string;
-  readonly id: string;
-  readonly maxLength: number;
-  readonly maxParams: number;
-  readonly maxNesting: number;
-  readonly maxComplexity: number;
-  readonly allowMissingExportedReturnType: boolean;
-  readonly targetTicket: string;
-}
-
 interface PermanentExceptionEntry {
   readonly file: string;
   readonly id: string;
@@ -43,7 +32,7 @@ interface PermanentExceptionEntry {
 
 interface FunctionAnatomyManifest {
   readonly permanentExceptions: readonly PermanentExceptionEntry[];
-  readonly legacyDebt: readonly LegacyDebtEntry[];
+  readonly legacyDebt?: readonly unknown[];
 }
 
 function loadManifest(): FunctionAnatomyManifest {
@@ -67,42 +56,21 @@ function formatMetrics(metrics: FunctionMetrics): string {
   return parts.join(', ');
 }
 
-function checkLegacyCeiling(
-  metrics: FunctionMetrics,
-  ceiling: LegacyDebtEntry
-): string | undefined {
-  const exceeded: string[] = [];
-  if (metrics.length > ceiling.maxLength) {
-    exceeded.push(`len ${metrics.length} > ${ceiling.maxLength}`);
-  }
-  if (metrics.params > ceiling.maxParams) {
-    exceeded.push(`params ${metrics.params} > ${ceiling.maxParams}`);
-  }
-  if (metrics.nesting > ceiling.maxNesting) {
-    exceeded.push(`nest ${metrics.nesting} > ${ceiling.maxNesting}`);
-  }
-  if (metrics.complexity > ceiling.maxComplexity) {
-    exceeded.push(`cc ${metrics.complexity} > ${ceiling.maxComplexity}`);
-  }
-  if (
-    metrics.missingExportedReturnType &&
-    !ceiling.allowMissingExportedReturnType
-  ) {
-    exceeded.push('missing exported return type');
-  }
-  if (exceeded.length === 0) return undefined;
-  return `${metrics.file}:${metrics.line} (${metrics.id}) regressed beyond legacy ceiling [${exceeded.join('; ')}] (${ceiling.targetTicket}).`;
-}
-
 function checkPermanentCeiling(
   metrics: FunctionMetrics,
   exception: PermanentExceptionEntry
 ): string | undefined {
   const exceeded: string[] = [];
-  if (exception.maxLength !== undefined && metrics.length > exception.maxLength) {
+  if (
+    exception.maxLength !== undefined &&
+    metrics.length > exception.maxLength
+  ) {
     exceeded.push(`len ${metrics.length} > ${exception.maxLength}`);
   }
-  if (exception.maxParams !== undefined && metrics.params > exception.maxParams) {
+  if (
+    exception.maxParams !== undefined &&
+    metrics.params > exception.maxParams
+  ) {
     exceeded.push(`params ${metrics.params} > ${exception.maxParams}`);
   }
   if (
@@ -121,12 +89,9 @@ function checkPermanentCeiling(
   return `${metrics.file}:${metrics.line} (${metrics.id}) exceeded permanent exception [${exceeded.join('; ')}].`;
 }
 
-describe('FNA-02 Function Anatomy Ratchet Gates', () => {
+describe('Function Anatomy Strict CI Gates (FNA-22)', () => {
   const allFunctions = scanProductionFunctionAnatomy();
   const manifest = loadManifest();
-  const legacyByKey = new Map(
-    manifest.legacyDebt.map((entry) => [makeKey(entry.file, entry.id), entry])
-  );
   const permanentByKey = new Map(
     manifest.permanentExceptions.map((entry) => [
       makeKey(entry.file, entry.id),
@@ -138,62 +103,54 @@ describe('FNA-02 Function Anatomy Ratchet Gates', () => {
     expect(allFunctions.length).toBeGreaterThan(0);
   });
 
-  it('blocks new function-anatomy violations and prevents legacy regressions', () => {
+  it('contains zero legacy debt entries in the exception manifest', () => {
+    expect(manifest.legacyDebt ?? []).toEqual([]);
+  });
+
+  it('blocks any function-anatomy violations across src/', () => {
     const violations: string[] = [];
 
     for (const fn of allFunctions) {
       if (!isAnatomyViolation(fn)) continue;
-      const key = makeKey(fn.file, fn.id);
-      const permanent = permanentByKey.get(key);
+      const permanent = permanentByKey.get(makeKey(fn.file, fn.id));
       if (permanent) {
         const msg = checkPermanentCeiling(fn, permanent);
         if (msg) violations.push(msg);
         continue;
       }
 
-      const legacy = legacyByKey.get(key);
-      if (!legacy) {
-        violations.push(
-          `${fn.file}:${fn.line} (${fn.id}) violates function anatomy (${formatMetrics(fn)}). Refactor per docs/guides/anatomy-of-a-good-function.md.`
-        );
-        continue;
-      }
-
-      const regression = checkLegacyCeiling(fn, legacy);
-      if (regression) violations.push(regression);
+      violations.push(
+        `${fn.file}:${fn.line} (${fn.id}) violates function anatomy (${formatMetrics(fn)}). Refactor per docs/guides/anatomy-of-a-good-function.md.`
+      );
     }
 
     expect(violations).toEqual([]);
   });
 
-  it('keeps the legacy debt manifest strictly shrinking (no stale entries)', () => {
+  it('requires a non-empty rationale and active violation for every permanent exception', () => {
     const currentByKey = new Map(
       allFunctions.map((fn) => [makeKey(fn.file, fn.id), fn])
     );
-    const stale: string[] = [];
+    const issues: string[] = [];
 
-    for (const entry of manifest.legacyDebt) {
-      const current = currentByKey.get(makeKey(entry.file, entry.id));
+    for (const entry of manifest.permanentExceptions) {
+      const key = makeKey(entry.file, entry.id);
+      if (entry.rationale.trim().length === 0) {
+        issues.push(`${key} is missing a rationale.`);
+      }
+      const current = currentByKey.get(key);
       if (!current) {
-        stale.push(
-          `${entry.file}::${entry.id} no longer exists; remove it from function-anatomy-exceptions.json (${entry.targetTicket}).`
+        issues.push(
+          `${key} no longer exists; remove it from function-anatomy-exceptions.json.`
         );
       } else if (!isAnatomyViolation(current)) {
-        stale.push(
-          `${entry.file}::${entry.id} is now compliant (${formatMetrics(current)}); remove it from function-anatomy-exceptions.json (${entry.targetTicket}).`
+        issues.push(
+          `${key} is now compliant (${formatMetrics(current)}); remove it from function-anatomy-exceptions.json.`
         );
       }
     }
 
-    expect(stale).toEqual([]);
-  });
-
-  it('requires a non-empty rationale on every permanent exception', () => {
-    const invalid = manifest.permanentExceptions
-      .filter((entry) => entry.rationale.trim().length === 0)
-      .map((entry) => `${entry.file}::${entry.id}`);
-
-    expect(invalid).toEqual([]);
+    expect(issues).toEqual([]);
   });
 });
 

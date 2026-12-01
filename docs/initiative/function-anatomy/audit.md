@@ -25,6 +25,42 @@
 
 ---
 
+## Final Post-Initiative Audit (After FNA-22)
+
+Measured via `pnpm check:anatomy` across all handwritten production files under `src/**/*.ts`:
+
+| Module | Files | Functions | >30 lines | >40 lines | >3 params | >2 nesting | >10 cc | Missing Return | Gated Violations | Max length |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `analysis` | 134 | 671 | 58 | 0 | 0 | 0 | 0 | 0 | 0 | 40 |
+| `application` | 71 | 291 | 25 | 0 | 0 | 0 | 0 | 0 | 0 | 40 |
+| `cli` | 15 | 98 | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 39 |
+| `core` | 68 | 102 | 6 | 0 | 0 | 0 | 0 | 0 | 0 | 40 |
+| `frameworks/angular` | 13 | 85 | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 40 |
+| `infrastructure` | 26 | 134 | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 39 |
+| `integrations` | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `languages` | 30 | 69 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 34 |
+| `reporters` | 40 | 259 | 9 | 0 | 0 | 0 | 0 | 0 | 0 | 40 |
+| `root` | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `rules` | 135 | 371 | 23 | 0 | 0 | 0 | 0 | 0 | 0 | 39 |
+| `testing` | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 27 |
+| **Total** | **538** | **2,084** | **155** | **0** | **0** | **0** | **0** | **0** | **0** | **40** |
+
+### Before vs. After Summary
+
+| Metric | Baseline (Epic 0) | Final (Epic 7) | Delta |
+| --- | ---: | ---: | ---: |
+| Production files | 531 | 538 | +7 |
+| Functions / methods | 1,663 | 2,084 | +421 |
+| `>30` lines (review band) | 284 | 155 | -129 (-45%) |
+| `>40` lines (gated) | 181 | 0 | -181 (-100%) |
+| `>3` parameters (gated) | 100 | 0 | -100 (-100%) |
+| `>2` nesting depth (gated) | 110 | 0 | -110 (-100%) |
+| Max function length | 241 | 40 | -201 (-83%) |
+| Legacy debt manifest entries | 339 | 0 | -339 (-100%) |
+| Permanent exceptions | 0 | 0 | 0 |
+
+---
+
 ## Notable Hotspots by Module
 
 ### `analysis` (Epic 3)

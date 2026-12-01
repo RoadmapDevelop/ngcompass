@@ -2,7 +2,8 @@
 
 This directory breaks the **Function Anatomy Initiative** into executable Epics and PR-sized tickets governed by **[docs/guides/anatomy-of-a-good-function.md](../../guides/anatomy-of-a-good-function.md)** and **[GUIDELINES.md](../../../GUIDELINES.md)** (§3.2, §3.3, §14).
 
-- **Scope:** All handwritten production TypeScript functions and methods under `src/` (**531 files / 1,663 functions**)
+- **Status:** Complete (Zero Legacy Debt · Zero Permanent Exceptions)
+- **Scope:** All handwritten production TypeScript functions and methods under `src/` (**538 files / 2,084 functions**, down from **339 → 0** gated violations)
 - **Structure:** **8 Epics / 22 Tickets** (`FNA-01`–`FNA-22`)
 - **Baseline Audit:** See [audit.md](./audit.md)
 - **Workspace Skills:** [.agents/skills/anatomy-of-a-good-function/SKILL.md](../../../.agents/skills/anatomy-of-a-good-function/SKILL.md) · [.agents/skills/rule-authoring-guidelines/SKILL.md](../../../.agents/skills/rule-authoring-guidelines/SKILL.md)
@@ -41,16 +42,16 @@ From [docs/guides/anatomy-of-a-good-function.md](../../guides/anatomy-of-a-good-
 
 ## Epics Overview
 
-| Epic | Tickets | Baseline Hotspots (>30L / >40L / >3p / >2n) | Exit Criterion |
-| --- | --- | --- | --- |
-| [Epic 0 — Automated Audit, Ratchet & Exception Policy](./epic-0-audit-and-ratchet/EPIC.md) | 2 (`FNA-01`–`FNA-02`) | Tooling & CI | AST audit script, baseline manifest, and ratchet CI gate block new function-anatomy regressions. |
-| [Epic 1 — Foundation & Leaf Layers](./epic-1-foundation/EPIC.md) | 2 (`FNA-03`–`FNA-04`) | `core`, `languages`, `testing` (17 / 8 / 3 / 4) | Foundation modules have zero unreviewed violations; parser hot paths remain benchmark-neutral. |
-| [Epic 2 — Frameworks & Infrastructure Adapters](./epic-2-frameworks-and-infrastructure/EPIC.md) | 2 (`FNA-05`–`FNA-06`) | `frameworks`, `infrastructure` (33 / 24 / 4 / 7) | Angular adapter and cache/worker drivers separate pure/query/command logic with flat control flow. |
-| [Epic 3 — Analysis Engine](./epic-3-analysis-engine/EPIC.md) | 5 (`FNA-07`–`FNA-11`) | `analysis` (98 / 68 / 61 / 50) | Engine, strategies, artifact stores, coordinator, and graph analyzers pass with zero unreviewed violations and verified benchmark parity. |
-| [Epic 4 — Application Layer](./epic-4-application-layer/EPIC.md) | 3 (`FNA-12`–`FNA-14`) | `application` (42 / 24 / 23 / 17) | Use-case orchestrators read as flat named steps with strongly typed input objects (no 8–13 param signatures). |
-| [Epic 5 — Built-in Rules](./epic-5-builtin-rules/EPIC.md) | 4 (`FNA-15`–`FNA-18`) | `rules` (54 / 31 / 2 / 28) | All rules and inspection helpers comply with both function-anatomy and rule-authoring guidelines with 100% golden parity. |
-| [Epic 6 — Reporters & CLI](./epic-6-reporters-and-cli/EPIC.md) | 3 (`FNA-19`–`FNA-21`) | `reporters`, `cli` (40 / 26 / 7 / 4) | Reporters separate data preparation from rendering; CLI command handlers remain thin orchestration shells. |
-| [Epic 7 — Zero-Debt Lock-In](./epic-7-lockin/EPIC.md) | 1 (`FNA-22`) | Full `src/` | Legacy debt manifest cleared (only justified permanent exceptions remain); strict CI gate active across all of `src/`. |
+| Epic | Tickets | Status | Baseline Hotspots (>30L / >40L / >3p / >2n) | Exit Criterion |
+| --- | --- | :---: | --- | --- |
+| [Epic 0 — Automated Audit, Ratchet & Exception Policy](./epic-0-audit-and-ratchet/EPIC.md) | 2 (`FNA-01`–`FNA-02`) | Done | Tooling & CI | AST audit script, baseline manifest, and ratchet CI gate block new function-anatomy regressions. |
+| [Epic 1 — Foundation & Leaf Layers](./epic-1-foundation/EPIC.md) | 2 (`FNA-03`–`FNA-04`) | Done | `core`, `languages`, `testing` (17 / 8 / 3 / 4) | Foundation modules have zero unreviewed violations; parser hot paths remain benchmark-neutral. |
+| [Epic 2 — Frameworks & Infrastructure Adapters](./epic-2-frameworks-and-infrastructure/EPIC.md) | 2 (`FNA-05`–`FNA-06`) | Done | `frameworks`, `infrastructure` (33 / 24 / 4 / 7) | Angular adapter and cache/worker drivers separate pure/query/command logic with flat control flow. |
+| [Epic 3 — Analysis Engine](./epic-3-analysis-engine/EPIC.md) | 5 (`FNA-07`–`FNA-11`) | Done | `analysis` (98 / 68 / 61 / 50) | Engine, strategies, artifact stores, coordinator, and graph analyzers pass with zero unreviewed violations and verified benchmark parity. |
+| [Epic 4 — Application Layer](./epic-4-application-layer/EPIC.md) | 3 (`FNA-12`–`FNA-14`) | Done | `application` (42 / 24 / 23 / 17) | Use-case orchestrators read as flat named steps with strongly typed input objects (no 8–13 param signatures). |
+| [Epic 5 — Built-in Rules](./epic-5-builtin-rules/EPIC.md) | 4 (`FNA-15`–`FNA-18`) | Done | `rules` (54 / 31 / 2 / 28) | All rules and inspection helpers comply with both function-anatomy and rule-authoring guidelines with 100% golden parity. |
+| [Epic 6 — Reporters & CLI](./epic-6-reporters-and-cli/EPIC.md) | 3 (`FNA-19`–`FNA-21`) | Done | `reporters`, `cli` (40 / 26 / 7 / 4) | Reporters separate data preparation from rendering; CLI command handlers remain thin orchestration shells. |
+| [Epic 7 — Zero-Debt Lock-In](./epic-7-lockin/EPIC.md) | 1 (`FNA-22`) | Done | Full `src/` | Legacy debt manifest cleared (0 legacy debt, 0 permanent exceptions); strict CI gate active across all of `src/`. |
 
 ---
 

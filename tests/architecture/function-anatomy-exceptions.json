@@ -6,6 +6,5 @@
     "maxNesting": 2,
     "maxComplexity": 10
   },
-  "permanentExceptions": [],
-  "legacyDebt": []
+  "permanentExceptions": []
 }
