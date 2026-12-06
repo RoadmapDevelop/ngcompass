@@ -167,25 +167,20 @@ and function anatomy are enforced automatically by `tests/architecture/`:
 - `tests/architecture/function-anatomy.spec.ts` — function length, nesting, and
   complexity rules (also runnable via `pnpm check:anatomy`).
 
-Dependencies must flow inward toward domain contracts:
-
-```text
-cli -> application -> analysis / rules / infrastructure / reporters / integrations -> frameworks/angular -> languages -> core
-```
+Dependencies follow the allowed matrix in `tests/architecture/boundary-matrix.ts`. `core` has no internal dependencies; `languages` depends on `core`; Angular framework code depends on `languages` and `core`; `analysis` is framework-neutral; `application` composes analysis, rules, adapters, and reporters. `cli` depends on application and its public support modules. Consult the matrix for every allowed edge.
 
 Important boundaries:
 
 - `core` must not import from any other internal module, filesystem APIs, or
   `@angular/*`.
-- `languages`, `frameworks/angular`, `analysis`, `rules`, `reporters`, and
-  `integrations` must not touch filesystem APIs; `rules` also forbids `console`.
+- Filesystem and Angular import restrictions vary by module; consult the `forbidFs` and `forbidAngular` lists in `tests/architecture/boundary-matrix.ts`, which also include `testing` and root entrypoints where appropriate. Rules must not perform filesystem or console I/O.
 - `analysis` must not import concrete built-in rules (`rules`), `frameworks/angular`,
   or `infrastructure`.
 - `rules` may import only from `core`, `languages`, and `frameworks/angular`.
 - `reporters` and `integrations` may import only from `core`.
 - `application` is the composition root that wires adapters, rules, reporters,
   and infrastructure together.
-- Only `cli` command-layer code should call `process.exit`.
+- CLI commands and the existing application exit use case (`src/application/use-cases/exit.ts`) handle process termination.
 - Cross-module imports must go through a module's public `index.ts` (no deep
   cross-module imports and no circular dependencies).
 - Legacy `@ngcompass/*` workspace specifiers are forbidden.
@@ -228,8 +223,7 @@ In rule handlers, planner loops, and AST traversal callbacks:
 - Do not call `JSON.parse` or `JSON.stringify`.
 - Make bounded caches evict.
 
-Make performance choices clear through names and extracted functions; source
-comments are not used in this repository.
+Make performance choices clear through names and extracted functions. Add focused comments when they explain a non-obvious invariant or measured tradeoff.
 
 ## Adding or Changing Rules
 
@@ -237,15 +231,11 @@ To add a built-in rule:
 
 1. Create a self-contained rule directory at
    `src/rules/{angular,shared}/<category>/<rule-name>/` containing:
-   - `meta.ts` — rule metadata (`id`, `category`, `defaultSeverity`,
-     `description`, `recommendation`, `codeExample`, `presets`, etc.)
-   - `rule.ts` — rule implementation using `defineRule(...)` with typed
-     capabilities (`requires`)
-   - `index.ts` — barrel exporting the rule definition and metadata
+   - `rule.ts` — `defineRule(...)` with `meta`, `requirements`, and `create(context)`
+   - `index.ts` — export the rule definition
 2. Export the rule from its category `index.ts` and register it in
    `src/rules/catalog.ts`.
-3. Ensure its preset membership is configured in `src/rules/presets/` (built
-   from catalog metadata via preset builders).
+3. Declare preset membership in `rule.meta.presets`; preset builders derive the catalogs from rule metadata.
 4. Add tests under `tests/` that cover enabled behavior and important
    anti-heuristic non-matches (using `runRuleInMemory` from `ngcompass/testing`
    where appropriate).
@@ -273,7 +263,7 @@ Prefer tests that exercise public behavior over implementation details.
 
 Guidelines:
 
-- Use real `RuleContext` instances for rule tests.
+- Use `runRuleInMemory` or real creation contexts for `RuleDefinition` tests.
 - Do not mock types owned by this repo unless there is no practical alternative.
 - Integration tests should use real I/O for scanner, cache, planner, and engine
   behavior.
@@ -304,8 +294,7 @@ for non-obvious APIs. Also document internal helpers when they encode cache
 behavior, parser behavior, file discovery, import resolution, worker
 orchestration, or other analyzer mechanics.
 
-Use names and extracted functions to communicate intent. Do not add source
-comments or TODO comments.
+Use names and extracted functions to communicate intent. Keep comments focused on the reason behind a non-obvious decision; remove stale TODOs.
 
 ## Release and Versioning Notes
 

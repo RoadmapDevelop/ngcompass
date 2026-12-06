@@ -59,10 +59,10 @@ ngcompass/
 | `languages`          | Syntax parsing, AST visitors, and stream adapters                                            | Oxc TypeScript parser, LightningCSS/style parser, node streams, DFS walker    |
 | `frameworks/angular` | First-party Angular framework adapter, template parser, semantic & project-context providers | `createAngularAdapter`, `ANGULAR_CAPABILITIES`, `buildProjectContext`, `createAngularTypeIndex` |
 | `infrastructure`     | Concrete Node I/O adapters, durable/memory caches, Git discovery, hashing, worker transport  | `CacheContext`, `createRuntimeCache`, `createNodeFileSystemPort`, `xxhash`    |
-| `analysis`           | Workspace scanning, task planning, single-pass engine, complexity, import/unit graphs        | `buildExecutionPlan`, `runAnalysis`, `SinglePassEngine`, `computeProjectComplexity` |
+| `analysis`           | Workspace scanning, task planning, execution strategies, complexity, import/unit graphs      | `buildExecutionPlan`, `runAnalysis`, `runSinglePassAnalysis`, `computeProjectComplexity` |
 | `rules`              | Self-contained built-in rules, declarative catalog, `RuleRegistry`, presets, rule resolution | `builtinRules` (47), `RuleRegistry`, `resolveRules`, 8 built-in presets       |
 | `reporters`          | Pure presentation of analysis results, summaries, config health, cache, rules, and baselines | `ConsoleReporter`, `JsonReporter`, `SarifReporter`, `HtmlReporter`, `CompoundReporter` |
-| `integrations`       | Integration seams consuming core contracts                                                   | `src/integrations/index.ts`                                                   |
+| `integrations`       | Reserved integration seam (currently a placeholder)                                         | `src/integrations/index.ts`                                                   |
 | `application`        | Explicit composition root, config/plugin loading, baseline subsystem, use-cases, workers     | `createNgCompass`, `resolveConfig`, `applyBaseline`, `node-api.ts`, workers   |
 | `cli`                | CLI entry point, process lifecycle, Commander command wiring                                 | `src/cli/bin.ts`, `src/cli/index.ts`, 10 command modules                      |
 | `testing`            | Test doubles, in-memory ports, fake framework adapter, rule harness                          | `createMemoryFileSystemPort`, `createFakeFrameworkAdapter`, `rule-harness.ts` |
@@ -178,13 +178,13 @@ sequenceDiagram
     participant Reporter as Reporter (reporters)
 
     User->>CLI: ngcompass analyze
-    CLI->>Config: resolveConfig(cwd, profile, registry)
+    CLI->>Config: resolveConfig(options)
     Config->>Cache: read cached validation if key matches
     Config-->>CLI: NormalizedAnalyzerConfig
     CLI->>Cache: createRuntimeCache(config, cwd)
     CLI->>Scanner: scan(include, exclude, tsconfig, cache)
     Scanner-->>CLI: Discovered files
-    CLI->>Rules: resolveRules(config, registry)
+    CLI->>Rules: resolveRules(options)
     Rules-->>CLI: Enabled resolved rules
     CLI->>Planner: buildExecutionPlan(files, rules, cache)
     Planner->>Cache: load full analysis or plan cache
@@ -194,10 +194,10 @@ sequenceDiagram
     Engine->>Cache: retrieve skipped results
     Engine->>Cache: persist global analysis result
     Engine-->>CLI: AnalysisResult
-    CLI->>Baseline: applyBaseline(results, scope) when enabled
+    CLI->>Baseline: applyBaseline(input) when enabled
     Baseline-->>CLI: Filtered results, suppressed and stale counts
     CLI->>Reporter: summary, parseErrors, report
-    CLI->>Cache: save per-task results and flush
+    CLI->>Cache: save raw per-task results and flush
     Reporter-->>User: Console, JSON, HTML/UI, or SARIF output
 ```
 
@@ -208,10 +208,9 @@ The lifecycle stages are:
 3. Resolve enabled rules from presets and local overrides.
 4. Build a content-addressed execution plan.
 5. Execute pending tasks (syntax workers + sliced type-aware child) and merge cached results.
-6. Persist raw per-task and full-analysis caches.
-7. Apply the baseline filter when enabled and recompute statistics.
-8. Emit reports.
-9. Decide the process exit code from the configured failure policy.
+6. Apply the baseline filter when enabled and recompute statistics.
+7. Emit reports and persist raw results to the cache (including any pending cache flush).
+8. Decide the process exit code from the configured failure policy.
 
 ### 5.1 Baseline Filtering
 
@@ -224,7 +223,7 @@ runAnalysis -> applyBaseline -> recalculateStats -> reporters -> exit policy
 Three invariants follow from this placement:
 
 - **A baseline never enters a cache key.** Task IDs are content-addressed from file hashes plus rule options. Editing the baseline never invalidates the result cache or requires a cache schema bump.
-- **Filtered results never reach a cache write.** Full analysis and per-task results are persisted before baseline filtering so suppressed debt is never baked into the cache.
+- **Filtered results never reach a cache write.** The pipeline saves raw `execution.analysis.results` after reporting; baseline suppression is never baked into persisted task results.
 - **Stats are recomputed, never hand-adjusted.** `calculateStats` is re-run over the filtered results before evaluating `shouldFailAnalysis` and `maxWarnings`.
 
 The filter is scoped by `BaselineScope` — the files and rules the run actually covered, derived from `plan.tasks` and `plan.skippedTasks` (falling back to scanned files × enabled rules on a full-analysis cache hit). Writes go through `ngcompass baseline` (`create`, `update`, `prune`, `show`), which always bypasses the result cache for write commands so a baseline is never written from partially restored cached results.
@@ -233,7 +232,7 @@ The filter is scoped by `BaselineScope` — the files and rules the run actually
 
 The binary entry point is `src/cli/bin.ts`, which invokes `run()` in `src/cli/index.ts`:
 
-1. Optionally respawns with `--expose-gc` (`src/cli/gc-respawn.ts`) so the type-aware slice loop can release heaps deterministically.
+1. Optionally respawns with `--expose-gc` (`src/cli/gc-respawn.ts`) so memory-pressure handling can request garbage collection.
 2. Creates the Commander program (`ngcompass`) with `-V, --version`, `--debug`, and a `preAction` hook (debug logging + run banner suppression for stdout/machine formats).
 3. Constructs the application via `createNgCompass(compositionOptions)`.
 4. Registers signal and fatal-error handlers (`SIGINT`, `SIGTERM`, `uncaughtException`, `unhandledRejection`) with bounded cache flush on shutdown.
@@ -248,7 +247,7 @@ ngcompass exposes **10 CLI commands** under `src/cli/commands/`:
 | Command      | Module File                      | Purpose                                                                     |
 | ------------ | -------------------------------- | --------------------------------------------------------------------------- |
 | `init`       | `src/cli/commands/init.ts`       | Create a starter ngcompass configuration in the current project             |
-| `analyze`    | `src/cli/commands/analyze.ts`    | Run static analysis and report rule violations and architecture risks       |
+| `analyze`    | `src/cli/commands/analyze.ts`    | Run static analysis and report built-in rule violations                      |
 | `config`     | `src/cli/commands/config.ts`     | Inspect and validate ngcompass configuration (`config health`)              |
 | `cache`      | `src/cli/commands/cache.ts`      | Inspect and manage analysis cache data (`clear`, `info`, `path`)            |
 | `baseline`   | `src/cli/commands/baseline.ts`   | Record and manage baseline debt (`create`, `update`, `prune`, `show`)       |
@@ -373,7 +372,7 @@ TypeScript and JavaScript config files are loaded through `jiti`. JSON and exten
 flowchart TD
     Find["findAndLoadConfig(cwd)"]
     Hash["Compute content hash"]
-    CacheKey["Build validation cache key<br/>contentHash + profile + toolVersion + schemaVersion"]
+    CacheKey["Build validation cache key<br/>contentHash + profile + toolVersion + schemaVersion + detectedAngularVersion"]
     CacheHit{"Config cache hit?"}
     Validate["validateConfiguration(rawConfig, context)"]
     Normalize["Apply defaults, profiles, cache options, workers, output policy"]
@@ -390,7 +389,7 @@ The normalized configuration guarantees stable runtime fields (`cache` as a full
 
 ## 8. Workspace Scanner Architecture
 
-Workspace discovery (`src/analysis/workspace/` backed by `src/infrastructure/git/` and `src/infrastructure/fs/`) converts configuration patterns into an absolute file list. It uses Git file listing (`git ls-files`) for large Git repositories and falls back to `tinyglobby` glob discovery otherwise.
+Workspace discovery (`src/analysis/workspace/` backed by `src/infrastructure/git/` and `src/infrastructure/fs/`) converts configuration patterns into an absolute file list. In Git repositories it attempts Git file listing (`git ls-files`); glob discovery with `tinyglobby` is the fallback.
 
 ```mermaid
 flowchart TD
@@ -474,7 +473,7 @@ All **8 built-in presets** are registered in `src/rules/presets/index.ts`:
 | `zoneless`    | Readiness for zoneless Angular change detection                       |
 | `all`         | Every built-in rule enabled                                           |
 
-`resolveRules(config, registry)` (`src/rules/resolution/`) resolves `extends` chains, merges preset rules, applies local `config.rules` overrides with highest precedence, looks up metadata in the injected `RuleRegistry`, and filters out `off` rules.
+`resolveRules(options)` (`src/rules/resolution/`) resolves `extends` chains, merges preset rules, applies local `config.rules` overrides with highest precedence, looks up metadata in the injected `RuleRegistry`, and filters out `off` rules.
 
 ## 10. Planner Architecture
 
@@ -557,28 +556,28 @@ flowchart TD
 
 ### 11.2 Type-Aware Slicing and Execution Tuning
 
-Type-aware files are sorted by path and partitioned into heap-sized slices (`planTypeAwareSlices`, sized from the child's `--max-old-space-size`). The child builds one TypeScript `Program` per slice, walks each file sequentially against that slice's `TypeChecker`, streams `file-result` and `file-progress` messages back to the parent, evicts per-file artifacts, and disposes the `Program` before moving to the next slice.
+By default all type-aware files are handled in one chunk (`DEFAULT_TYPE_AWARE_CHUNK_SIZE = Number.MAX_SAFE_INTEGER`). An explicit chunk size can split the work. Each child builds a TypeScript `Program` for its chunk, streams `file-result` and `file-progress` messages, evicts per-file artifacts, and disposes its context at completion.
 
-When project-context rules are active on a sliced workload, a single whole-project `ProjectContext` is built once from a lightweight `noResolve`/`noLib` `Program` (holding only string-keyed graphs and maps) and shared across slices.
+When project-context rules are active, `ProjectContext` is built from the same type-aware `Program` used for that chunk; there is no separate `noResolve`/`noLib` program.
 
 | Knob                  | Flag / Setting                           | Default     | Effect                                                                                      |
 | --------------------- | ---------------------------------------- | ----------- | ------------------------------------------------------------------------------------------- |
-| Syntax worker threads | `--max-workers <n>`                      | CPU − 1     | Caps the syntax-only worker pool. Lower values reduce memory for syntax-only execution.     |
+| Syntax worker threads | `--max-workers <n>`                      | `max(1, min(4, CPU − 1))` | Caps the syntax-only worker pool. Lower values reduce memory for syntax-only execution. |
 | Skip type checking    | `--skip-type-check`                      | off         | Skips every rule requiring the TypeScript checker so no type-aware `Program` is built.      |
-| Heap limit            | `NODE_OPTIONS=--max-old-space-size=<mb>` | ~4 GB child | Raises the per-slice file budget so more files fit per slice and fewer slices are built.    |
+| Heap limit            | `NODE_OPTIONS=--max-old-space-size=<mb>` | Node default | Configures the child process heap; it does not automatically change the chunk size. |
 
 Priority chain: `explicit CLI flag > config value > engine default`.
 
 ### 11.3 Single-Pass Analysis Engine
 
-The single-pass engine (`src/analysis/execution/single-pass-engine.ts`) builds a visitor map from each rule's `streamType` (`AngularClass`, `AnyAngularClass`, `DecoratedProperty`, `TemplateExpression`, `TemplateAttribute`, `TemplateBlock`, `Template`, `CallExpression`, `NewExpression`, etc.) to Oxc AST node types, then performs a single iterative pre-order DFS walk over the `Program` with O(1) `node.type` dispatch. Template streams are dispatched post-walk against the parsed Angular template AST.
+`src/analysis/execution/single-pass-engine.ts` exports `runSinglePassAnalysis` for legacy `RuleHandler`s. Built-in `RuleDefinition` modules execute through `src/analysis/execution/definition-executor.ts`, which dispatches declared streams against prepared syntax and template artifacts. There is no `SinglePassEngine` class.
 
 ## 12. Worker Architecture
 
 Workers are built from two dedicated entrypoints in `src/application/workers/`:
 
 - **`src/application/workers/execution-worker.ts` → `dist/execution-worker.js`**: Node `worker_threads` worker for syntax-only file batches. All tasks for the same file stay in the same bucket to avoid duplicate parsing and keep progress reporting file-oriented. Falls back to local `p-limit` execution if worker resolution fails.
-- **`src/application/workers/type-aware-worker.ts` → `dist/type-aware-worker.js`**: Long-lived `child_process.fork` worker for sliced TypeScript `Program` / `TypeChecker` / `ProjectContext` execution. Contains OOM crashes to the child process while preserving already-streamed results. Falls back to in-process execution if the worker script cannot be located.
+- **`src/application/workers/type-aware-worker.ts` → `dist/type-aware-worker.js`**: Single-shot `child_process.fork` worker for each type-aware chunk. It disposes the context and disconnects after completion. Child isolation contains failures; the strategy can retry or fall back according to its policies.
 
 ## 13. AST, Parsing, and Project Context
 
@@ -589,8 +588,8 @@ Parsing and traversal are split cleanly along the framework boundary:
 | TypeScript/TSX   | `languages`          | `oxc-parser`                        | Fast syntax AST for single-pass rule streams     |
 | CSS/SCSS/LESS    | `languages`          | `lightningcss` wrapper              | Style-oriented rules                             |
 | AST traversal    | `languages`          | Iterative DFS walker                | Single-pass engine traversal                     |
-| Angular HTML     | `frameworks/angular` | `angular-html-parser`               | Template expressions, attributes, control blocks |
-| Inline templates | `frameworks/angular` | Template extractor from Oxc program | Maps inline template offsets to TS line/column   |
+| Angular HTML     | `languages`          | `angular-html-parser`               | Template expressions, attributes, control blocks |
+| Inline templates | `languages`          | Template extractor from Oxc program | Maps inline template offsets to TS line/column   |
 | Project context  | `frameworks/angular` | `buildProjectContext`               | Forward/reverse import graphs, NgModule/standalone metadata, template-to-component map |
 
 ## 14. Cache Architecture
@@ -649,7 +648,7 @@ Architectural invariants are enforced as automated tests and scripts in CI:
 | Gate                                          | File / Command                                   | What It Enforces                                                                                      |
 | --------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
 | Dependency & Boundary Rules                   | `tests/architecture/dependency-rules.spec.ts`    | Enforces `tests/architecture/boundary-matrix.ts` (one-way module imports, zero `@ngcompass/*` imports, `forbidFs`, `forbidAngular`, `forbidConsole` on `rules`, no circular module cycles) |
-| Structure & File-Size Rules                   | `tests/architecture/structure-rules.spec.ts`     | Enforces single-package `src/` layout, barrel-only cross-module imports, and file-size budgets        |
+| Structure & File-Size Rules                   | `tests/architecture/structure-rules.spec.ts` and `dependency-rules.spec.ts` | Enforce source naming and size, plus single-package layout and barrel-only cross-module imports |
 | Function Anatomy Gate                         | `tests/architecture/function-anatomy.spec.ts` & `pnpm check:anatomy` | Enforces function length, nesting depth, parameter count, and complexity thresholds (`scripts/check-function-anatomy.ts`) |
 | Framework-Neutral Kernel Proof                | `tests/architecture/fake-framework-kernel.spec.ts` | Proves the `core` + `analysis` kernel executes a non-Angular fake `FrameworkAdapter` with zero Angular dependencies |
 | Full Verification Pipeline                    | `pnpm ci` (`pnpm typecheck && pnpm test && pnpm build`) | Strict TypeScript checking, full Vitest suite (unit, integration, contract, regression, architecture), and production bundle verification |

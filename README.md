@@ -3,8 +3,8 @@
   <p><strong>Angular-aware static analysis for architecture, performance, SSR, security, and code quality.</strong></p>
   <p>
     <a href="https://www.npmjs.com/package/ngcompass"><img src="https://img.shields.io/npm/v/ngcompass/beta?label=beta&color=ec4899&style=flat-square" alt="npm beta"></a>
-    <img src="https://img.shields.io/badge/Angular-v15%2B-dd0031?style=flat-square" alt="Angular v15+">
-    <img src="https://img.shields.io/badge/Node.js-20%2B-339933?style=flat-square" alt="Node.js 20+">
+    <img src="https://img.shields.io/badge/Angular-aware-dd0031?style=flat-square" alt="Angular-aware">
+    <img src="https://img.shields.io/badge/Node.js-%5E20.19%20%7C%7C%20%3E%3D22.12-339933?style=flat-square" alt="Node.js ^20.19 or >=22.12">
     <img src="https://img.shields.io/badge/license-MIT-6366f1?style=flat-square" alt="MIT">
   </p>
 </div>
@@ -19,7 +19,7 @@ It is designed for teams that want a clearer view of Angular-specific risks: com
 
 | Area         | What ngcompass helps find                                                                     |
 | ------------ | --------------------------------------------------------------------------------------------- |
-| Architecture | Circular dependencies, boundary violations, and fragile component relationships               |
+| Architecture | Circular dependencies and component relationship reports                                        |
 | Performance  | Missing `OnPush`, expensive template expressions, missing `trackBy`, and inefficient bindings |
 | SSR          | Browser-only APIs in universal code, hydration risks, and render lifecycle pitfalls           |
 | Security     | Unsafe template bindings and sanitizer bypasses                                               |
@@ -88,7 +88,7 @@ Create a configuration file:
 ngcompass init
 ```
 
-This generates `ngcompass.config.ts`:
+This creates `ngcompass.config.ts`. The canonical configuration is:
 
 ```ts
 import { defineConfig } from 'ngcompass';
@@ -96,14 +96,12 @@ import { defineConfig } from 'ngcompass';
 export default defineConfig({
   extends: 'ngcompass:recommended',
 
-  include: ['src/**/*.ts', 'src/**/*.html'],
+  include: ['**/*.ts', '**/*.html'],
 
   exclude: [
-    'node_modules/**',
-    'dist/**',
-    'build/**',
-    'coverage/**',
-    '**/*.d.ts',
+    '**/node_modules/**',
+    '**/dist/**',
+    '**/build/**',
     '**/*.spec.ts',
     '**/*.test.ts',
   ],
@@ -116,6 +114,10 @@ export default defineConfig({
   },
 });
 ```
+
+The current `init` and `ng add` templates still emit an import from the retired `@ngcompass/config` package. The config loader aliases that import for backward compatibility, but `ngcompass` is the published import path; replace it in generated files for editor and direct TypeScript resolution. In an Angular workspace, `init` may detect project source roots and narrow the generated `include` patterns.
+
+Configuration `outputFormat` supports `text`, `json`, `sarif`, and `html`; the CLI `--format` accepts `console`, `json`, `sarif`, `html`, and `ui`. HTML and UI formats open the report automatically. `ng add ngcompass` also installs the configuration schematic in Angular workspaces.
 
 ### Presets
 
@@ -221,6 +223,7 @@ ngcompass exits with code `0` when analysis passes and a non-zero code when conf
   run: ngcompass analyze --format sarif > results.sarif
 
 - name: Upload SARIF
+  if: always()
   uses: github/codeql-action/upload-sarif@v3
   with:
     sarif_file: results.sarif
@@ -261,7 +264,7 @@ ngcompass is published as a single unified `ngcompass` package structured as a m
 | `src/analysis`           | Execution planning, incremental filtering, AST traversal, and scheduling |
 | `src/rules`              | Built-in Angular and shared rules, presets, catalog, and registry        |
 | `src/reporters`          | Console, JSON, SARIF, HTML, UI, and unit diagram rendering               |
-| `src/integrations`       | External tool and ecosystem integrations                                 |
+| `src/integrations`       | Reserved integration entrypoint (currently a placeholder)                |
 | `src/application`        | Composition root, configuration loading, use cases, and worker pool      |
 | `src/cli`                | CLI binary, command definitions, argument parsing, and exit handling     |
 | `src/testing`            | In-memory test doubles and rule execution harness                        |
@@ -286,7 +289,8 @@ pnpm prerelease:check
 ## Requirements
 
 - Node.js `^20.19.0` or `>=22.12.0`
-- Angular v15 or later
+- TypeScript `>=5.0.0` as a peer dependency; use an Angular version compatible with your TypeScript version
+- `@angular-devkit/schematics >=17.0.0` for the optional `ng add` integration
 - pnpm for repository development
 
 ## Beta Notes

@@ -1,6 +1,6 @@
 # Migrating to the Single `ngcompass` Package
 
-NgCompass has consolidated its 11 legacy internal workspace packages (`@ngcompass/*`) into a single, coordinated **`ngcompass`** npm package with typed subpath exports and automated internal boundary enforcement.
+NgCompass has consolidated ten legacy `@ngcompass/*` workspace packages and the unscoped `ngcompass` CLI package into one **`ngcompass`** npm package with typed subpath exports and automated internal boundary enforcement.
 
 ## What Changed
 
@@ -15,9 +15,9 @@ NgCompass has consolidated its 11 legacy internal workspace packages (`@ngcompas
 | `ngcompass` (CLI) | `ngcompass` | `run`, `createNgCompass`, `defineConfig`, core contracts & types |
 | `@ngcompass/config` | `ngcompass` or `ngcompass/node` | `defineConfig` |
 | `@ngcompass/common` | `ngcompass` | Core contracts (`RuleDefinition`, `Diagnostic`, `FrameworkAdapter`, `CapabilityToken`, `FileSystemPort`, `CachePort`) |
-| `@ngcompass/engine`, `@ngcompass/planner`, `@ngcompass/scanner`, `@ngcompass/baseline`, `@ngcompass/cache` | `ngcompass/node` | `createNgCompass`, `defineConfig` |
+| `@ngcompass/engine`, `@ngcompass/planner`, `@ngcompass/scanner`, `@ngcompass/baseline`, `@ngcompass/cache` | No direct replacement for internal low-level APIs | Use the supported `createNgCompass` API from `ngcompass/node` and `defineConfig` from `ngcompass` instead. |
 | `@ngcompass/rules` | `ngcompass/rules` | `createBuiltinRuleRegistry`, `RuleRegistry`, built-in rule definitions, presets |
-| `@ngcompass/reporters` | `ngcompass/reporters` | `getReporter`, `ConsoleReporter`, `JsonReporter`, `SarifReporter`, `HtmlReporter`, `UnitDiagramReporter` |
+| `@ngcompass/reporters` | `ngcompass/reporters` | `getReporter`, `ConsoleReporter`, `JsonReporter`, `SarifReporter`, `HtmlReporter`, `renderUnitDiagram` |
 | _(new)_ | `ngcompass/testing` | `runRuleInMemory`, `createFakeFrameworkAdapter`, `createVirtualWorkspace`, in-memory ports |
 | `ngcompass/schematics/*` | `ngcompass/schematics/*` | Angular `ng-add` schematic collection |
 

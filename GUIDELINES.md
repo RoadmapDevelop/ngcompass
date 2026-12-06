@@ -25,8 +25,7 @@ These guidelines adapt the engineering practices established for athena.ai to **
 ### 3.1 Files
 
 - **Target maximum: 300 physical lines** per handwritten production source file, including comments and blank lines, aligned with athena.ai's established limit.
-- Treat **300 lines as a review gate**: if a file grows beyond it, first extract a cohesive responsibility, helper, type, or module. Do not split a coherent algorithm artificially to satisfy the count.
-- An exception must include a short comment in the PR explaining why splitting would reduce clarity or performance, the alternatives considered, and the reviewer who accepted it. Make exceptions visible and rare.
+- The architecture test currently enforces **300 physical lines as a hard limit** for handwritten production TypeScript under `src/`. Extract a cohesive responsibility before crossing it; a PR comment alone does not bypass the test.
 - Keep public contract files and index/barrel files focused. Avoid large `utils.ts`, `helpers.ts`, `common.ts`, `types.ts`, or `manager.ts` catch-alls.
 - Prefer one principal concept per file: one rule, one adapter, one use case, or one cohesive model. Place related minor private helpers alongside it when useful.
 
@@ -34,7 +33,7 @@ These guidelines adapt the engineering practices established for athena.ai to **
 
 > For a detailed reference on function structure, design principles, categories, metrics, and review checks, see [docs/guides/anatomy-of-a-good-function.md](./docs/guides/anatomy-of-a-good-function.md).
 
-- **Prefer 5–25 lines** for routine functions. **Review functions over ~30–40 lines** for separate responsibilities; these are heuristics, not mechanical limits for parsers or performance-critical algorithms.
+- **Prefer 5–25 lines** for routine functions and review functions over 30 lines. `pnpm check:anatomy` enforces at most 40 physical lines, three parameters, two nesting levels, and cyclomatic complexity 10 for production functions, as well as explicit exported return types. Permanent exceptions require a rationale and bounded ceilings in `tests/architecture/function-anatomy-exceptions.json`.
 - A function should perform one coherent operation at one abstraction level, with clear inputs and outputs.
 - Prefer guard clauses and early returns over deeply nested branching. Aim for nesting of two levels or fewer where practical.
 - Avoid long parameter lists. Use a named, strongly typed parameter object when arguments represent one concept; do not create generic option bags.
@@ -109,14 +108,7 @@ Each analysis rule should:
 6. Avoid console output, network calls, direct filesystem access, and reporter-specific formatting.
 7. Use the shared diagnostic contract for locations, messages, metadata, and optional fixes.
 
-**Illustrative contract — adapt to the existing API instead of replacing it blindly:**
-
-```ts
-interface AnalysisRule {
-  readonly id: string;
-  analyze(context: RuleContext): readonly Diagnostic[];
-}
-```
+The current rule contract is `defineRule` / `RuleDefinition` in `src/core/rules/rule-definition.ts`; rules declare `requirements.capabilities` and implement `create(context)` with stream observers. Consult the rule-authoring guide for examples.
 
 - Rule registration should be explicit and discoverable; introducing a new rule should not require editing unrelated engine internals.
 - Rule ordering and diagnostic ordering must be stable for repeatable CLI, JSON, and SARIF outputs.
@@ -176,25 +168,25 @@ Keep tests separate from production code in clear `tests/` areas or a consistent
 
 ## 12. Quality gates and tooling
 
-Every PR affecting handwritten code should pass the project's equivalent of:
+Every PR affecting handwritten code should pass the available project checks:
 
-1. **Formatting** — no unformatted files.
-2. **Linting** — no unjustified warnings or blanket disables.
+1. **Formatting** — check changed files with the installed Prettier; there is no repository `format` script or CI formatting gate yet.
+2. **Linting** — review for unjustified suppressions; there is no repository `lint` script or lint CI gate yet.
 3. **Type checking** — strict project checks pass.
 4. **Unit and integration tests** — existing tests pass, with tests for changed behavior.
 5. **Architecture checks** — no circular dependencies or forbidden cross-module imports.
-6. **Structure checks** — report files exceeding 300 lines; require documented exceptions.
+6. **Structure and function checks** — `pnpm test` and `pnpm check:anatomy` enforce the current source limits.
 7. **Compatibility checks** — public output and API fixtures remain valid.
 8. **Performance checks** — compare representative benchmarks when hot paths change.
 
 Do not use a blanket lint/coverage suppression to make a build green. Scope every exception to the smallest possible location and explain why it is necessary.
 
-### Suggested automated structure policy
+### Current automated structure policy
 
-- Only scan explicitly enumerated handwritten source directories and extensions (`.ts`, `.tsx`, `.js`, `.mjs`, as applicable).
+- The architecture scanner covers production `.ts` files under `src/`.
 - Exclude generated directories, dependencies, fixtures, snapshots, and build output.
-- Fail newly introduced violations of the **300-line review gate** unless listed in a small, reviewed exception manifest.
-- Prevent *new* violations in legacy code first; reduce old violations incrementally instead of blocking the entire modernization.
+- The source architecture tests require an empty oversized-file exception list; they fail on any production file over 300 lines.
+- Function anatomy has zero legacy debt and supports only explicit, justified permanent exceptions with ceilings.
 - Add architecture import checks using the tooling already adopted by the repository; do not add a new dependency without a clear benefit.
 
 ## 13. Documentation and comments
@@ -207,7 +199,7 @@ Do not use a blanket lint/coverage suppression to make a build green. Scope ever
 ## 14. Pull request checklist
 
 - [ ] The change has one clear purpose and a focused diff.
-- [ ] Files remain at or under the 300-line review target, or justified exceptions are recorded.
+- [ ] Production `.ts` files remain at or under 300 physical lines.
 - [ ] Functions are cohesive, readable, and not unnecessarily nested (see [docs/guides/anatomy-of-a-good-function.md](./docs/guides/anatomy-of-a-good-function.md)).
 - [ ] Naming is clear; no vague new modules or unrelated helpers.
 - [ ] Dependencies respect module boundaries; no circular imports.
@@ -219,14 +211,9 @@ Do not use a blanket lint/coverage suppression to make a build green. Scope ever
 - [ ] Generated code and third-party files are unaffected unless intentionally required.
 - [ ] Documentation is updated where observable behavior or architecture changed.
 
-## 15. Adoption plan
+## 15. Remaining tooling work
 
-1. **Baseline the repository:** inventory module boundaries, oversized files, circular imports, existing tests, CLI contracts, and cold/warm benchmarks.
-2. **Enable non-disruptive checks:** formatting, lint, typecheck, source-size reporting, and architecture import analysis.
-3. **Migrate one vertical slice:** choose one representative Angular rule, its shared analysis inputs, diagnostic contract, and reporter output.
-4. **Enforce the new-code standard:** block new structure or boundary violations while maintaining a documented legacy backlog.
-5. **Refactor incrementally:** prioritize changes with high coupling, repeated parsing, brittle tests, or measurable maintenance costs.
-6. **Verify each step:** preserve behavior and performance before moving to more modules.
+Architecture, source-size, function-anatomy, typecheck, test, build, and package validation checks are in place. Formatting and linting still need dedicated scripts and CI enforcement. Continue to verify diagnostic parity and benchmarks when changing hot paths.
 
 ---
 

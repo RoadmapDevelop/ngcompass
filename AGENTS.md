@@ -19,7 +19,7 @@ All coding, architecture, testing, performance, compatibility, and review standa
 - **Size & clarity:** Target ≤300 physical lines per handwritten production source file; routine functions ~5–25 lines; avoid vague `utils`/`helpers`/`common`/`manager` grab-bags; prefer domain names and single-word directories where clear.
 - **Rules & determinism:** Rules declare required inputs, share parsed AST/program work, never touch filesystem/console/global state, and emit deterministic diagnostics.
 - **Performance & compatibility:** Preserve CLI, JSON, SARIF, config, and rule-ID contracts; verify diagnostic parity and benchmarks for hot-path changes.
-- **Quality gates:** Pass formatting, linting, strict typechecking, unit/integration/regression/architecture tests, and the PR checklist in `GUIDELINES.md` §14.
+- **Quality gates:** Pass strict typechecking, unit/integration/regression/architecture tests, function anatomy, build, and package validation. Check formatting with Prettier; formatting and linting are not yet CI gates. Follow `GUIDELINES.md` §14.
 
 ## Workspace Skills
 
@@ -39,4 +39,5 @@ pnpm build
 pnpm typecheck
 pnpm test
 pnpm check:anatomy
+pnpm validate:packages
 ```

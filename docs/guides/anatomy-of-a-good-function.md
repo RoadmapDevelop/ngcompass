@@ -116,14 +116,14 @@ Not every function requires all five stages. Avoid introducing unnecessary valid
 
 ## 5. Recommended quality metrics
 
-These are practical engineering guidelines, not mechanical rules (see also [GUIDELINES.md §3.2](../../GUIDELINES.md#32-functions-and-methods)).
+These targets guide design; the production TypeScript function limits below are enforced by `pnpm check:anatomy` and the architecture test (see [GUIDELINES.md §3.2](../../GUIDELINES.md#32-functions-and-methods)).
 
 | Metric | Preferred target |
 | --- | --- |
 | **Function length** | 5–20 lines (routine target: 5–25; review over ~30–40) |
 | **Parameters** | 0–3 |
 | **Nesting depth** | 0–2 levels |
-| **Cyclomatic complexity** | 1–5 |
+| **Cyclomatic complexity** | Prefer simple control flow; enforced maximum 10 |
 | **Responsibilities** | One cohesive responsibility |
 | **Abstraction levels** | One |
 | **Mutable state** | Minimal |
@@ -133,14 +133,16 @@ These are practical engineering guidelines, not mechanical rules (see also [GUID
 
 A well-written 30-line function is better than ten fragmented 3-line functions that make the execution flow difficult to understand.
 
+The scanner also requires explicit return types on exported functions. It scans production `.ts` under `src/`; the enforced limits are 40 physical lines, three parameters, two nesting levels, and complexity 10. The current permanent-exception manifest is empty; a justified permanent exception must have a rationale and bounded ceilings in `tests/architecture/function-anatomy-exceptions.json`.
+
 ## 6. The four categories of functions
 
 - **Pure function:** Transforms inputs into outputs without side effects.
   - Examples: `calculateTotal(items)`, `sortDiagnostics(diagnostics)`
 - **Query function:** Retrieves information without intentionally modifying business state.
-  - Examples: `findSessionById(id)`, `resolveWorkspaceConfig(rootDir)`
+  - Examples: `getRuleListEntries(registry)`, `detectAngularWorkspaceIncludes(cwd)`
 - **Command function:** Intentionally modifies state or performs an external action.
-  - Examples: `deleteSession(id)`, `writeCacheEntry(key, payload)`
+  - Examples: `initConfig(options)`, `saveBaseline(input)`
 - **Orchestration function:** Coordinates multiple operations to fulfil a use case.
   - Examples: `executeInvestigation(request)`, `runAnalysis(options)`
 
