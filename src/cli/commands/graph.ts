@@ -270,7 +270,7 @@ async function writeJsonFile(
 
   const relPath = path.relative(process.cwd(), finalPath) || finalPath;
   reporter.info(
-    `\n${pc.green('✔')} Dependency graph written to ${pc.cyan(relPath)}\n`
+    `\n${pc.green('❯')} Dependency graph written to ${pc.cyan(relPath)}\n`
   );
 }
 

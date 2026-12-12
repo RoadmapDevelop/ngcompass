@@ -2,7 +2,7 @@
   <h1>ngcompass</h1>
   <p><strong>Angular-aware static analysis for architecture, performance, SSR, security, and code quality.</strong></p>
   <p>
-    <a href="https://www.npmjs.com/package/ngcompass"><img src="https://img.shields.io/npm/v/ngcompass/beta?label=beta&color=ec4899&style=flat-square" alt="npm beta"></a>
+    <a href="https://www.npmjs.com/package/ngcompass"><img src="https://img.shields.io/npm/v/ngcompass?label=npm&color=ec4899&style=flat-square" alt="npm version"></a>
     <img src="https://img.shields.io/badge/Angular-aware-dd0031?style=flat-square" alt="Angular-aware">
     <img src="https://img.shields.io/badge/Node.js-%5E20.19%20%7C%7C%20%3E%3D22.12-339933?style=flat-square" alt="Node.js ^20.19 or >=22.12">
     <img src="https://img.shields.io/badge/license-MIT-6366f1?style=flat-square" alt="MIT">
@@ -28,25 +28,23 @@ It is designed for teams that want a clearer view of Angular-specific risks: com
 
 ## Installation
 
-Install the beta CLI globally:
+Install the CLI globally:
 
 ```bash
-npm install -g ngcompass@beta
+npm install -g ngcompass
 ```
 
 Or add it to a project:
 
 ```bash
-npm install --save-dev ngcompass@beta
+npm install --save-dev ngcompass
 ```
 
 Using pnpm:
 
 ```bash
-pnpm add -D ngcompass@beta
+pnpm add -D ngcompass
 ```
-
-> ngcompass is currently in beta. Install with `@beta` to opt in to the prerelease channel.
 
 ## Quick Start
 
@@ -115,7 +113,7 @@ export default defineConfig({
 });
 ```
 
-The current `init` and `ng add` templates still emit an import from the retired `@ngcompass/config` package. The config loader aliases that import for backward compatibility, but `ngcompass` is the published import path; replace it in generated files for editor and direct TypeScript resolution. In an Angular workspace, `init` may detect project source roots and narrow the generated `include` patterns.
+In an Angular workspace, `init` and `ng add` detect project source roots and narrow the generated `include` patterns. Existing configs importing `defineConfig` from `@ngcompass/config` remain supported via a backward-compatibility alias in the config loader.
 
 Configuration `outputFormat` supports `text`, `json`, `sarif`, and `html`; the CLI `--format` accepts `console`, `json`, `sarif`, `html`, and `ui`. HTML and UI formats open the report automatically. `ng add ngcompass` also installs the configuration schematic in Angular workspaces.
 
@@ -293,7 +291,7 @@ pnpm prerelease:check
 - `@angular-devkit/schematics >=17.0.0` for the optional `ng add` integration
 - pnpm for repository development
 
-## Beta Notes
+## Pre-1.0 Notes
 
 - Rule names, messages, and report layout may change before `1.0`.
 - Template analysis is best-effort for highly dynamic templates.

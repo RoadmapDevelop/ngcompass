@@ -1,12 +1,38 @@
-import pc from 'picocolors';
-import { codeFrameColumns } from '@babel/code-frame';
 import type { FileSystemPort } from '../../core/index.js';
 import type { SourceReader } from '../models/index.js';
+import { highlightCodeLine } from './syntax-highlight.js';
+import {
+  paintActiveRowBackground,
+  paintBorder,
+  paintCarets,
+  paintLineNumber,
+  resolveFrameWidth,
+  stripAnsi,
+} from './terminal-theme.js';
 
-const CONTEXT_LINES = 2;
-const FRAME_PADDING = '  ';
+const LINES_ABOVE = 2;
+const LINES_BELOW = 1;
+const TAB_SPACES = '  ';
+const GUTTER_LEFT_INACTIVE = '    ';
+const GUTTER_LEFT_ACTIVE = '  > ';
+const GUTTER_GAP = '   ';
 
 const sourceCache = new Map<string, string[]>();
+
+export interface CodeFrameTarget {
+  readonly line: number;
+  readonly column: number;
+  readonly filePath?: string;
+  readonly severity?: 'error' | 'warn';
+  readonly width?: number;
+}
+
+interface FrameLayout {
+  readonly innerWidth: number;
+  readonly numWidth: number;
+  readonly isHtml: boolean;
+  readonly isError: boolean;
+}
 
 export function createCachedSourceReader(
   readTextSync: (filePath: string) => string | undefined
@@ -61,119 +87,99 @@ export const defaultSourceReader: SourceReader = {
   readLines: () => [],
 };
 
-function highlightHtml(line: string): string {
-  return pc.green(line);
+function expandTabs(line: string): string {
+  return line.replace(/\t/g, TAB_SPACES);
 }
 
-function renderHtmlCodeFrame(
-  lines: string[],
-  targetLine: number,
-  targetColumn: number
-): string[] {
-  if (targetLine < 1 || targetLine > lines.length) return [];
+function padRowContent(content: string, innerWidth: number): string {
+  const visibleLen = stripAnsi(content).length;
+  const padCount = Math.max(0, innerWidth - visibleLen);
+  return `${content}${' '.repeat(padCount)}`;
+}
 
-  const startLine = Math.max(1, targetLine - CONTEXT_LINES);
-  const endLine = Math.min(lines.length, targetLine + CONTEXT_LINES);
-  const gutterWidth = String(endLine).length;
-  const rendered: string[] = [];
+function wrapInBorder(content: string, innerWidth: number): string {
+  const padded = padRowContent(content, innerWidth);
+  return `${paintBorder('│')}${padded}${paintBorder('│')}`;
+}
 
-  for (let lineNo = startLine; lineNo <= endLine; lineNo++) {
-    const raw = lines[lineNo - 1] ?? '';
-    const active = lineNo === targetLine;
-    const marker = active ? pc.red('>') : ' ';
-    const gutter = String(lineNo).padStart(gutterWidth, ' ');
-    const pipe = `${pc.blue(gutter)} ${pc.blue('|')}`;
-    const code = highlightHtml(raw);
+interface CodeRowInput {
+  readonly lineNo: number;
+  readonly rawLine: string;
+  readonly isActive: boolean;
+}
 
-    rendered.push(`${FRAME_PADDING}${marker} ${pipe} ${code}`);
-
-    if (active) {
-      const trimmed = raw.trimEnd();
-      const firstNonSpace = raw.search(/\S/);
-      const startColumn =
-        firstNonSpace === -1 ? Math.max(1, targetColumn) : firstNonSpace + 1;
-      const endColumn = Math.max(startColumn, trimmed.length + 1);
-      const caretPadding = ' '.repeat(Math.max(0, startColumn - 1));
-      const caretLength = Math.max(1, endColumn - startColumn);
-      const emptyPipe = `${' '.repeat(gutterWidth)} ${pc.blue('|')}`;
-      rendered.push(
-        `${FRAME_PADDING}  ${emptyPipe} ${caretPadding}${pc.red('^'.repeat(caretLength))}`
+function formatCodeRow(input: CodeRowInput, layout: FrameLayout): string {
+  const expanded = expandTabs(input.rawLine);
+  const numText = String(input.lineNo).padStart(layout.numWidth, ' ');
+  const prefix = input.isActive
+    ? paintLineNumber(`${GUTTER_LEFT_ACTIVE}${numText}`, true, layout.isError)
+    : paintLineNumber(
+        `${GUTTER_LEFT_INACTIVE}${numText}`,
+        false,
+        layout.isError
       );
-    }
-  }
+  const code = highlightCodeLine(expanded, layout.isHtml);
+  const row = `${prefix}${GUTTER_GAP}${code}`;
 
-  return rendered;
-}
+  if (!input.isActive) return wrapInBorder(row, layout.innerWidth);
 
-export interface CodeFrameTarget {
-  readonly line: number;
-  readonly column: number;
-  readonly filePath?: string;
-}
-
-function computeColumnSpan(lineContent: string): {
-  readonly startColumn: number;
-  readonly endColumn: number;
-} {
-  const trimmed = lineContent.trimEnd();
-  const firstNonSpace = lineContent.search(/\S/);
-  const startColumn = firstNonSpace === -1 ? 1 : firstNonSpace + 1;
-  return { startColumn, endColumn: Math.max(startColumn, trimmed.length + 1) };
-}
-
-function colorizeGutter(line: string): string {
-  return line.replace(/(\s*)(\d+)(\s*\|)/, (full) => {
-    const parts = /(\s*)(\d+)(\s*\|)/.exec(full);
-    if (!parts) return full;
-    return parts[1] + pc.blue(parts[2]) + pc.blue(parts[3]);
-  });
-}
-
-function formatCodeFrameLine(line: string): string {
-  const isActive = line.trimStart().startsWith('>');
-  const isCaretLine = line.includes('^');
-  let processed = colorizeGutter(line);
-
-  processed = isActive
-    ? processed.replace('>', pc.cyan('❯'))
-    : ' ' + processed;
-
-  if (isCaretLine) {
-    processed = processed.replace(/\^+/g, (match) => pc.red(match));
-  }
-
-  processed = processed.replace(/(\/\/.*|\/\*.*?\*\/)/g, (match) =>
-    pc.dim(pc.italic(pc.gray(match)))
+  const tinted = paintActiveRowBackground(
+    padRowContent(row, layout.innerWidth),
+    layout.isError
   );
+  return `${paintBorder('│')}${tinted}${paintBorder('│')}`;
+}
 
-  return FRAME_PADDING + processed;
+function formatCaretRow(
+  rawLine: string,
+  targetColumn: number,
+  layout: FrameLayout
+): string {
+  const expanded = expandTabs(rawLine);
+  const trimmed = expanded.trimEnd();
+  const firstNonSpace = expanded.search(/\S/);
+  const startOffset =
+    firstNonSpace === -1 ? Math.max(0, targetColumn - 1) : firstNonSpace;
+  const caretLength = Math.max(1, trimmed.length - startOffset);
+  const gutterWidth =
+    GUTTER_LEFT_INACTIVE.length + layout.numWidth + GUTTER_GAP.length;
+  const indent = ' '.repeat(gutterWidth + startOffset);
+  const carets = paintCarets('^'.repeat(caretLength), layout.isError);
+
+  return wrapInBorder(`${indent}${carets}`, layout.innerWidth);
 }
 
 export function renderCodeFrame(
   lines: string[],
   target: CodeFrameTarget
 ): string[] {
-  if (lines.length === 0) return [];
-
-  if (target.filePath?.toLowerCase().endsWith('.html')) {
-    return renderHtmlCodeFrame(lines, target.line, target.column);
+  if (lines.length === 0 || target.line < 1 || target.line > lines.length) {
+    return [];
   }
 
-  const { startColumn, endColumn } = computeColumnSpan(
-    lines[target.line - 1] ?? ''
-  );
-  const frame = codeFrameColumns(
-    lines.join('\n'),
-    {
-      start: { line: target.line, column: startColumn },
-      end: { line: target.line, column: endColumn },
-    },
-    {
-      highlightCode: true,
-      linesAbove: CONTEXT_LINES,
-      linesBelow: CONTEXT_LINES,
-    }
-  );
+  const startLine = Math.max(1, target.line - LINES_ABOVE);
+  const endLine = Math.min(lines.length, target.line + LINES_BELOW);
+  const frameWidth = resolveFrameWidth(target.width);
+  const layout: FrameLayout = {
+    innerWidth: Math.max(10, frameWidth - 2),
+    numWidth: Math.max(2, String(endLine).length),
+    isHtml: target.filePath?.toLowerCase().endsWith('.html') ?? false,
+    isError: target.severity !== 'warn',
+  };
 
-  return frame.split('\n').map(formatCodeFrameLine);
+  const rendered: string[] = [
+    paintBorder(`╭${'─'.repeat(layout.innerWidth)}╮`),
+  ];
+
+  for (let lineNo = startLine; lineNo <= endLine; lineNo++) {
+    const rawLine = lines[lineNo - 1] ?? '';
+    const isActive = lineNo === target.line;
+    rendered.push(formatCodeRow({ lineNo, rawLine, isActive }, layout));
+    if (isActive) {
+      rendered.push(formatCaretRow(rawLine, target.column, layout));
+    }
+  }
+
+  rendered.push(paintBorder(`╰${'─'.repeat(layout.innerWidth)}╯`));
+  return rendered;
 }

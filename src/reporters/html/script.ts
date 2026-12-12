@@ -125,6 +125,104 @@ function buildFilterListenersScript(): string {
   applyFilters();`;
 }
 
+function buildBreakdownPickersScript(): string {
+  return `  const ruleRows = Array.from(document.querySelectorAll('[data-pick-rule]'));
+  const categoryRows = Array.from(document.querySelectorAll('[data-pick-category]'));
+
+  function syncBreakdownSelection() {
+    const activeRule = ruleSelect && 'value' in ruleSelect ? ruleSelect.value : 'all';
+    const activeCat = categorySelect && 'value' in categorySelect ? categorySelect.value : 'all';
+    for (const row of ruleRows) {
+      row.classList.toggle('is-selected', row.getAttribute('data-pick-rule') === activeRule);
+    }
+    for (const row of categoryRows) {
+      row.classList.toggle('is-selected', row.getAttribute('data-pick-category') === activeCat);
+    }
+  }
+
+  for (const row of ruleRows) {
+    row.addEventListener('click', () => {
+      if (!ruleSelect || !('value' in ruleSelect)) return;
+      const val = row.getAttribute('data-pick-rule') || 'all';
+      ruleSelect.value = ruleSelect.value === val ? 'all' : val;
+      applyFilters();
+      syncBreakdownSelection();
+    });
+  }
+  for (const row of categoryRows) {
+    row.addEventListener('click', () => {
+      if (!categorySelect || !('value' in categorySelect)) return;
+      const val = row.getAttribute('data-pick-category') || 'all';
+      categorySelect.value = categorySelect.value === val ? 'all' : val;
+      applyFilters();
+      syncBreakdownSelection();
+    });
+  }
+  if (categorySelect) categorySelect.addEventListener('change', syncBreakdownSelection);
+  if (ruleSelect) ruleSelect.addEventListener('change', syncBreakdownSelection);
+  syncBreakdownSelection();`;
+}
+
+function buildHighlightHelpersScript(): string {
+  return `  const HTML_ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+  function esc(s) {
+    return s.replace(/[&<>"]/g, (ch) => HTML_ESC[ch]);
+  }
+  function tokenize(line, re, classify) {
+    re.lastIndex = 0;
+    let out = '';
+    let last = 0;
+    let match;
+    while ((match = re.exec(line)) !== null) {
+      if (match.index > last) out += esc(line.slice(last, match.index));
+      const cls = classify(match[0]);
+      out += '<span class="tok-' + cls + '">' + esc(match[0]) + '</span>';
+      last = match.index + match[0].length;
+    }
+    return last < line.length ? out + esc(line.slice(last)) : out;
+  }
+  const TS_KW = /^(?:import|export|from|const|let|var|function|return|class|interface|type|enum|extends|implements|if|else|for|while|switch|case|default|break|continue|new|try|catch|finally|throw|async|await|readonly|private|public|protected|static|true|false|null|undefined|this|super|of|in|as|typeof|instanceof|void)$/;
+  const TS_RE = /(\\/\\/.*$|\\/\\*[\\s\\S]*?\\*\\/|'(?:\\\\.|[^'\\\\])*'|"(?:\\\\.|[^"\\\\])*"|\`(?:\\\\.|[^\`\\\\])*\`|@[A-Za-z_]\\w*|\\b(?:import|export|from|const|let|var|function|return|class|interface|type|enum|extends|implements|if|else|for|while|switch|case|default|break|continue|new|try|catch|finally|throw|async|await|readonly|private|public|protected|static|true|false|null|undefined|this|super|of|in|as|typeof|instanceof|void)\\b|\\b\\d+(?:\\.\\d+)?\\b|\\b[A-Z][A-Za-z0-9_]*\\b|\\b[a-z_$][\\w$]*(?=\\s*\\())/gm;
+  const HTML_RE = /(<!--[\\s\\S]*?-->|\\{\\{[\\s\\S]*?\\}\\}|@[a-z]+\\b|<\\/?[A-Za-z][\\w-]*|\\/?\\s*>|'(?:\\\\.|[^'\\\\])*'|"(?:\\\\.|[^"\\\\])*"|(?:\\[\\([\\w.-]+\\)\\]|\\[[\\w.-]+\\]|\\([\\w.-]+\\)|\\*[A-Za-z][\\w-]*|#[A-Za-z][\\w-]*|[a-zA-Z_:][\\w:.-]*)(?=\\s*=))/g;
+  const CSS_RE = /(\\/\\*[\\s\\S]*?\\*\\/|\\/\\/.*$|'(?:\\\\.|[^'\\\\])*'|"(?:\\\\.|[^"\\\\])*"|@[a-z-]+|\\b\\d+(?:\\.\\d+)?(?:px|rem|em|%|vh|vw|ms|s|deg)?\\b|[a-z-]+(?=\\s*:)|#[0-9a-fA-F]{3,8}\\b)/gm;`;
+}
+
+function buildHighlightRunnerScript(): string {
+  return `  function classifyTs(m) {
+    if (m.startsWith('//') || m.startsWith('/*')) return 'comment';
+    if (m[0] === "'" || m[0] === '"' || m[0] === '\`') return 'string';
+    if (m[0] === '@') return 'decorator';
+    if (/^\\d/.test(m)) return 'number';
+    if (/^[A-Z]/.test(m)) return 'type';
+    return TS_KW.test(m) ? 'keyword' : 'fn';
+  }
+  function classifyHtml(m) {
+    if (m.startsWith('<!--')) return 'comment';
+    if (m.startsWith('{{')) return 'interp';
+    if (m[0] === '@') return 'keyword';
+    if (m[0] === "'" || m[0] === '"') return 'string';
+    return m[0] === '<' || m.endsWith('>') ? 'tag' : 'attr';
+  }
+  function classifyCss(m) {
+    if (m.startsWith('/*') || m.startsWith('//')) return 'comment';
+    if (m[0] === "'" || m[0] === '"') return 'string';
+    if (m[0] === '@') return 'keyword';
+    return m[0] === '#' || /^\\d/.test(m) ? 'number' : 'prop';
+  }
+  function highlightCodeBlocks() {
+    for (const block of document.querySelectorAll('.source-context')) {
+      const lang = block.getAttribute('data-lang') || 'ts';
+      const re = lang === 'html' ? HTML_RE : lang === 'css' ? CSS_RE : TS_RE;
+      const classify = lang === 'html' ? classifyHtml : lang === 'css' ? classifyCss : classifyTs;
+      for (const cell of block.querySelectorAll('.code-text')) {
+        const raw = cell.textContent || '';
+        if (raw.trim()) cell.innerHTML = tokenize(raw, re, classify);
+      }
+    }
+  }
+  highlightCodeBlocks();`;
+}
+
 export function buildScript(): string {
   return [
     '',
@@ -138,6 +236,12 @@ export function buildScript(): string {
     buildFilterFunctionScript(),
     '',
     buildFilterListenersScript(),
+    '',
+    buildBreakdownPickersScript(),
+    '',
+    buildHighlightHelpersScript(),
+    '',
+    buildHighlightRunnerScript(),
     '})();',
   ].join('\n');
 }

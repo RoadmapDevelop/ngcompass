@@ -12,7 +12,7 @@ const DEFAULT_EXCLUDE = [
 function renderConfigTemplate(include, exclude) {
   const inc = (include ?? DEFAULT_INCLUDE).map((p) => `    '${p}',`).join('\n');
   const exc = (exclude ?? DEFAULT_EXCLUDE).map((p) => `    '${p}',`).join('\n');
-  return `import { defineConfig } from '@ngcompass/config';
+  return `import { defineConfig } from 'ngcompass';
 
 export default defineConfig({
   extends: 'ngcompass:recommended',

@@ -17,6 +17,20 @@ import {
   type FileBucket,
 } from './view-model.js';
 
+function detectCodeLanguage(filePath: string): string {
+  const lower = filePath.toLowerCase();
+  if (lower.endsWith('.html') || lower.endsWith('.htm')) return 'html';
+  if (
+    lower.endsWith('.css') ||
+    lower.endsWith('.scss') ||
+    lower.endsWith('.sass') ||
+    lower.endsWith('.less')
+  ) {
+    return 'css';
+  }
+  return 'ts';
+}
+
 function buildSourceContext(
   failure: RuleFailure,
   sourceReader: SourceReader
@@ -28,6 +42,7 @@ function buildSourceContext(
   const start = Math.max(0, targetIndex - 2);
   const end = Math.min(lines.length, targetIndex + 3);
   const width = String(end).length;
+  const lang = detectCodeLanguage(failure.filePath);
 
   const rows = lines
     .slice(start, end)
@@ -39,7 +54,7 @@ function buildSourceContext(
     .join('\n');
 
   return `
-<div class="source-context">
+<div class="source-context" data-lang="${lang}">
   <div class="source-title">Source context</div>
   <pre><code>${rows}</code></pre>
 </div>`;
@@ -57,7 +72,8 @@ function buildRecommendation(failure: RuleFailure): string {
 
 function formatIssueLocation(failure: RuleFailure): string {
   if (typeof failure.line !== 'number') return 'β€”';
-  const colSuffix = typeof failure.column === 'number' ? `:${failure.column}` : '';
+  const colSuffix =
+    typeof failure.column === 'number' ? `:${failure.column}` : '';
   return `L${failure.line}${colSuffix}`;
 }
 

@@ -81,16 +81,14 @@ describe('ConsoleReporter', () => {
       expect(output).toContain('1 files skipped');
     });
 
-    it('outputs file header and violation line for a failure', () => {
+    it('outputs badge, location, right-aligned rule ID, and message for a failure', () => {
       reporter.report([makeResult([makeFailure()])]);
-      const output = out.lines.join('\n');
+      const output = stripAnsi(out.lines.join('\n'));
 
-      expect(output).toMatch(/FAIL/i);
-      expect(output).toMatch(/src[\\\/]app\.component\.ts/);
-
-      expect(output).toContain('❯');
-      expect(output).toMatch(/5:1/);
-      expect(output).toContain('prefer-on-push');
+      expect(output).toMatch(
+        /ERROR\s+src[\\\/]app\.component\.ts:5:1\s+prefer-on-push/
+      );
+      expect(output).toContain('Use OnPush change detection');
     });
 
     it('counts errors vs warnings correctly in summary', () => {
@@ -145,21 +143,85 @@ describe('ConsoleReporter', () => {
         ]),
       ]);
 
-      const headerLines = out.lines.filter((l) =>
-        l.match(/(FAIL|WARN)\s+.*\.component\.ts/)
-      );
+      const headerLines = out.lines
+        .map(stripAnsi)
+        .filter((l) => l.match(/(ERROR|WARN)\s+.*\.component\.ts/));
       expect(headerLines[0]).toContain('a.component.ts');
       expect(headerLines[1]).toContain('z.component.ts');
     });
-    it('outputs recommendation with » icon when fix is present', () => {
+    it('outputs hint with > chevron when fix is present', () => {
       reporter.report([
         makeResult([makeFailure({ fix: 'Step one. Step two.' })]),
       ]);
-      const output = out.lines.join('\n');
-      expect(output).toMatch(/».*Step one. Step two/);
+      const output = stripAnsi(out.lines.join('\n'));
+      expect(output).toMatch(/^>\s+Step one\. Step two\.$/m);
     });
 
-    it('renders external HTML code frames with aligned gutters and HTML content', () => {
+    it('renders bordered TypeScript code frames with active line marker, carets, and hint', () => {
+      const tsPath = 'src/app/orders/invalid-triple-nesting.component.ts';
+      reporter = new ConsoleReporter(out.output, undefined, {
+        readLines: () => [
+          ...Array.from({ length: 11 }, (_, i) => `// line ${i + 1}`),
+          '// Nested subscribe inside subscribe',
+          "of('user').subscribe(user => {",
+          "  of('orders').subscribe(orders => {",
+          "    of('details').subscribe(details => {",
+          '    });',
+        ],
+      });
+
+      reporter.report([
+        makeResult([
+          makeFailure({
+            filePath: tsPath,
+            line: 14,
+            column: 5,
+            ruleName: 'rxjs-no-nested-subscribe',
+            message:
+              'Nested subscribe() calls make stream lifetimes harder to reason about and can leak work.',
+            fix: 'Flatten the stream with switchMap, mergeMap, concatMap, or exhaustMap.',
+          }),
+        ]),
+      ]);
+
+      const physicalLines = out.lines.flatMap((line) =>
+        stripAnsi(line).split('\n')
+      );
+      expect(
+        physicalLines.some((line) =>
+          /ERROR\s+.*invalid-triple-nesting\.component\.ts:14:5\s+rxjs-no-nested-subscribe/.test(
+            line
+          )
+        )
+      ).toBe(true);
+      expect(physicalLines.some((line) => line.startsWith('╭─'))).toBe(true);
+      expect(
+        physicalLines.some((line) =>
+          line.includes('│    12   // Nested subscribe inside subscribe')
+        )
+      ).toBe(true);
+      expect(
+        physicalLines.some((line) =>
+          line.includes("│  > 14     of('orders').subscribe(orders => {")
+        )
+      ).toBe(true);
+      expect(
+        physicalLines.some((line) =>
+          line.includes('│           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^')
+        )
+      ).toBe(true);
+      expect(
+        physicalLines.some((line) =>
+          line.includes("│    15       of('details').subscribe(details => {")
+        )
+      ).toBe(true);
+      expect(physicalLines.some((line) => line.startsWith('╰─'))).toBe(true);
+      expect(physicalLines).toContain(
+        '> Flatten the stream with switchMap, mergeMap, concatMap, or exhaustMap.'
+      );
+    });
+
+    it('renders external HTML code frames in a rounded border with aligned gutters', () => {
       const htmlPath = 'src/app.component.html';
       reporter = new ConsoleReporter(out.output, undefined, {
         readLines: () => [
@@ -183,13 +245,21 @@ describe('ConsoleReporter', () => {
       const physicalLines = out.lines.flatMap((line) =>
         stripAnsi(line).split('\n')
       );
-      expect(physicalLines).toContain('    1 | <section>');
-      expect(physicalLines).toContain(
-        '  > 2 |   <button type="button" (click)="save()">{{ label() }}</button>'
-      );
-      expect(physicalLines.some((line) => line.includes('    |   ^'))).toBe(
+      expect(physicalLines.some((line) => line.startsWith('╭─'))).toBe(true);
+      expect(
+        physicalLines.some((line) => line.includes('│     1   <section>'))
+      ).toBe(true);
+      expect(
+        physicalLines.some((line) =>
+          line.includes(
+            '│  >  2     <button type="button" (click)="save()">{{ label() }}</button>'
+          )
+        )
+      ).toBe(true);
+      expect(physicalLines.some((line) => line.includes('│           ^'))).toBe(
         true
       );
+      expect(physicalLines.some((line) => line.startsWith('╰─'))).toBe(true);
     });
 
     it('uses warn instead of warning in compact mode', () => {

@@ -84,7 +84,7 @@ export async function emitCircularJsonExport(
     const finalPath = path.resolve(process.cwd(), outputPath);
     await fs.writeFile(finalPath, content, 'utf8');
     const relPath = path.relative(process.cwd(), finalPath) || finalPath;
-    process.stderr.write(`${pc.green('✔')} Wrote JSON graph to ${relPath}\n`);
+    process.stderr.write(`${pc.green('❯')} Wrote JSON graph to ${relPath}\n`);
     return;
   }
 
@@ -103,12 +103,12 @@ export function emitCircularConsoleReport(
 
   if (focusFile) {
     reporter.info(
-      `\n${pc.green('✔')} No circular dependencies found near ${pc.cyan(toRelativeCircularPath(focusFile))}.\n`
+      `\n${pc.green('❯')} No circular dependencies found near ${pc.cyan(toRelativeCircularPath(focusFile))}.\n`
     );
     return;
   }
 
-  reporter.info(`\n${pc.green('✔')} No circular dependencies found.\n`);
+  reporter.info(`\n${pc.green('❯')} No circular dependencies found.\n`);
 }
 
 function formatCyclesReport(

@@ -58,7 +58,7 @@ describe('ng-add schematic', () => {
 
         expect(tree.files).toContain('/ngcompass.config.ts');
         const config = tree.readContent('/ngcompass.config.ts');
-        expect(config).toContain("from '@ngcompass/config'");
+        expect(config).toContain("from 'ngcompass'");
         expect(config).toContain('extends:');
         expect(config).toContain('ngcompass:recommended');
     });

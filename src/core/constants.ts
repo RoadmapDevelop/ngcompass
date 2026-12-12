@@ -1,4 +1,4 @@
-export const PACKAGE_VERSION = 'v0.2.6-beta';
+export const PACKAGE_VERSION = 'v0.3.0';
 
 export const CACHE_VERSION = '1.0.0';
 

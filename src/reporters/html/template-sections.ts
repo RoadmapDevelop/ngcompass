@@ -61,13 +61,13 @@ interface StatCardSpec {
 
 export function buildHeadSection(projectName: string): string {
   return `<head>
-  <meta charset=”UTF-8”>
-  <meta name=”viewport” content=”width=device-width, initial-scale=1.0”>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>ngcompass &mdash; ${escapeHtml(projectName)}</title>
-  <link rel=”icon” type=”image/png” href=”${brandLogoSrc()}”>
-  <link rel=”preconnect” href=”https://fonts.googleapis.com”>
-  <link rel=”preconnect” href=”https://fonts.gstatic.com” crossorigin>
-  <link href=”https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap” rel=”stylesheet”>
+  <link rel="icon" type="image/png" href="${brandLogoSrc()}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
   <style>${buildStyles()}</style>
 </head>`;
 }
@@ -102,18 +102,50 @@ function buildStatCard(spec: StatCardSpec): string {
           </div>`;
 }
 
-function buildStatsCards(hero: HeroSectionModel): string {
+function buildBaseStatCardSpecs(hero: HeroSectionModel): StatCardSpec[] {
   const errorTone = hero.totalErrors > 0 ? 'destructive' : undefined;
   const warningTone = hero.totalWarnings > 0 ? 'warning' : undefined;
   const skippedTone = hero.skippedFileCount > 0 ? 'warning' : undefined;
-  const cards: StatCardSpec[] = [
-    { label: 'Errors', value: hero.totalErrors, icon: iconAlert(), iconTone: errorTone, valueTone: errorTone },
-    { label: 'Warnings', value: hero.totalWarnings, icon: iconWarning(), iconTone: warningTone, valueTone: warningTone },
-    { label: 'Files with issues', value: hero.affectedFiles, icon: iconFile() },
-    { label: 'Violations', value: hero.totalViolations, icon: iconList(), iconTone: hero.totalViolations > 0 ? 'destructive' : undefined },
-    { label: 'Skipped', value: hero.skippedFileCount, icon: iconWarning(), iconTone: skippedTone, valueTone: skippedTone },
+  return [
+    {
+      label: 'Errors',
+      value: hero.totalErrors,
+      icon: iconAlert(),
+      iconTone: errorTone,
+      valueTone: errorTone,
+    },
+    {
+      label: 'Warnings',
+      value: hero.totalWarnings,
+      icon: iconWarning(),
+      iconTone: warningTone,
+      valueTone: warningTone,
+    },
+    {
+      label: 'Files with issues',
+      value: hero.affectedFiles,
+      icon: iconFile(),
+    },
+    {
+      label: 'Violations',
+      value: hero.totalViolations,
+      icon: iconList(),
+      iconTone: hero.totalViolations > 0 ? 'destructive' : undefined,
+    },
+    {
+      label: 'Skipped',
+      value: hero.skippedFileCount,
+      icon: iconWarning(),
+      iconTone: skippedTone,
+      valueTone: skippedTone,
+    },
   ];
-  const baseHtml = cards.map(buildStatCard).join('\n          ');
+}
+
+function buildStatsCards(hero: HeroSectionModel): string {
+  const baseHtml = buildBaseStatCardSpecs(hero)
+    .map(buildStatCard)
+    .join('\n          ');
   if (hero.suppressedByBaseline <= 0) return `${baseHtml}\n          `;
   const baselineCard = buildStatCard({
     label: 'Hidden by baseline',
@@ -137,54 +169,43 @@ export function buildHeroSection(hero: HeroSectionModel): string {
       </div>`;
 }
 
-function buildTopRulesHtml(
-  topRules: ReadonlyArray<[string, number]>,
-  topRuleMax: number
-): string {
+function buildTopRulesHtml(topRules: ReadonlyArray<[string, number]>): string {
   if (topRules.length === 0) {
-    return '<div class="rule-item"><div class="rule-top"><span class="rule-name">No rule violations</span><span class="rule-count">0</span></div><div class="rule-bar"><span style="width:0%"></span></div></div>';
+    return '<div class="category-empty">None</div>';
   }
+  const max = topRules[0]?.[1] ?? 1;
   return topRules
-    .map(
-      ([ruleName, count]) => `
-<div class="rule-item ${categoryColorClass(categoryForRule(ruleName))}">
-  <div class="rule-top">
-    <span class="rule-name">${escapeHtml(ruleName)}</span>
-    <span class="rule-count">${count.toLocaleString()}</span>
-  </div>
-  <div class="rule-bar"><span style="width:${Math.max(8, Math.round((count / topRuleMax) * 100))}%"></span></div>
-</div>`
-    )
+    .map(([ruleName, count]) => {
+      const width = Math.max(4, Math.round((count / max) * 100));
+      const escaped = escapeHtml(ruleName);
+      const colorClass = categoryColorClass(categoryForRule(ruleName));
+      return `<button type="button" class="breakdown-row rule-item ${colorClass}" data-pick-rule="${escaped}" style="--bar:${width}%"><span class="rule-name">${escaped}</span><span class="rule-count">${count.toLocaleString()}</span></button>`;
+    })
     .join('\n');
 }
 
 export function buildSummaryStripSection(strip: SummaryStripModel): string {
   if (!strip.hasIssues) return '';
-  const topRuleMax = strip.topRules[0]?.[1] ?? 1;
-  const rulesHtml = buildTopRulesHtml(strip.topRules, topRuleMax);
+  const rulesHtml = buildTopRulesHtml(strip.topRules);
 
   return `
-        <section class="summary-strip">
-          <div class="card">
-            <div class="card-head">
-              <div class="card-title">Severity breakdown</div>
-              <div class="files-count">${strip.totalViolations.toLocaleString()} total</div>
+        <section class="card summary-strip">
+          ${buildSeverityChart(strip.severityCounts, strip.totalViolations)}
+          <div class="summary-grid">
+            <div class="summary-pane">
+              <div class="summary-head">
+                <div class="summary-title">Top rules</div>
+                <div class="files-count">${strip.topRules.length.toLocaleString()}</div>
+              </div>
+              <div class="rule-list">${rulesHtml}</div>
             </div>
-            <div class="card-body">${buildSeverityChart(strip.severityCounts, strip.totalViolations)}</div>
-          </div>
-          <div class="card">
-            <div class="card-head">
-              <div class="card-title">Top rules</div>
-              <div class="files-count">${strip.topRules.length.toLocaleString()}</div>
+            <div class="summary-pane">
+              <div class="summary-head">
+                <div class="summary-title">Category breakdown</div>
+                <div class="files-count">${strip.categoryCounts.length.toLocaleString()}</div>
+              </div>
+              ${buildCategoryChart(strip.categoryCounts, strip.totalViolations)}
             </div>
-            <div class="card-body"><div class="rule-list">${rulesHtml}</div></div>
-          </div>
-          <div class="card">
-            <div class="card-head">
-              <div class="card-title">Category breakdown</div>
-              <div class="files-count">${strip.categoryCounts.length.toLocaleString()}</div>
-            </div>
-            <div class="card-body">${buildCategoryChart(strip.categoryCounts, strip.totalViolations)}</div>
           </div>
         </section>
         `;

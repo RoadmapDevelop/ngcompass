@@ -30,7 +30,7 @@ describe('initConfig', () => {
     const content = await fs.readFile(configPath, 'utf-8');
 
     expect(result.success).toBe(true);
-    expect(content).toBe(`import { defineConfig } from '@ngcompass/config';
+    expect(content).toBe(`import { defineConfig } from 'ngcompass';
 
 export default defineConfig({
   extends: 'ngcompass:recommended',

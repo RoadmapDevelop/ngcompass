@@ -1,23 +1,28 @@
 import type { RuleFailure } from '../../core/index.js';
 import pc from 'picocolors';
-import {
-  buildFileBadge,
-  buildIndexedSeparator,
-} from '../formatting/blocks.js';
 import { renderCodeFrame } from '../formatting/code-frame.js';
 import { isErrorSeverity } from '../formatting/severity-utils.js';
+import {
+  paintDiagnosticMessage,
+  paintHint,
+  paintLocation,
+  paintRuleName,
+  paintSeverityBadge,
+  resolveFrameWidth,
+  stripAnsi,
+} from '../formatting/terminal-theme.js';
 import type { ReporterOutput, SourceReader } from '../models/index.js';
 import { computeLocationWidth, sortedByPosition } from './grouping.js';
 
 const TYPE_WIDTH_COMPACT = 5;
+const MIN_HEADER_GAP = 2;
 const TRAILING_PERIOD_RE = /\.$/;
 
 interface FailureCard {
   readonly failure: RuleFailure;
-  readonly index: number;
-  readonly total: number;
   readonly relFilePath: string;
   readonly sourceLines: string[];
+  readonly frameWidth: number;
 }
 
 export interface DiagnosticRenderContext {
@@ -61,24 +66,25 @@ function buildCompactRecommendationLine(
   return `${messageIndent}${pc.yellow('→')} ${pc.gray(fix)}`;
 }
 
-function buildCardHeader(failure: RuleFailure, filePath: string): string {
-  if (isErrorSeverity(failure.severity)) {
-    return buildFileBadge('FAIL', 'error', filePath);
-  }
+function buildCardHeader(card: FailureCard): string {
+  const isError = isErrorSeverity(card.failure.severity);
+  const badge = paintSeverityBadge(isError);
+  const location = paintLocation(
+    `${card.relFilePath}:${card.failure.line}:${card.failure.column}`
+  );
+  const left = `${badge} ${location}`;
+  const right = paintRuleName(card.failure.ruleName);
+  const gapSize = Math.max(
+    MIN_HEADER_GAP,
+    card.frameWidth - stripAnsi(left).length - stripAnsi(right).length
+  );
 
-  return `${pc.bgYellow(pc.white(pc.bold(' WARN ')))} ${filePath}`;
+  return `${left}${' '.repeat(gapSize)}${right}`;
 }
 
 function buildCardMessageLine(failure: RuleFailure): string {
   const isError = isErrorSeverity(failure.severity);
-  const message = failure.message.replace(TRAILING_PERIOD_RE, '');
-  const coloredMsg = isError ? pc.red(message) : pc.yellow(message);
-  return `${coloredMsg}  ${pc.dim(failure.ruleName)}`;
-}
-
-function buildCardLocationLine(failure: RuleFailure, filePath: string): string {
-  const loc = pc.cyan(`${filePath}:${failure.line}:${failure.column}`);
-  return `${pc.cyan('❯')} ${loc}`;
+  return paintDiagnosticMessage(failure.message, isError);
 }
 
 function renderCompactFileBlock(
@@ -122,46 +128,38 @@ export function renderCompactBlocks(
   }
 }
 
-function renderCardCodeFrame(
-  card: FailureCard,
-  out: ReporterOutput
-): void {
+function renderCardCodeFrame(card: FailureCard, out: ReporterOutput): void {
   if (card.sourceLines.length === 0) return;
 
+  const isError = isErrorSeverity(card.failure.severity);
   const frameLines = renderCodeFrame(card.sourceLines, {
     line: card.failure.line,
     column: card.failure.column,
     filePath: card.failure.filePath,
+    severity: isError ? 'error' : 'warn',
+    width: card.frameWidth,
   });
   for (const line of frameLines) {
     out.write(line);
   }
 }
 
-function renderRichCard(
-  card: FailureCard,
-  ctx: DiagnosticRenderContext
-): void {
+function renderRichCard(card: FailureCard, ctx: DiagnosticRenderContext): void {
   ctx.out.write('');
-  ctx.out.write(buildIndexedSeparator(card.index, card.total));
-  ctx.out.write('');
-  ctx.out.write(buildCardHeader(card.failure, card.relFilePath));
+  ctx.out.write(buildCardHeader(card));
   ctx.out.write(buildCardMessageLine(card.failure));
-  ctx.out.write(buildCardLocationLine(card.failure, card.relFilePath));
-  ctx.out.write('');
   renderCardCodeFrame(card, ctx.out);
-  ctx.out.write('');
   if (card.failure.fix && !ctx.noRecommendation) {
-    ctx.out.write(`${pc.gray('»')} ${pc.gray(card.failure.fix)}`);
-    ctx.out.write('');
+    ctx.out.write(paintHint(card.failure.fix));
   }
+  ctx.out.write('');
 }
 
 export function renderRichBlocks(
   input: RichBlocksInput,
   ctx: DiagnosticRenderContext
 ): void {
-  let globalIndex = 0;
+  const frameWidth = resolveFrameWidth();
 
   for (const filePath of input.sortedFilePaths) {
     const failures = input.byFile.get(filePath);
@@ -169,19 +167,16 @@ export function renderRichBlocks(
     const sorted = sortedByPosition(failures);
     const sourceLines = ctx.sourceReader.readLines(sorted[0]?.filePath ?? '');
 
-    for (let offset = 0; offset < sorted.length; offset++) {
+    for (const failure of sorted) {
       renderRichCard(
         {
-          failure: sorted[offset],
-          index: globalIndex + offset + 1,
-          total: input.total,
+          failure,
           relFilePath: filePath,
           sourceLines,
+          frameWidth,
         },
         ctx
       );
     }
-
-    globalIndex += sorted.length;
   }
 }

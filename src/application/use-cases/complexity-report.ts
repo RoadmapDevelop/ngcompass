@@ -204,7 +204,7 @@ export async function writeComplexityJsonFile(
 
   const relPath = path.relative(process.cwd(), finalPath) || finalPath;
   reporter.info(
-    `\n${pc.green('✔')} Complexity report written to ${pc.cyan(relPath)}\n`
+    `\n${pc.green('❯')} Complexity report written to ${pc.cyan(relPath)}\n`
   );
 }
 

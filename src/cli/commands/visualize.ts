@@ -160,7 +160,7 @@ async function writeOutput(input: VisualizeWriteInput): Promise<void> {
   await fs.writeFile(finalPath, body, 'utf8');
 
   const relPath = path.relative(process.cwd(), finalPath) || finalPath;
-  reporter.info(`\n${pc.green('✔')} Written to ${pc.cyan(relPath)}\n`);
+  reporter.info(`\n${pc.green('❯')} Written to ${pc.cyan(relPath)}\n`);
 }
 
 function laneHeading(lane: UnitLane): string {
