@@ -125,7 +125,10 @@ describe('detectAngularWorkspaceIncludes', () => {
 
     await fs.writeFile(
       path.join(cwd, 'angular.json'),
-      JSON.stringify({ version: 2, projects: { shell: 'apps/shell', ui: 'libs/ui' } })
+      JSON.stringify({
+        version: 2,
+        projects: { shell: 'apps/shell', ui: 'libs/ui' },
+      })
     );
     await fs.writeFile(
       path.join(cwd, 'apps', 'shell', 'project.json'),
@@ -149,7 +152,10 @@ describe('detectAngularWorkspaceIncludes', () => {
 
     await fs.writeFile(
       path.join(cwd, 'angular.json'),
-      JSON.stringify({ version: 2, projects: { shell: 'apps/shell', ui: 'libs/ui' } })
+      JSON.stringify({
+        version: 2,
+        projects: { shell: 'apps/shell', ui: 'libs/ui' },
+      })
     );
 
     await expect(detectAngularWorkspaceIncludes(cwd)).resolves.toEqual([

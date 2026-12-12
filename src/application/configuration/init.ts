@@ -171,9 +171,7 @@ async function resolveNxProjectSourceRoot(
   return normalizeProjectPath(`${projectPath}/src`);
 }
 
-function buildSourceRootIncludes(
-  sourceRoots: ReadonlyArray<string>
-): string[] {
+function buildSourceRootIncludes(sourceRoots: ReadonlyArray<string>): string[] {
   const includes: string[] = [];
   for (const root of sourceRoots) {
     includes.push(`${root}/**/*.ts`);

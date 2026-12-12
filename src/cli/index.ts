@@ -1,10 +1,13 @@
 import { Command } from 'commander';
-import { enableDebug, PACKAGE_VERSION, type CacheContext } from '../core/index.js';
+import {
+  enableDebug,
+  PACKAGE_VERSION,
+  type CacheContext,
+} from '../core/index.js';
 import {
   createNgCompass,
   printError,
   restoreCursor,
-  type CreateNgCompassOptions,
 } from '../application/index.js';
 import { registerCommands } from './commands/index.js';
 import { maybeRespawnWithExposeGc } from './gc-respawn.js';
@@ -135,7 +138,7 @@ function registerProcessSignalHandlers(cache: CacheContext): void {
 }
 
 export async function run(
-  compositionOptions: CreateNgCompassOptions = {}
+  compositionOptions: Parameters<typeof createNgCompass>[0] = {}
 ): Promise<void> {
   maybeRespawnWithExposeGc();
 

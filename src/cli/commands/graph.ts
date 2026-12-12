@@ -3,7 +3,10 @@ import path from 'node:path';
 import process from 'node:process';
 import { Command } from 'commander';
 import pc from 'picocolors';
-import { CacheContext, createRuntimeCache } from '../../infrastructure/index.js';
+import {
+  CacheContext,
+  createRuntimeCache,
+} from '../../infrastructure/index.js';
 import type { ParserOptions } from '../../core/index.js';
 import { getReporter, type Reporter } from '../../reporters/index.js';
 import {
@@ -84,7 +87,10 @@ async function loadGraphInputs(
   rawOptions: GraphOptions,
   state: GraphRunState
 ): Promise<
-  | { readonly files: readonly string[]; readonly parserOptions: ParserOptions | undefined }
+  | {
+      readonly files: readonly string[];
+      readonly parserOptions: ParserOptions | undefined;
+    }
   | undefined
 > {
   const stepOptions = {

@@ -117,7 +117,9 @@ function formatCyclesReport(
 ): string {
   const lines: string[] = [
     '',
-    pc.red(`✖ Found ${cycles.length} circular ${pluralizeDependency(cycles.length)}`),
+    pc.red(
+      `✖ Found ${cycles.length} circular ${pluralizeDependency(cycles.length)}`
+    ),
     '',
   ];
 

@@ -3,8 +3,19 @@
  */
 export * from './baseline/index.js';
 export * from './configuration/index.js';
+import {
+  createNgCompass as composeNgCompass,
+  type CreateNgCompassOptions,
+  type NgCompassApplication,
+} from './composition/create-ngcompass.js';
+
+export function createNgCompass(
+  options: CreateNgCompassOptions = {}
+): NgCompassApplication {
+  return composeNgCompass(options);
+}
+
 export {
-  createNgCompass,
   type CreateNgCompassOptions,
   type NgCompassApplication,
   type NgCompassWorkerPaths,

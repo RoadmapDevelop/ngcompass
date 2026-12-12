@@ -188,7 +188,10 @@ function printLane(lane: UnitLane, reporter: Reporter): void {
 }
 
 function printSummary(graph: FileUnitGraph, reporter: Reporter): void {
-  const boxCount = graph.lanes.reduce((sum, lane) => sum + lane.boxes.length, 0);
+  const boxCount = graph.lanes.reduce(
+    (sum, lane) => sum + lane.boxes.length,
+    0
+  );
   reporter.info(
     `${pc.bold('Unit')} ${pc.cyan(graph.className ?? toRelative(graph.entryFile))} — ` +
       `${graph.lanes.length} lanes, ${boxCount} symbols, ${graph.edges.length} edges`

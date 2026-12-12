@@ -3,7 +3,10 @@ import path from 'node:path';
 import process from 'node:process';
 import pc from 'picocolors';
 import type { Reporter } from '../../reporters/index.js';
-import type { FileComplexity, FunctionComplexity } from '../../analysis/index.js';
+import type {
+  FileComplexity,
+  FunctionComplexity,
+} from '../../analysis/index.js';
 
 export type SortMetric = 'cyclomatic' | 'cognitive';
 
@@ -36,7 +39,9 @@ export interface ComplexityReport {
   readonly files: readonly FileReport[];
 }
 
-export function parseComplexityMin(raw: string | undefined): number | undefined {
+export function parseComplexityMin(
+  raw: string | undefined
+): number | undefined {
   if (raw === undefined) return 0;
   const value = Number(raw);
   if (!Number.isInteger(value) || value < 0) return undefined;
@@ -208,10 +213,7 @@ export async function writeComplexityJsonFile(
   );
 }
 
-function printFileComplexityReport(
-  file: FileReport,
-  reporter: Reporter
-): void {
+function printFileComplexityReport(file: FileReport, reporter: Reporter): void {
   reporter.info(
     `\n${pc.cyan(file.filePath)} ` +
       pc.dim(

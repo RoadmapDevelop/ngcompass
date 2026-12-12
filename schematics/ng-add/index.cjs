@@ -44,10 +44,13 @@ function readJsonObject(tree, filePath, logger) {
   if (!buffer) return undefined;
   try {
     const value = JSON.parse(buffer.toString('utf-8'));
-    if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+    if (typeof value !== 'object' || value === null || Array.isArray(value))
+      return undefined;
     return value;
   } catch (err) {
-    logger.debug(`Failed to parse ${filePath}: ${err instanceof Error ? err.message : String(err)}`);
+    logger.debug(
+      `Failed to parse ${filePath}: ${err instanceof Error ? err.message : String(err)}`
+    );
     return undefined;
   }
 }
@@ -68,7 +71,12 @@ function detectWorkspaceIncludes(tree, logger) {
   if (!workspace) return undefined;
 
   const projects = workspace['projects'];
-  if (typeof projects !== 'object' || projects === null || Array.isArray(projects)) return undefined;
+  if (
+    typeof projects !== 'object' ||
+    projects === null ||
+    Array.isArray(projects)
+  )
+    return undefined;
 
   const seen = new Set();
   const roots = [];
@@ -76,7 +84,11 @@ function detectWorkspaceIncludes(tree, logger) {
   for (const project of Object.values(projects)) {
     let sourceRoot;
 
-    if (typeof project === 'object' && project !== null && !Array.isArray(project)) {
+    if (
+      typeof project === 'object' &&
+      project !== null &&
+      !Array.isArray(project)
+    ) {
       const sr = project['sourceRoot'];
       const r = project['root'];
       if (typeof sr === 'string' && sr.trim() !== '') {
@@ -130,7 +142,11 @@ function insertNpmScript(tree, logger) {
     return;
   }
 
-  if (!pkg.scripts || typeof pkg.scripts !== 'object' || Array.isArray(pkg.scripts)) {
+  if (
+    !pkg.scripts ||
+    typeof pkg.scripts !== 'object' ||
+    Array.isArray(pkg.scripts)
+  ) {
     pkg.scripts = {};
   }
 
