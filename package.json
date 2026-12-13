@@ -4,6 +4,10 @@
   "private": false,
   "description": "Angular static analysis tool for architecture, performance, SSR, and code quality",
   "homepage": "https://www.ngcompass.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RoadmapDevelop/ngcompass.git"
+  },
   "type": "module",
   "sideEffects": false,
   "bin": {
