@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'Run npm publish with --dry-run (no package published)'
+        description: 'Run npm stage publish with --dry-run (no package staged)'
         type: boolean
         default: false
 
@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   publish:
-    name: Publish to npm (OIDC Trusted Publishing)
+    name: Stage release to npm (OIDC Trusted Publishing)
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -36,7 +36,7 @@ jobs:
           node-version: '22'
           cache: pnpm
 
-      - name: Ensure npm >= 11.5.1 for OIDC Trusted Publishing
+      - name: Ensure npm >= 11.15.0 for OIDC Staged Publishing
         run: |
           npm install -g npm@latest
           npm --version
@@ -79,15 +79,15 @@ jobs:
           pnpm run build:prod
           pnpm run prerelease:check
 
-      - name: Publish to npm
+      - name: Stage package to npm
         env:
           NODE_ENV: production
         shell: bash
         run: |
           if [[ "${{ inputs.dry_run }}" == "true" ]]; then
-            npm publish --dry-run --access public --tag "${{ steps.meta.outputs.dist_tag }}"
+            npm stage publish --dry-run --access public --tag "${{ steps.meta.outputs.dist_tag }}"
           else
-            npm publish --provenance --access public --tag "${{ steps.meta.outputs.dist_tag }}"
+            npm stage publish --provenance --access public --tag "${{ steps.meta.outputs.dist_tag }}"
           fi
 
       - name: Create GitHub Release
