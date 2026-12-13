@@ -1,0 +1,9 @@
+{
+  "name": "characterization-clean-app",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@angular/core": "^19.0.0",
+    "@angular/common": "^19.0.0"
+  }
+}

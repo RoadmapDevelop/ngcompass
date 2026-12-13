@@ -1,0 +1,10 @@
+{
+  "thresholds": {
+    "maxLength": 40,
+    "reviewLength": 30,
+    "maxParams": 3,
+    "maxNesting": 2,
+    "maxComplexity": 10
+  },
+  "permanentExceptions": []
+}

@@ -1,0 +1,118 @@
+{
+  "statusLabel": "FAILED",
+  "categoryOptions": [
+    "Correctness",
+    "Performance",
+    "SSR",
+    "Testing",
+    "Modern API",
+    "Reactivity",
+    "Security"
+  ],
+  "ruleOptions": [
+    "no-bypass-sanitization",
+    "no-document-access",
+    "no-ngafterviewinit",
+    "no-view-decorator",
+    "prefer-after-render-over-after-view-init",
+    "prefer-on-push-component-change-detection",
+    "rxjs-no-nested-subscribe",
+    "signal-prefer-input-signal",
+    "spec-no-focused-test",
+    "template-no-call-expression"
+  ],
+  "files": [
+    {
+      "filePath": "src/app/dashboard.component.ts",
+      "issues": [
+        {
+          "severity": "error",
+          "category": "Correctness",
+          "ruleId": "no-ngafterviewinit",
+          "location": "L56:3",
+          "message": "Avoid ngAfterViewInit; use afterNextRender() for one-shot DOM access or signals for derived view state."
+        },
+        {
+          "severity": "error",
+          "category": "Correctness",
+          "ruleId": "no-view-decorator",
+          "location": "L30:3",
+          "message": "Avoid @ViewChild(); use the viewChild() signal version instead."
+        },
+        {
+          "severity": "error",
+          "category": "Performance",
+          "ruleId": "prefer-on-push-component-change-detection",
+          "location": "L21:1",
+          "message": "Component 'DashboardComponent' uses default change detection, which can re-render more often than needed."
+        },
+        {
+          "severity": "warn",
+          "category": "Security",
+          "ruleId": "no-bypass-sanitization",
+          "location": "L64:31",
+          "message": "`bypassSecurityTrustHtml` bypasses Angular's HTML sanitization, which can expose unsafe content."
+        },
+        {
+          "severity": "warn",
+          "category": "SSR",
+          "ruleId": "no-document-access",
+          "location": "L57:16",
+          "message": "Direct access to `document` can run during SSR where browser globals do not exist."
+        },
+        {
+          "severity": "warn",
+          "category": "SSR",
+          "ruleId": "prefer-after-render-over-after-view-init",
+          "location": "L56:3",
+          "message": "`ngAfterViewInit` contains DOM access that can run before browser-only APIs are safe."
+        },
+        {
+          "severity": "warn",
+          "category": "Reactivity",
+          "ruleId": "rxjs-no-nested-subscribe",
+          "location": "L62:5",
+          "message": "Nested subscribe() calls make stream lifetimes harder to reason about and can leak work."
+        },
+        {
+          "severity": "warn",
+          "category": "Modern API",
+          "ruleId": "signal-prefer-input-signal",
+          "location": "L28:3",
+          "message": "'title' uses @Input(), which keeps this input outside Angular's signal graph. Standalone declarations benefit most from signal inputs."
+        }
+      ]
+    },
+    {
+      "filePath": "src/app/dashboard.component.spec.ts",
+      "issues": [
+        {
+          "severity": "error",
+          "category": "Testing",
+          "ruleId": "spec-no-focused-test",
+          "location": "L3:1",
+          "message": "`fdescribe` is a focused test helper that can skip the rest of the suite in CI."
+        },
+        {
+          "severity": "error",
+          "category": "Testing",
+          "ruleId": "spec-no-focused-test",
+          "location": "L4:3",
+          "message": "`fit` is a focused test helper that can skip the rest of the suite in CI."
+        }
+      ]
+    },
+    {
+      "filePath": "src/app/dashboard.component.html",
+      "issues": [
+        {
+          "severity": "error",
+          "category": "Performance",
+          "ruleId": "template-no-call-expression",
+          "location": "L8:11",
+          "message": "Template method calls run on every change detection cycle and can make rendering slower."
+        }
+      ]
+    }
+  ]
+}

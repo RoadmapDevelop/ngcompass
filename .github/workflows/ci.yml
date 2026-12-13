@@ -3,13 +3,9 @@ name: CI
 on:
   workflow_dispatch:
   push:
-    branches: [main, develop]
+    branches: [master, develop, 'release_*']
   pull_request:
-    branches: [main, develop]
-
-env:
-  TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
-  TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+    branches: [master, develop]
 
 jobs:
   ci:
@@ -32,31 +28,28 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Typecheck, Test, Build (via Turbo)
-        run: pnpm exec turbo typecheck test build --concurrency=4
+      - name: Typecheck, Build, and Test
+        run: |
+          pnpm run typecheck
+          pnpm run build:prod
+          pnpm run test
+          pnpm run validate:packages
 
       - name: CLI smoke test
-        run: node packages/cli/dist/cli.js --help
+        run: node dist/cli.js --help
 
-      - name: Pack & install smoke test
+      - name: Pack & install smoke test (single ngcompass package)
         shell: bash
         run: |
           PACKS_DIR="$RUNNER_TEMP/packs"
           SMOKE_DIR="$RUNNER_TEMP/ngcompass-smoke"
           mkdir -p "$PACKS_DIR" "$SMOKE_DIR"
 
-
-          for pkg in packages/ast packages/baseline packages/cache packages/cli packages/common \
-                     packages/config packages/engine packages/planner packages/reporters \
-                     packages/rules packages/scanner; do
-            (cd "$pkg" && pnpm pack --pack-destination "$PACKS_DIR")
-          done
-
+          pnpm pack --pack-destination "$PACKS_DIR"
 
           cd "$SMOKE_DIR"
           npm init -y
           npm install --no-save "$PACKS_DIR"/*.tgz
-
 
           echo "$SMOKE_DIR/node_modules/.bin" >> "$GITHUB_PATH"
 
@@ -81,10 +74,28 @@ jobs:
           echo "--- ngcompass baseline --help ---"
           ngcompass baseline --help
 
+      - name: Verify subpath exports from packed tarball
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP/ngcompass-smoke"
+          node --input-type=module -e "
+            const root = await import('ngcompass');
+            const nodeApi = await import('ngcompass/node');
+            const rules = await import('ngcompass/rules');
+            const reporters = await import('ngcompass/reporters');
+            const testing = await import('ngcompass/testing');
+            if (typeof root.defineConfig !== 'function') process.exit(1);
+            if (typeof nodeApi.createNgCompass !== 'function') process.exit(1);
+            if (typeof rules.createBuiltinRuleRegistry !== 'function') process.exit(1);
+            if (typeof reporters.getReporter !== 'function') process.exit(1);
+            if (typeof testing.runRuleInMemory !== 'function') process.exit(1);
+            console.log('OK: all 5 subpath exports verified');
+          "
+
       - name: Verify shebang preserved in dist
         shell: bash
         run: |
-          SHEBANG=$(head -1 packages/cli/dist/cli.js)
+          SHEBANG=$(head -1 dist/cli.js)
           echo "First line: $SHEBANG"
           echo "$SHEBANG" | grep -q '^#!' || (echo "ERROR: shebang missing from dist/cli.js" && exit 1)
 
@@ -214,10 +225,8 @@ jobs:
       - name: Verify exit codes
         shell: bash
         run: |
-
           ngcompass --version
           [ $? -eq 0 ] || (echo "ERROR: --version exited non-zero" && exit 1)
-
 
           if ngcompass __unknown_command__ 2>/dev/null; then
             echo "ERROR: unknown command exited 0"
@@ -231,23 +240,15 @@ jobs:
           NODE_ENV: production
         shell: bash
         run: |
-          pnpm exec turbo build:prod
-
-          for pkg in packages/ast packages/baseline packages/cache packages/cli packages/common \
-                     packages/config packages/engine packages/planner packages/reporters \
-                     packages/rules packages/scanner; do
-            echo "=== $pkg ==="
-            (cd "$pkg" && npm publish --dry-run 2>&1)
-          done
+          pnpm run build:prod
+          pnpm run validate:packages
+          npm publish --dry-run
 
       - name: Coverage gate
         if: matrix.os == 'ubuntu-latest' && matrix.node == '20.19.x'
-        run: |
-          pnpm test:coverage
-          node scripts/check-coverage.js
+        run: pnpm run test:coverage
 
       - name: Security audit
-
         if: matrix.os == 'ubuntu-latest' && matrix.node == '20.19.x'
         run: pnpm audit --audit-level high --prod
 

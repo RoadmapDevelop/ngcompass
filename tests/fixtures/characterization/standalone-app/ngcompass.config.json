@@ -1,0 +1,15 @@
+{
+  "extends": "ngcompass:all",
+  "include": ["src/**/*.ts", "src/**/*.html"],
+  "exclude": ["node_modules/**"],
+  "cache": {
+    "enabled": true,
+    "location": ".ngcompass-cache"
+  },
+  "profiles": {
+    "ci": {
+      "outputFormat": "json",
+      "failOnSeverity": "error"
+    }
+  }
+}

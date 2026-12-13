@@ -1,0 +1,120 @@
+{
+  "summary": {
+    "status": "failed",
+    "statusLabel": "FAILED",
+    "totalViolations": 11,
+    "totalErrors": 6,
+    "totalWarnings": 5,
+    "totalFiles": 3,
+    "scannedFiles": 2,
+    "discoveredFiles": 3,
+    "totalTasks": 47,
+    "duration": "<DURATION>",
+    "failOnSeverity": "error",
+    "maxWarnings": 10,
+    "skippedFiles": 0,
+    "skippedFilePaths": [],
+    "parseErrorCount": 0
+  },
+  "results": [
+    {
+      "filePath": "src/app/dashboard.component.html",
+      "errorCount": 1,
+      "warningCount": 0,
+      "messages": [
+        {
+          "ruleId": "template-no-call-expression",
+          "severity": 2,
+          "message": "Template method calls run on every change detection cycle and can make rendering slower.",
+          "line": 8,
+          "column": 11
+        }
+      ]
+    },
+    {
+      "filePath": "src/app/dashboard.component.spec.ts",
+      "errorCount": 2,
+      "warningCount": 0,
+      "messages": [
+        {
+          "ruleId": "spec-no-focused-test",
+          "severity": 2,
+          "message": "`fdescribe` is a focused test helper that can skip the rest of the suite in CI.",
+          "line": 3,
+          "column": 1
+        },
+        {
+          "ruleId": "spec-no-focused-test",
+          "severity": 2,
+          "message": "`fit` is a focused test helper that can skip the rest of the suite in CI.",
+          "line": 4,
+          "column": 3
+        }
+      ]
+    },
+    {
+      "filePath": "src/app/dashboard.component.ts",
+      "errorCount": 3,
+      "warningCount": 5,
+      "messages": [
+        {
+          "ruleId": "prefer-on-push-component-change-detection",
+          "severity": 2,
+          "message": "Component 'DashboardComponent' uses default change detection, which can re-render more often than needed.",
+          "line": 21,
+          "column": 1
+        },
+        {
+          "ruleId": "signal-prefer-input-signal",
+          "severity": 1,
+          "message": "'title' uses @Input(), which keeps this input outside Angular's signal graph. Standalone declarations benefit most from signal inputs.",
+          "line": 28,
+          "column": 3
+        },
+        {
+          "ruleId": "no-view-decorator",
+          "severity": 2,
+          "message": "Avoid @ViewChild(); use the viewChild() signal version instead.",
+          "line": 30,
+          "column": 3
+        },
+        {
+          "ruleId": "no-ngafterviewinit",
+          "severity": 2,
+          "message": "Avoid ngAfterViewInit; use afterNextRender() for one-shot DOM access or signals for derived view state.",
+          "line": 56,
+          "column": 3
+        },
+        {
+          "ruleId": "prefer-after-render-over-after-view-init",
+          "severity": 1,
+          "message": "`ngAfterViewInit` contains DOM access that can run before browser-only APIs are safe.",
+          "line": 56,
+          "column": 3
+        },
+        {
+          "ruleId": "no-document-access",
+          "severity": 1,
+          "message": "Direct access to `document` can run during SSR where browser globals do not exist.",
+          "line": 57,
+          "column": 16
+        },
+        {
+          "ruleId": "rxjs-no-nested-subscribe",
+          "severity": 1,
+          "message": "Nested subscribe() calls make stream lifetimes harder to reason about and can leak work.",
+          "line": 62,
+          "column": 5
+        },
+        {
+          "ruleId": "no-bypass-sanitization",
+          "severity": 1,
+          "message": "`bypassSecurityTrustHtml` bypasses Angular's HTML sanitization, which can expose unsafe content.",
+          "line": 64,
+          "column": 31
+        }
+      ]
+    }
+  ],
+  "parseErrors": []
+}

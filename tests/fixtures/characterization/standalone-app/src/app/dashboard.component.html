@@ -1,0 +1,13 @@
+<section id="dashboard-root">
+  <h1 #header>{{ title }}</h1>
+  <div [innerHTML]="rawHtml"></div>
+  <div *ngIf="(items$ | async) as list">
+    <span>Count: {{ (items$ | async)?.length }}</span>
+    <ul>
+      <li *ngFor="let item of list" [ngStyle]="{ color: 'red' }">
+        {{ formatLabel(item) }}
+      </li>
+    </ul>
+  </div>
+  <app-chip [tags]="['a', 'b']"></app-chip>
+</section>

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { spawn } from 'node:child_process';
+import { execSync, spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
@@ -8,7 +8,7 @@ import fs from 'node:fs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const CLI = path.join(ROOT, 'packages', 'cli', 'dist', 'cli.js');
+const CLI = path.join(ROOT, 'dist', 'cli.js');
 
 const c = {
   reset: '\x1b[0m',
@@ -499,7 +499,7 @@ const tests = [
         if (!Array.isArray(parsed.results))
           return `JSON output missing 'results' array`;
         return null;
-      } catch (e) {
+      } catch {
         return `stdout is not valid JSON: ${r.stdout.slice(0, 200)}`;
       }
     },
@@ -1386,8 +1386,26 @@ async function runTests() {
     }
   }
 
-  const passed = results.filter((r) => r.failures.length === 0).length;
-  const failed = results.length - passed;
+  w('');
+  w(paint('  Running packed-tarball isolation smoke test...', c.dim));
+  const tarballFailures = await runPackedTarballSmokeTest();
+  if (tarballFailures.length === 0) {
+    w(
+      `  ${paint(' ❯ ', c.green)}${paint('packed tarball → CLI commands + 5 subpath exports in isolated project', c.dim)}`
+    );
+  } else {
+    w(
+      `  ${paint(' ✗ ', c.red, c.bold)}${paint('packed tarball → CLI commands + 5 subpath exports in isolated project', c.bold)}`
+    );
+    for (const f of tarballFailures) {
+      w(paint(`       → ${f}`, c.red));
+    }
+  }
+
+  const passed =
+    results.filter((r) => r.failures.length === 0).length +
+    (tarballFailures.length === 0 ? 1 : 0);
+  const failed = results.length + 1 - passed;
 
   w('');
   w(paint('  ─────────────────────────────────────────────────', c.dim));
@@ -1425,13 +1443,218 @@ async function runTests() {
   ]) {
     try {
       fs.rmSync(dir, { recursive: true, force: true });
-    } catch {}
+    } catch {
+      // Best-effort temp directory cleanup.
+    }
   }
 
   process.exit(failed > 0 ? 1 : 0);
 }
 
-runTests().catch((err) => {
-  w(paint(`\n  Fatal error in smoke runner: ${err.message}`, c.red));
-  process.exit(1);
-});
+async function runPackedTarballSmokeTest() {
+  const failures = [];
+  const tempBase = fs.mkdtempSync(path.join(ROOT, '.tmp-tarball-smoke-'));
+  const packDir = path.join(tempBase, 'packs');
+  const projectDir = path.join(tempBase, 'app');
+  const installedPkgDir = path.join(projectDir, 'node_modules', 'ngcompass');
+  fs.mkdirSync(packDir, { recursive: true });
+  fs.mkdirSync(path.join(projectDir, 'src'), { recursive: true });
+  fs.mkdirSync(installedPkgDir, { recursive: true });
+
+  const runBin = (binPath, args, cwd) =>
+    new Promise((resolve) => {
+      const proc = spawn(process.execPath, [binPath, ...args], {
+        cwd,
+        env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' },
+      });
+      let stdout = '';
+      let stderr = '';
+      proc.stdout.on('data', (d) => (stdout += d.toString()));
+      proc.stderr.on('data', (d) => (stderr += d.toString()));
+      proc.on('close', (code) => resolve({ exitCode: code ?? 0, stdout, stderr }));
+      proc.on('error', (err) =>
+        resolve({ exitCode: 1, stdout: '', stderr: err.message })
+      );
+    });
+
+  try {
+    const npmCache = path.join(os.tmpdir(), `ngcompass-tarball-cache-${process.pid}`);
+    fs.mkdirSync(npmCache, { recursive: true });
+    const packOut = execSync(`npm pack --pack-destination "${packDir}"`, {
+      cwd: ROOT,
+      encoding: 'utf8',
+      env: { ...process.env, npm_config_cache: npmCache },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    }).trim();
+    try {
+      fs.rmSync(npmCache, { recursive: true, force: true });
+    } catch {
+      // Best-effort temporary npm cache cleanup.
+    }
+    const tgzName = packOut.split(/\r?\n/).pop()?.trim();
+    const tgzPath = path.join(packDir, tgzName);
+    if (!tgzName || !fs.existsSync(tgzPath)) {
+      failures.push(`npm pack did not produce a tarball in ${packDir}`);
+      return failures;
+    }
+
+    execSync(`tar -xzf "${tgzPath}" -C "${installedPkgDir}" --strip-components=1`, {
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+
+    fs.writeFileSync(
+      path.join(projectDir, 'package.json'),
+      JSON.stringify({ name: 'tarball-smoke-app', type: 'module', private: true }, null, 2)
+    );
+    fs.writeFileSync(
+      path.join(projectDir, 'src', 'app.component.ts'),
+      [
+        `import { Component } from '@angular/core';`,
+        `@Component({`,
+        `  selector: 'app-tarball-smoke',`,
+        `  template: '<ul><li *ngFor="let item of items">{{ item }}</li></ul>',`,
+        `})`,
+        `export class AppComponent { items = [1, 2, 3]; }`,
+      ].join('\n')
+    );
+
+    const packedCli = path.join(installedPkgDir, 'dist', 'cli.js');
+    if (!fs.existsSync(packedCli)) {
+      failures.push('packed tarball is missing dist/cli.js');
+      return failures;
+    }
+
+    const ver = await runBin(packedCli, ['--version'], projectDir);
+    if (ver.exitCode !== 0 || !VERSION_RE.test(ver.stdout)) {
+      failures.push(`packed CLI --version failed (exit ${ver.exitCode})`);
+    }
+
+    const rulesRes = await runBin(packedCli, ['rules'], projectDir);
+    if (rulesRes.exitCode !== 0 || !/rule/i.test(rulesRes.stdout + rulesRes.stderr)) {
+      failures.push(`packed CLI rules failed (exit ${rulesRes.exitCode})`);
+    }
+
+    const initRes = await runBin(packedCli, ['init', '--force'], projectDir);
+    if (initRes.exitCode !== 0) {
+      failures.push(`packed CLI init failed (exit ${initRes.exitCode})`);
+    }
+
+    const jsonRes = await runBin(
+      packedCli,
+      ['analyze', '--format', 'json', '--force', '--skip-type-check'],
+      projectDir
+    );
+    if (![0, 1].includes(jsonRes.exitCode)) {
+      failures.push(`packed CLI analyze --format json exited ${jsonRes.exitCode}`);
+    } else {
+      try {
+        const parsed = JSON.parse(jsonRes.stdout.trim());
+        if (!Array.isArray(parsed.results)) {
+          failures.push('packed CLI JSON report missing results array');
+        }
+      } catch {
+        failures.push('packed CLI JSON report is not valid JSON');
+      }
+    }
+
+    const sarifRes = await runBin(
+      packedCli,
+      ['analyze', '--format', 'sarif', '--force', '--skip-type-check'],
+      projectDir
+    );
+    if (![0, 1].includes(sarifRes.exitCode)) {
+      failures.push(`packed CLI analyze --format sarif exited ${sarifRes.exitCode}`);
+    } else {
+      try {
+        const parsed = JSON.parse(sarifRes.stdout.trim());
+        if (parsed.version !== '2.1.0') {
+          failures.push(`packed CLI SARIF expected 2.1.0, got ${parsed.version}`);
+        }
+      } catch {
+        failures.push('packed CLI SARIF report is not valid JSON');
+      }
+    }
+
+    const htmlOut = path.join(projectDir, 'tarball-report.html');
+    const htmlRes = await runBin(
+      packedCli,
+      ['analyze', '--format', 'html', '--force', '--skip-type-check', '--output', htmlOut],
+      projectDir
+    );
+    if (![0, 1].includes(htmlRes.exitCode) || !fs.existsSync(htmlOut)) {
+      failures.push(`packed CLI analyze --format html failed (exit ${htmlRes.exitCode})`);
+    }
+
+    // Verify all 5 public subpath exports resolve cleanly from the packed tarball.
+    const subpathCheck = await new Promise((resolve) => {
+      const proc = spawn(
+        process.execPath,
+        [
+          '--input-type=module',
+          '-e',
+          [
+            `const root = await import('ngcompass');`,
+            `const nodeApi = await import('ngcompass/node');`,
+            `const rules = await import('ngcompass/rules');`,
+            `const reporters = await import('ngcompass/reporters');`,
+            `const testing = await import('ngcompass/testing');`,
+            `if (typeof root.defineConfig !== 'function') throw new Error('missing root.defineConfig');`,
+            `if (typeof root.createNgCompass !== 'function') throw new Error('missing root.createNgCompass');`,
+            `if (typeof nodeApi.createNgCompass !== 'function') throw new Error('missing nodeApi.createNgCompass');`,
+            `if (typeof rules.createBuiltinRuleRegistry !== 'function') throw new Error('missing rules.createBuiltinRuleRegistry');`,
+            `if (typeof reporters.getReporter !== 'function') throw new Error('missing reporters.getReporter');`,
+            `if (typeof testing.runRuleInMemory !== 'function') throw new Error('missing testing.runRuleInMemory');`,
+          ].join(' '),
+        ],
+        {
+          cwd: projectDir,
+          env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' },
+        }
+      );
+      let stdout = '';
+      let stderr = '';
+      proc.stdout.on('data', (d) => (stdout += d.toString()));
+      proc.stderr.on('data', (d) => (stderr += d.toString()));
+      proc.on('close', (code) => resolve({ exitCode: code ?? 0, stdout, stderr }));
+      proc.on('error', (err) =>
+        resolve({ exitCode: 1, stdout: '', stderr: err.message })
+      );
+    });
+    if (subpathCheck.exitCode !== 0) {
+      failures.push(
+        `subpath export import check failed: ${subpathCheck.stderr.trim() || subpathCheck.stdout.trim()}`
+      );
+    }
+  } catch (err) {
+    failures.push(`tarball smoke test threw: ${err.message}`);
+  } finally {
+    try {
+      fs.rmSync(tempBase, { recursive: true, force: true });
+    } catch {
+      // Best-effort tarball smoke directory cleanup.
+    }
+  }
+
+  return failures;
+}
+
+if (process.argv.includes('--tarball-only')) {
+  runPackedTarballSmokeTest()
+    .then((failures) => {
+      if (failures.length === 0) {
+        w(`  ${paint(' PASS ', c.bgGreen, c.black, c.bold)}  ${paint('Packed tarball smoke test passed', c.green, c.bold)}`);
+        process.exit(0);
+      }
+      for (const f of failures) w(paint(`  ✗ ${f}`, c.red));
+      process.exit(1);
+    })
+    .catch((err) => {
+      w(paint(`\n  Fatal error in tarball smoke runner: ${err.message}`, c.red));
+      process.exit(1);
+    });
+} else {
+  runTests().catch((err) => {
+    w(paint(`\n  Fatal error in smoke runner: ${err.message}`, c.red));
+    process.exit(1);
+  });
+}

@@ -1,0 +1,68 @@
+/**
+ * @fileoverview Framework-neutral, scope-aware ArtifactMaterializer.
+ *
+ * Delegates lazy materialization, in-flight deduplication, dependency tracking,
+ * and session disposal to AnalysisArtifactStore while preserving the
+ * ArtifactMaterializer facade used by kernel-runner.
+ */
+import type {
+  AnalysisArtifactStore,
+  ArtifactProvider,
+  CapabilityToken,
+} from '../../core/index.js';
+import { createAnalysisArtifactStore } from '../artifacts/index.js';
+import type { AnalysisSession } from '../models/index.js';
+
+export interface ArtifactMaterializer {
+  readonly store: AnalysisArtifactStore;
+  resolve<T>(token: CapabilityToken<T>, filePath?: string): Promise<T>;
+  materializeForFile(
+    tokens: readonly CapabilityToken<unknown>[],
+    filePath: string
+  ): Promise<ReadonlyMap<string, unknown>>;
+  getComputeCounts(): Readonly<Record<string, number>>;
+}
+
+function collectComputeCounts(
+  store: AnalysisArtifactStore
+): Readonly<Record<string, number>> {
+  const counts: Record<string, number> = {};
+  for (const [capabilityId, entry] of Object.entries(
+    store.getMetrics().byCapability
+  )) {
+    if (entry.misses > 0) counts[capabilityId] = entry.misses;
+  }
+  return counts;
+}
+
+/**
+ * Creates a session-scoped ArtifactMaterializer backed by AnalysisArtifactStore.
+ */
+export function createArtifactMaterializer(params: {
+  readonly workspaceRoot: string;
+  readonly projectId: string;
+  readonly cacheNamespace: string;
+  readonly providers: readonly ArtifactProvider<unknown>[];
+  readonly session?: AnalysisSession;
+}): ArtifactMaterializer {
+  const store = createAnalysisArtifactStore(params);
+
+  return {
+    store,
+    resolve: <T>(token: CapabilityToken<T>, filePath?: string): Promise<T> =>
+      store.get(token, filePath),
+    async materializeForFile(
+      tokens: readonly CapabilityToken<unknown>[],
+      filePath: string
+    ): Promise<ReadonlyMap<string, unknown>> {
+      const entries = await Promise.all(
+        tokens.map(
+          async (token) => [token.id, await store.get(token, filePath)] as const
+        )
+      );
+      return new Map<string, unknown>(entries);
+    },
+    getComputeCounts: (): Readonly<Record<string, number>> =>
+      collectComputeCounts(store),
+  };
+}

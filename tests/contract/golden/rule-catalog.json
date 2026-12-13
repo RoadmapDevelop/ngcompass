@@ -1,0 +1,410 @@
+{
+  "totalRules": 47,
+  "rules": [
+    {
+      "index": 1,
+      "severity": "error",
+      "ruleId": "signal-no-side-effects-in-computed",
+      "category": "correctness"
+    },
+    {
+      "index": 2,
+      "severity": "error",
+      "ruleId": "signal-effect-must-be-destroy-scoped",
+      "category": "correctness"
+    },
+    {
+      "index": 3,
+      "severity": "warn",
+      "ruleId": "rxjs-no-nested-subscribe",
+      "category": "correctness"
+    },
+    {
+      "index": 4,
+      "severity": "error",
+      "ruleId": "no-ngzone",
+      "category": "correctness"
+    },
+    {
+      "index": 5,
+      "severity": "error",
+      "ruleId": "component-no-manual-detect-changes",
+      "category": "correctness"
+    },
+    {
+      "index": 6,
+      "severity": "error",
+      "ruleId": "no-changedetectorref",
+      "category": "correctness"
+    },
+    {
+      "index": 7,
+      "severity": "error",
+      "ruleId": "no-directive-accessor",
+      "category": "correctness"
+    },
+    {
+      "index": 8,
+      "severity": "error",
+      "ruleId": "no-providezonechangedetection",
+      "category": "correctness"
+    },
+    {
+      "index": 9,
+      "severity": "error",
+      "ruleId": "no-reactive-forms",
+      "category": "correctness"
+    },
+    {
+      "index": 10,
+      "severity": "error",
+      "ruleId": "no-zonejs-import",
+      "category": "correctness"
+    },
+    {
+      "index": 11,
+      "severity": "error",
+      "ruleId": "no-ngoninit",
+      "category": "correctness"
+    },
+    {
+      "index": 12,
+      "severity": "error",
+      "ruleId": "no-ngonchanges",
+      "category": "correctness"
+    },
+    {
+      "index": 13,
+      "severity": "error",
+      "ruleId": "no-ngdocheck",
+      "category": "correctness"
+    },
+    {
+      "index": 14,
+      "severity": "error",
+      "ruleId": "no-ngaftercontentinit",
+      "category": "correctness"
+    },
+    {
+      "index": 15,
+      "severity": "error",
+      "ruleId": "no-ngaftercontentchecked",
+      "category": "correctness"
+    },
+    {
+      "index": 16,
+      "severity": "error",
+      "ruleId": "no-ngafterviewinit",
+      "category": "correctness"
+    },
+    {
+      "index": 17,
+      "severity": "error",
+      "ruleId": "no-ngafterviewchecked",
+      "category": "correctness"
+    },
+    {
+      "index": 18,
+      "severity": "error",
+      "ruleId": "no-ngondestroy",
+      "category": "correctness"
+    },
+    {
+      "index": 19,
+      "severity": "error",
+      "ruleId": "prefer-on-push-component-change-detection",
+      "category": "performance"
+    },
+    {
+      "index": 20,
+      "severity": "error",
+      "ruleId": "template-no-call-expression",
+      "category": "performance"
+    },
+    {
+      "index": 21,
+      "severity": "error",
+      "ruleId": "template-trackby-required",
+      "category": "performance"
+    },
+    {
+      "index": 22,
+      "severity": "warn",
+      "ruleId": "template-no-object-literal-binding",
+      "category": "performance"
+    },
+    {
+      "index": 23,
+      "severity": "warn",
+      "ruleId": "template-no-array-literal-binding",
+      "category": "performance"
+    },
+    {
+      "index": 24,
+      "severity": "warn",
+      "ruleId": "no-bypass-sanitization",
+      "category": "security"
+    },
+    {
+      "index": 25,
+      "severity": "warn",
+      "ruleId": "template-no-unsafe-bindings",
+      "category": "security"
+    },
+    {
+      "index": 26,
+      "severity": "warn",
+      "ruleId": "no-document-access",
+      "category": "ssr"
+    },
+    {
+      "index": 27,
+      "severity": "warn",
+      "ruleId": "prefer-after-render-over-after-view-init",
+      "category": "ssr"
+    },
+    {
+      "index": 28,
+      "severity": "error",
+      "ruleId": "rxjs-no-subscribe-in-component",
+      "category": "reactivity"
+    },
+    {
+      "index": 29,
+      "severity": "error",
+      "ruleId": "rxjs-require-takeUntilDestroyed",
+      "category": "reactivity"
+    },
+    {
+      "index": 30,
+      "severity": "warn",
+      "ruleId": "rxjs-avoid-subject-as-event-bus",
+      "category": "reactivity"
+    },
+    {
+      "index": 31,
+      "severity": "warn",
+      "ruleId": "rxjs-prefer-toSignal-for-template-state",
+      "category": "reactivity"
+    },
+    {
+      "index": 32,
+      "severity": "warn",
+      "ruleId": "toSignal-require-initialValue",
+      "category": "reactivity"
+    },
+    {
+      "index": 33,
+      "severity": "warn",
+      "ruleId": "signal-prefer-computed-over-sync-effect",
+      "category": "reactivity"
+    },
+    {
+      "index": 34,
+      "severity": "warn",
+      "ruleId": "signal-avoid-untracked-overuse",
+      "category": "reactivity"
+    },
+    {
+      "index": 35,
+      "severity": "warn",
+      "ruleId": "prefer-inject-over-constructor-di",
+      "category": "modern-api"
+    },
+    {
+      "index": 36,
+      "severity": "warn",
+      "ruleId": "signal-prefer-input-signal",
+      "category": "modern-api"
+    },
+    {
+      "index": 37,
+      "severity": "warn",
+      "ruleId": "signal-prefer-output-function",
+      "category": "modern-api"
+    },
+    {
+      "index": 38,
+      "severity": "warn",
+      "ruleId": "signal-prefer-model",
+      "category": "modern-api"
+    },
+    {
+      "index": 39,
+      "severity": "error",
+      "ruleId": "no-view-decorator",
+      "category": "modern-api"
+    },
+    {
+      "index": 40,
+      "severity": "error",
+      "ruleId": "no-content-decorator",
+      "category": "modern-api"
+    },
+    {
+      "index": 41,
+      "severity": "warn",
+      "ruleId": "template-prefer-control-flow",
+      "category": "template"
+    },
+    {
+      "index": 42,
+      "severity": "warn",
+      "ruleId": "template-no-async-pipe-duplication",
+      "category": "template"
+    },
+    {
+      "index": 43,
+      "severity": "error",
+      "ruleId": "template-no-async-pipe",
+      "category": "template"
+    },
+    {
+      "index": 44,
+      "severity": "error",
+      "ruleId": "spec-no-focused-test",
+      "category": "testing"
+    },
+    {
+      "index": 45,
+      "severity": "error",
+      "ruleId": "no-detectchanges-testing",
+      "category": "testing"
+    },
+    {
+      "index": 46,
+      "severity": "error",
+      "ruleId": "no-ngzone-testing",
+      "category": "testing"
+    },
+    {
+      "index": 47,
+      "severity": "error",
+      "ruleId": "no-zonejs-testing-functions",
+      "category": "testing"
+    }
+  ],
+  "presets": {
+    "recommended": [
+      "signal-no-side-effects-in-computed",
+      "signal-effect-must-be-destroy-scoped",
+      "rxjs-no-nested-subscribe",
+      "component-no-manual-detect-changes",
+      "prefer-on-push-component-change-detection",
+      "template-no-call-expression",
+      "template-trackby-required",
+      "template-no-object-literal-binding",
+      "template-no-array-literal-binding",
+      "no-bypass-sanitization",
+      "template-no-unsafe-bindings",
+      "rxjs-no-subscribe-in-component",
+      "rxjs-require-takeUntilDestroyed",
+      "template-no-async-pipe-duplication",
+      "spec-no-focused-test"
+    ],
+    "strict": [
+      "signal-no-side-effects-in-computed",
+      "signal-effect-must-be-destroy-scoped",
+      "rxjs-no-nested-subscribe",
+      "no-ngzone",
+      "component-no-manual-detect-changes",
+      "prefer-on-push-component-change-detection",
+      "template-no-call-expression",
+      "template-trackby-required",
+      "template-no-object-literal-binding",
+      "template-no-array-literal-binding",
+      "no-bypass-sanitization",
+      "template-no-unsafe-bindings",
+      "no-document-access",
+      "prefer-after-render-over-after-view-init",
+      "rxjs-no-subscribe-in-component",
+      "rxjs-require-takeUntilDestroyed",
+      "rxjs-avoid-subject-as-event-bus",
+      "rxjs-prefer-toSignal-for-template-state",
+      "toSignal-require-initialValue",
+      "signal-prefer-computed-over-sync-effect",
+      "signal-avoid-untracked-overuse",
+      "signal-prefer-input-signal",
+      "signal-prefer-output-function",
+      "signal-prefer-model",
+      "template-prefer-control-flow",
+      "template-no-async-pipe-duplication",
+      "template-no-async-pipe",
+      "spec-no-focused-test"
+    ],
+    "all": [
+      "signal-no-side-effects-in-computed",
+      "signal-effect-must-be-destroy-scoped",
+      "rxjs-no-nested-subscribe",
+      "no-ngzone",
+      "component-no-manual-detect-changes",
+      "no-changedetectorref",
+      "no-directive-accessor",
+      "no-providezonechangedetection",
+      "no-reactive-forms",
+      "no-zonejs-import",
+      "no-ngoninit",
+      "no-ngonchanges",
+      "no-ngdocheck",
+      "no-ngaftercontentinit",
+      "no-ngaftercontentchecked",
+      "no-ngafterviewinit",
+      "no-ngafterviewchecked",
+      "no-ngondestroy",
+      "prefer-on-push-component-change-detection",
+      "template-no-call-expression",
+      "template-trackby-required",
+      "template-no-object-literal-binding",
+      "template-no-array-literal-binding",
+      "no-bypass-sanitization",
+      "template-no-unsafe-bindings",
+      "no-document-access",
+      "prefer-after-render-over-after-view-init",
+      "rxjs-no-subscribe-in-component",
+      "rxjs-require-takeUntilDestroyed",
+      "rxjs-avoid-subject-as-event-bus",
+      "rxjs-prefer-toSignal-for-template-state",
+      "toSignal-require-initialValue",
+      "signal-prefer-computed-over-sync-effect",
+      "signal-avoid-untracked-overuse",
+      "prefer-inject-over-constructor-di",
+      "signal-prefer-input-signal",
+      "signal-prefer-output-function",
+      "signal-prefer-model",
+      "no-view-decorator",
+      "no-content-decorator",
+      "template-prefer-control-flow",
+      "template-no-async-pipe-duplication",
+      "template-no-async-pipe",
+      "spec-no-focused-test",
+      "no-detectchanges-testing",
+      "no-ngzone-testing",
+      "no-zonejs-testing-functions"
+    ],
+    "performance": [
+      "component-no-manual-detect-changes",
+      "prefer-on-push-component-change-detection",
+      "template-no-call-expression",
+      "template-trackby-required",
+      "template-no-object-literal-binding",
+      "template-no-array-literal-binding",
+      "rxjs-prefer-toSignal-for-template-state",
+      "template-no-async-pipe-duplication"
+    ],
+    "reactivity": [
+      "signal-no-side-effects-in-computed",
+      "signal-effect-must-be-destroy-scoped",
+      "rxjs-no-nested-subscribe",
+      "rxjs-no-subscribe-in-component",
+      "rxjs-require-takeUntilDestroyed",
+      "rxjs-avoid-subject-as-event-bus",
+      "rxjs-prefer-toSignal-for-template-state",
+      "toSignal-require-initialValue",
+      "signal-prefer-computed-over-sync-effect",
+      "signal-avoid-untracked-overuse",
+      "signal-prefer-input-signal",
+      "signal-prefer-output-function",
+      "signal-prefer-model"
+    ]
+  }
+}

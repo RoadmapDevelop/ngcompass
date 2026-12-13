@@ -1,0 +1,11 @@
+[
+  {
+    "ruleId": "prefer-on-push-component-change-detection",
+    "severity": "error",
+    "file": "src/app/legacy.component.ts",
+    "line": 5,
+    "column": 1,
+    "message": "Component 'LegacyComponent' uses default change detection, which can re-render more often than needed.",
+    "fingerprint": "7451fe00301f4668"
+  }
+]

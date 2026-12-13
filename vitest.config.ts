@@ -1,23 +1,9 @@
-import { defineConfig } from 'vitest/config';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import swc from 'unplugin-swc';
-import { readFileSync, existsSync } from 'fs';
-import { join, dirname } from 'path';
+import { defineConfig } from 'vitest/config';
 
-function findWorkspaceRoot(startPath: string): string {
-  let currentPath = startPath;
-  while (currentPath !== dirname(currentPath)) {
-    const swcrcPath = join(currentPath, '.swcrc');
-    if (existsSync(swcrcPath)) {
-      return currentPath;
-    }
-    currentPath = dirname(currentPath);
-  }
-  return startPath;
-}
-
-const workspaceRoot = findWorkspaceRoot(process.cwd());
-const swcConfigPath = join(workspaceRoot, '.swcrc');
-
+const swcConfigPath = join(process.cwd(), '.swcrc');
 const swcConfig = existsSync(swcConfigPath)
   ? JSON.parse(readFileSync(swcConfigPath, 'utf-8'))
   : undefined;
@@ -27,17 +13,19 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
-    include: ['**/*.{test,spec}.ts'],
+    testTimeout: 30_000,
+    include: ['tests/**/*.{test,spec}.ts'],
     exclude: [
       '**/node_modules/**',
       '**/dist/**',
       '**/.{idea,git,cache,output,temp}/**',
       '**/.claude/**',
+      'tests/fixtures/**',
     ],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov', 'html', 'json-summary'],
-      include: ['**/src/**/*.ts'],
+      include: ['src/**/*.ts'],
       exclude: [
         '**/node_modules/**',
         '**/dist/**',
@@ -47,14 +35,12 @@ export default defineConfig({
         '**/types.ts',
         '**/index.ts',
       ],
-
       thresholds: {
         lines: 25,
         functions: 30,
         branches: 12,
         statements: 25,
       },
-
       all: true,
     },
   },
