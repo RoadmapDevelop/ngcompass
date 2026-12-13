@@ -78,7 +78,11 @@ function getPackedFiles(pkgDir) {
     });
     fs.rmSync(npmCache, { recursive: true, force: true });
     const parsed = JSON.parse(output);
-    const entry = Array.isArray(parsed) ? parsed[0] : parsed;
+    const entry = Array.isArray(parsed)
+      ? parsed[0]
+      : parsed?.files
+        ? parsed
+        : Object.values(parsed ?? {})[0];
     return (entry?.files ?? []).map((f) => f.path ?? f);
   } catch (err) {
     return { error: err.message };
