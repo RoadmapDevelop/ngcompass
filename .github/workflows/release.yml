@@ -67,16 +67,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck and test
-        run: |
-          pnpm run typecheck
-          pnpm run test
-
-      - name: Build production bundle and run prerelease checks
+      - name: Typecheck and build production bundle
         env:
           NODE_ENV: production
         run: |
+          pnpm run typecheck
           pnpm run build:prod
+
+      - name: Test and run prerelease checks
+        run: |
+          pnpm run test
           pnpm run prerelease:check
 
       - name: Stage package to npm
