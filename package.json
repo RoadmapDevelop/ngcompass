@@ -136,7 +136,7 @@
   },
   "peerDependencies": {
     "@angular-devkit/schematics": ">=17.0.0",
-    "typescript": ">=5.0.0"
+    "typescript": ">=5.0.0 <7.0.0"
   },
   "peerDependenciesMeta": {
     "@angular-devkit/schematics": {
